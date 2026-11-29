@@ -380,7 +380,7 @@
 ### סקילים לעיצוב (`.claude/skills/frontend-design`, `.claude/skills/impeccable`)
 - `frontend-design` (Anthropic) ו-`impeccable` (pbakaus, Apache-2.0) – לעיצוב מחדש ולעיצוב מסכים חדשים, כדי שהאפליקציות לא ייראו אותו דבר (בלי הכתום הקבוע). לכל אפליקציה זהות משלה, ותוכנית העיצוב ב-`<app>/DESIGN.md`.
 - מ-impeccable הותקנו רק ההנחיות (`SKILL.md`, `reference/`); כלי ה-`scripts/` לא הותקן (מוריד ומריץ קובץ חיצוני) – במקומו בודקים בצילומי מסך עם Playwright.
-- לתלת־ממד (Three.js): `threejs-aaa-graphics-builder`, `threejs-procedural-materials`, `threejs-bloom`, `threejs-camera-direction`, `threejs-game-ui-designer` – רק ההנחיות (בלי scripts ובלי הורדות); בודקים בצילומי מסך עם Playwright.
+- לתלת־ממד (Three.js): `threejs-aaa-graphics-builder`, `threejs-procedural-materials`, `threejs-bloom`, `threejs-camera-direction`, `threejs-game-ui-designer`, `webgl-3d-scenes` (MengTo/Skills, MIT, `LICENSE-mengto-skills`: בסיס – סצנה, מצלמה, תאורה, GLTF, ניקוי זיכרון, ביצועים בטלפון) – רק ההנחיות (בלי scripts ובלי הורדות); בודקים בצילומי מסך עם Playwright.
 
 ### כלי עריכת וידאו (`.claude/skills/` – `color-grade`, `beats-and-cuts`, `before-and-after`, `hand-drawn`, `motion-graphics`)
 - מצרפים סרטון בצ'אט וכותבים `/color-grade` וכו'. הסבר בעברית: `.claude/skills/video-tools/README.md`; קוד משותף: `video-tools/lib.py` (ffmpeg + Pillow).
