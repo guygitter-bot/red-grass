@@ -1,8 +1,9 @@
-// המשרד התלת־ממדי: "איים" מרחפים – אי עגול במרכז למנהל ואי לכל בוט במעגל סביבו, מחוברים בגשרים.
-// (עיצוב משלנו בהשראת הסגנון של Agents Office – בלי קוד או קבצים משם; הרישיון שלו לא מתיר.)
-// כל בוט הוא דמות (person.js) שיושבת ליד השולחן באי שלה. בוט שעובד מקליד והמחשב שלו זוהר; בוט שהעביר לו עבודה (from)
-// קם, הולך בגשר דרך המרכז לאי שלו ומדבר איתו, וכשהעבודה נגמרת חוזר. בוט פנוי קם מדי פעם לקצה האי.
-// בהיר במצב יום, כהה במצב לילה (לפי html.dark).
+// המשרד התלת־ממדי: משרד פתוח על גג של מגדל בתוך עיר גדולה. במרכז הגג דק עגול למנהל, ולכל בוט עמדת עבודה
+// על דק עץ עם פרגולה ושרשרת נורות, מחוברת בשביל אבן. מסביב קו רקיע של מגדלים, למטה הרחובות, למעלה השמיים –
+// שעת זהב ביום, לילה עם אורות העיר ונורות דולקות במצב לילה (לפי html.dark).
+// (העיצוב והקוד שלנו; בהשראת הסגנון של Agents Office – בלי קוד או קבצים משם.)
+// כל בוט הוא דמות (person.js) שיושבת ליד השולחן. בוט שעובד מקליד והמחשב שלו זוהר; בוט שהעביר לו עבודה (from)
+// קם, הולך בשביל דרך המרכז לעמדה שלו ומדבר איתו, וכשהעבודה נגמרת חוזר. בוט פנוי קם מדי פעם להסתכל על העיר.
 // createOffice(canvas, opts) -> { setAgents, dispose, project, podPoint, zoomBy, home } ; הסצנה נבנית פעם אחת והסטטוס נדחף אליה.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,12 +12,12 @@ import { lookOf } from './looks.js';
 import { desk, floorPlan, FACE, HUB, pathBetween, pathLength, pointAt, POD, seat, visitorSpot, windowSpot } from './layout.js';
 
 const WALK = 1.35; // מטר לשנייה
-const SLAB = 0.45; // עובי האי
+const SLAB = 0.14; // עובי הדק
 
-// צבעים ליום וללילה
+// יום (שעת זהב) ולילה
 const THEMES = {
-  light: { bg: '#f2eee6', ground: 0.16, hemiSky: '#ffffff', hemiGround: '#cdbfa8', hemi: 1.15, sun: 1.6, slabSide: '#d9d1c3', bridge: '#e4ddd0', hub: '#ebe5da', exposure: 1.0 },
-  dark: { bg: '#0c1020', ground: 0.35, hemiSky: '#8fa4ff', hemiGround: '#20182a', hemi: 0.75, sun: 1.1, slabSide: '#323a58', bridge: '#3a4266', hub: '#3d4568', exposure: 1.1 },
+  light: { skyTop: '#5d8fd6', skyMid: '#f2c79b', skyLow: '#f7dcc0', fog: '#e9c9a8', hemiSky: '#cfe2ff', hemiGround: '#a08060', hemi: 0.9, sun: 2.4, sunColor: '#ffd9a8', windows: 0.05, bulbs: 0.15, exposure: 1.0, stars: 0 },
+  dark: { skyTop: '#03050d', skyMid: '#0b1430', skyLow: '#26304f', fog: '#151c36', hemiSky: '#6f84c8', hemiGround: '#140e1c', hemi: 0.55, sun: 0.55, sunColor: '#a8c0ff', windows: 1.25, bulbs: 2.2, exposure: 1.1, stars: 1 },
 };
 const themeNow = () => (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
 
@@ -109,8 +110,8 @@ function buildRoom(scene, room, hue, M) {
   const g = new THREE.Group();
   scene.add(g);
   const tint = new THREE.Color().setHSL(hue / 360, 0.42, 0.78);
-  const tintDark = new THREE.Color().setHSL(hue / 360, 0.32, 0.4);
-  const topM = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.85 });
+  const tintDark = tint;
+  const topM = new THREE.MeshStandardMaterial({ color: '#ffffff', map: M.planks, roughness: 0.7 });
   const { x, z } = room;
   const shape = room.big ? new THREE.Shape().absarc(0, 0, HUB, 0, Math.PI * 2, false) : slabShape(POD, POD, 0.35);
   const s = slab(shape, topM, M.slabSide);
@@ -131,6 +132,37 @@ function buildRoom(scene, room, hue, M) {
   if (!room.big) ringG.rotation.y = Math.atan2(room.ux, room.uz);
   ringG.add(ring);
   g.add(ringG);
+
+  // שטיח בצבע הבוט
+  const rug = new THREE.Mesh(room.big ? new THREE.CircleGeometry(1.5, 40) : new THREE.PlaneGeometry(2.1, 1.6), new THREE.MeshStandardMaterial({ color: tint, roughness: 1 }));
+  rug.rotation.x = -Math.PI / 2;
+  rug.rotation.z = room.big ? 0 : FACE;
+  rug.position.set(x, 0.006, z);
+  rug.receiveShadow = true;
+  g.add(rug);
+  // פרגולה: ארבעה עמודים, קורות, ושרשרת נורות שנדלקת בלילה
+  const pg = new THREE.Group();
+  pg.position.set(x, 0, z);
+  pg.rotation.y = room.big ? 0 : Math.atan2(room.ux, room.uz);
+  g.add(pg);
+  const half = room.big ? HUB * 0.72 : POD / 2 - 0.2;
+  const corners = [[-half, -half], [half, -half], [half, half], [-half, half]];
+  for (const [px, pz] of corners) pg.add(box(0.1, 2.55, 0.1, M.post, px, 1.27, pz));
+  for (let i = -3; i <= 3; i++) pg.add(box(half * 2 + 0.3, 0.07, 0.06, M.post, 0, 2.58, (i / 3) * half, true));
+  for (const pz of [-half, half]) pg.add(box(half * 2 + 0.4, 0.12, 0.12, M.post, 0, 2.5, pz));
+  const bulbs = [];
+  for (let k = 0; k < 4; k++) {
+    const [ax, az] = corners[k];
+    const [bx, bz] = corners[(k + 1) % 4];
+    for (let j = 1; j < 6; j++) {
+      const t = j / 6;
+      const sag = Math.sin(t * Math.PI) * 0.18;
+      const b = new THREE.Mesh(M.bulbGeo, M.bulb);
+      b.position.set(ax + (bx - ax) * t, 2.42 - sag, az + (bz - az) * t);
+      pg.add(b);
+      bulbs.push(b);
+    }
+  }
 
   const dk = desk(room);
   const deskG = new THREE.Group();
@@ -206,17 +238,206 @@ function buildRoom(scene, room, hue, M) {
       g.add(box(0.36, 0.45, 0.36, M.chair, tx + Math.cos(a) * 0.75, 0.23, tz + Math.sin(a) * 0.75));
     }
   }
-  return { group: g, screen: scr, ringM, lampM, glowM, topM, tint, tintDark, leaves: pl.userData.leaves };
+  return { group: g, screen: scr, ringM, lampM, glowM, topM, tint, tintDark, leaves: pl.userData.leaves, bulbs };
 }
 
 // גשר מהאי אל האי המרכזי
 function bridge(scene, room, M) {
   const len = Math.hypot(room.x, room.z) - POD / 2 - HUB + 0.5;
   const mid = (HUB - 0.2 + len / 2);
-  const b = box(1.0, SLAB * 0.6, len, M.bridgeM, room.ux * mid, -SLAB * 0.3, room.uz * mid);
+  const b = box(1.1, 0.04, len, M.bridgeM, room.ux * mid, 0.02 - SLAB, room.uz * mid, false);
   b.rotation.y = Math.atan2(room.ux, room.uz);
   scene.add(b);
   return b;
+}
+
+
+// טקסטורה של קרשים (דק עץ)
+function planksTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 16; i++) {
+    const l = 38 + ((i * 7) % 5) * 3;
+    g.fillStyle = `hsl(28 38% ${l}%)`;
+    g.fillRect(0, i * 16, 256, 15);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(0, i * 16 + 15, 256, 1);
+    g.fillRect(((i * 97) % 256), i * 16, 1, 15);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1.2, 1.2);
+  t.anisotropy = 4;
+  return t;
+}
+
+// טקסטורה של חזית מגדל: חלונות, חלקם דולקים
+function facadeTexture(seed) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 64, 256);
+  let r = seed;
+  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  for (let y = 2; y < 256; y += 6) {
+    for (let x = 2; x < 64; x += 6) {
+      const v = rnd();
+      g.fillStyle = v > 0.66 ? (v > 0.95 ? '#9fc8f0' : '#e8b86a') : '#020306';
+      g.fillRect(x, y, 4, 4);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  return t;
+}
+
+// הגג: רצפת בטון, מעקה זכוכית, מבנה מדרגות, מזגנים, אדניות – ומתחתיו גוף המגדל
+function buildRooftop(scene, plan, M) {
+  const half = plan.radius + POD * 0.72 + 1.2;
+  const concrete = new THREE.MeshStandardMaterial({ color: '#9c968c', roughness: 0.95 });
+  const top = box(half * 2, 0.4, half * 2, concrete, 0, -SLAB - 0.2, 0, false);
+  scene.add(top);
+  // גוף המגדל מתחת לגג
+  const tex = facadeTexture(7);
+  tex.repeat.set(4, 22);
+  const bodyM = M.bodyM = new THREE.MeshStandardMaterial({ color: '#4a5468', roughness: 0.3, metalness: 0.6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.3 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(half * 2 - 0.4, 160, half * 2 - 0.4), bodyM);
+  body.position.y = -SLAB - 0.4 - 80;
+  scene.add(body);
+  // מעקה: קיר נמוך + זכוכית + מאחז
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#cfe6ff', roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false });
+  for (const [x, z, w, d] of [[0, -half, half * 2, 0.12], [0, half, half * 2, 0.12], [-half, 0, 0.12, half * 2], [half, 0, 0.12, half * 2]]) {
+    scene.add(box(w, 0.3, d, concrete, x, -SLAB + 0.15, z));
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.03), 0.95, Math.max(d, 0.03)), glass);
+    gl.position.set(x, -SLAB + 0.78, z);
+    scene.add(gl);
+    scene.add(box(w + 0.05, 0.05, d + 0.05, M.metal, x, -SLAB + 1.27, z, false));
+  }
+  // מבנה המדרגות והמזגנים בפינה
+  const c = half - 2.2;
+  scene.add(box(2.6, 2.6, 2.2, new THREE.MeshStandardMaterial({ color: '#b5afa4', roughness: 0.9 }), -c, -SLAB + 1.3, -c));
+  scene.add(box(1.0, 2.0, 0.06, M.dark, -c + 0.6, -SLAB + 1.0, -c + 1.12));
+  for (let i = 0; i < 3; i++) {
+    scene.add(box(1.0, 0.8, 1.0, new THREE.MeshStandardMaterial({ color: '#d0d3d8', roughness: 0.6, metalness: 0.3 }), c - i * 1.3, -SLAB + 0.4, -c));
+  }
+  // אדניות לאורך המעקה
+  for (let i = 0; i < 6; i++) {
+    const p = plant(M.pot, M.leaf);
+    const a = i / 6;
+    p.position.set(-half + 0.6 + a * (half * 2 - 1.2), -SLAB, half - 0.55);
+    p.scale.setScalar(1.4);
+    scene.add(p);
+  }
+  return { half };
+}
+
+// העיר מסביב: מגדלים בגבהים שונים (רובם נמוכים מהגג, כמה גבוהים ממנו), רחובות למטה
+function buildCity(scene, half) {
+  const tex = facadeTexture(31);
+  tex.repeat.set(3, 12);
+  const glassM = new THREE.MeshStandardMaterial({ color: '#3a4a63', roughness: 0.25, metalness: 0.6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.3 });
+  const stoneM = new THREE.MeshStandardMaterial({ color: '#8f8576', roughness: 0.8, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.3 });
+  const n = 170;
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  geo.translate(0, 0.5, 0);
+  const a1 = new THREE.InstancedMesh(geo, glassM, n);
+  const a2 = new THREE.InstancedMesh(geo, stoneM, n);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  let r = 12345;
+  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  const ground = -165;
+  let k1 = 0;
+  let k2 = 0;
+  for (let i = 0; i < n * 2; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = half + 28 + rnd() * 190;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const w = 8 + rnd() * 14;
+    // רוב המגדלים נמוכים מאיתנו; כמה – רחוק, ולא בין המצלמה לגג – מתנשאים מעל הגג
+    const toCam = Math.abs(Math.atan2(Math.sin(a - (Math.PI / 2 - FACE)), Math.cos(a - (Math.PI / 2 - FACE))));
+    const tall = d > 150 && toCam > 0.9 && rnd() < 0.45;
+    const h = tall ? 178 + rnd() * 40 : 30 + rnd() * 110;
+    m4.compose(new THREE.Vector3(x, ground, z), q, new THREE.Vector3(w, h, w * (0.7 + rnd() * 0.6)));
+    if (i % 2 && k1 < n) a1.setMatrixAt(k1++, m4);
+    else if (k2 < n) a2.setMatrixAt(k2++, m4);
+  }
+  a1.count = k1;
+  a2.count = k2;
+  scene.add(a1, a2);
+  // רחובות למטה: מישור כהה עם פסי אור
+  const streetC = document.createElement('canvas');
+  streetC.width = 256;
+  streetC.height = 256;
+  const g = streetC.getContext('2d');
+  g.fillStyle = '#1b1d22';
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#ffcf7a';
+  for (let i = 0; i < 256; i += 32) {
+    g.fillRect(i, 0, 2, 256);
+    g.fillRect(0, i, 256, 2);
+  }
+  const st = new THREE.CanvasTexture(streetC);
+  st.wrapS = st.wrapT = THREE.RepeatWrapping;
+  st.repeat.set(30, 30);
+  st.colorSpace = THREE.SRGBColorSpace;
+  const streetM = new THREE.MeshStandardMaterial({ color: '#555', emissive: '#ffffff', emissiveMap: st, emissiveIntensity: 0.2, roughness: 1 });
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), streetM);
+  street.rotation.x = -Math.PI / 2;
+  street.position.y = ground;
+  scene.add(street);
+  return {
+    set(T) {
+      glassM.emissiveIntensity = T.windows;
+      stoneM.emissiveIntensity = T.windows * 0.8;
+      streetM.emissiveIntensity = T.windows * 0.6;
+      glassM.color.set(T.stars ? '#151c2c' : '#5a6f8c');
+      stoneM.color.set(T.stars ? '#2a2723' : '#a89a86');
+    },
+  };
+}
+
+// כיפת שמיים עם מעבר צבעים, וכוכבים בלילה
+function buildSky(scene) {
+  const uni = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: uni,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader:
+      'uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(low, mid, smoothstep(-0.2, 0.08, h)); gl_FragColor = vec4(c,1.0); }',
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), m);
+  scene.add(dome);
+  const pts = [];
+  for (let i = 0; i < 500; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const y = 0.15 + Math.random() * 0.85;
+    const rr = Math.sqrt(1 - y * y);
+    pts.push(Math.cos(a) * rr * 650, y * 650, Math.sin(a) * rr * 650);
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const sm = new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false });
+  scene.add(new THREE.Points(sg, sm));
+  return {
+    set(T) {
+      uni.top.value.set(T.skyTop);
+      uni.mid.value.set(T.skyMid);
+      uni.low.value.set(T.skyLow);
+      sm.opacity = T.stars * 0.8;
+    },
+  };
 }
 
 export function createOffice(canvas, opts = {}) {
@@ -232,8 +453,8 @@ export function createOffice(canvas, opts = {}) {
   const keys = opts.keys || [];
   const plan = floorPlan(keys);
   const M = {
-    slabSide: new THREE.MeshStandardMaterial({ color: '#d9d1c3', roughness: 0.9 }),
-    bridgeM: new THREE.MeshStandardMaterial({ color: '#e4ddd0', roughness: 0.9 }),
+    slabSide: new THREE.MeshStandardMaterial({ color: '#6b4a34', roughness: 0.8 }),
+    bridgeM: new THREE.MeshStandardMaterial({ color: '#b9b3a8', roughness: 0.95 }),
     deskTop: new THREE.MeshStandardMaterial({ color: '#c49a6c', roughness: 0.55 }),
     leg: new THREE.MeshStandardMaterial({ color: '#3b3f4c', roughness: 0.5, metalness: 0.4 }),
     metal: new THREE.MeshStandardMaterial({ color: '#b8bec9', roughness: 0.3, metalness: 0.7 }),
@@ -242,26 +463,27 @@ export function createOffice(canvas, opts = {}) {
     mug: new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.4 }),
     pot: new THREE.MeshStandardMaterial({ color: '#d7c8b3', roughness: 0.8 }),
     leaf: new THREE.MeshStandardMaterial({ color: '#4f8a5b', roughness: 0.8 }),
+    post: new THREE.MeshStandardMaterial({ color: '#2d2a28', roughness: 0.5, metalness: 0.5 }),
+    planks: planksTexture(),
+    bulbGeo: new THREE.SphereGeometry(0.045, 8, 6),
+    bulb: new THREE.MeshStandardMaterial({ color: '#fff1c9', emissive: '#ffcf7a', emissiveIntensity: 0.2 }),
   };
 
-  // הקרקע הרחוקה מתחת לאיים – רק מקבלת צללים (כך האיים "מרחפים")
-  const groundM = new THREE.ShadowMaterial({ opacity: 0.16 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), groundM);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -2.4;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // הגג, הבניין, העיר והשמיים
+  const roof = buildRooftop(scene, plan, M);
+  const city = buildCity(scene, roof.half);
+  const sky = buildSky(scene);
 
   const hemi = new THREE.HemisphereLight('#ffffff', '#cdbfa8', 1.1);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff6e8', 1.6);
-  sun.position.set(-10, 22, 8);
+  sun.position.set(-18, 16, -10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
-  const span = plan.size / 2 + 3;
-  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 80 });
+  const span = roof.half + 2;
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 90 });
   sun.shadow.bias = -0.0004;
-  sun.shadow.radius = 4;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
   // איים, גשרים ודמויות
@@ -269,6 +491,7 @@ export function createOffice(canvas, opts = {}) {
   const people = {};
   plan.rooms.forEach((room, i) => {
     const hue = opts.hues?.[room.key] ?? (i * 47) % 360;
+    void i;
     if (!room.big) bridge(scene, room, M);
     rooms[room.key] = { room, ...buildRoom(scene, room, hue, M) };
     const p = buildPerson(lookOf(room.key));
@@ -287,84 +510,69 @@ export function createOffice(canvas, opts = {}) {
     if (name === theme) return;
     theme = name;
     const T = THEMES[name];
-    scene.background = new THREE.Color(T.bg);
-    groundM.opacity = T.ground;
+    sky.set(T);
+    scene.fog = new THREE.Fog(T.fog, 60, 260);
+    scene.background = new THREE.Color(T.skyLow);
     hemi.color.set(T.hemiSky);
     hemi.groundColor.set(T.hemiGround);
     hemi.intensity = T.hemi;
     sun.intensity = T.sun;
-    M.slabSide.color.set(T.slabSide);
-    M.bridgeM.color.set(T.bridge);
+    sun.color.set(T.sunColor);
+    city.set(T);
+    if (M.bodyM) M.bodyM.emissiveIntensity = T.windows * 0.25;
+    M.bulb.emissiveIntensity = T.bulbs;
     renderer.toneMappingExposure = T.exposure;
-    for (const r of Object.values(rooms)) r.topM.color.copy(name === 'dark' ? r.tintDark : r.tint);
-    if (rooms.manager) rooms.manager.topM.color.set(name === 'dark' ? T.hub : T.hub);
   }
   applyTheme();
   const mo = new MutationObserver(applyTheme);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-  // מצלמה איזומטרית: מבט מלמעלה באלכסון על כל המשרד
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -100, 200);
-  const target = new THREE.Vector3(0, 0.4, 0);
+  // מצלמה: מבט מלמעלה באלכסון על הגג, עם העיר ברקע
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 900);
+  const target = new THREE.Vector3(0, 0.3, -1.5);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minZoom = 0.7;
-  controls.maxZoom = 5;
-  controls.minPolarAngle = 0.45;
-  controls.maxPolarAngle = 1.15;
+  controls.minPolarAngle = 0.35;
+  controls.maxPolarAngle = 1.32;
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.screenSpacePanning = true;
   controls.zoomToCursor = true;
-  // אצבע אחת למעלה-למטה גוללת את הדף; לרוחב מסובבת את המשרד; שתי אצבעות – זום והזזה
+  // אצבע אחת למעלה-למטה גוללת את הדף; לרוחב מסובבת את הגג; שתי אצבעות – זום והזזה
   canvas.style.touchAction = 'pan-y';
 
   let W = 1;
   let Hh = 1;
   const az = FACE;
-  const el = 0.62;
-  camera.position.set(Math.sin(az) * Math.cos(el) * 40, Math.sin(el) * 40, Math.cos(az) * Math.cos(el) * 40).add(target);
-  camera.lookAt(target);
-  controls.target.copy(target);
-  function fit() {
+  const el = 0.46;
+  let dist = 40;
+  // מרחק שבו כל הגג נכנס למסך (לפי הצד הצר)
+  function fitDist() {
     const aspect = W / Hh;
-    camera.updateMatrixWorld();
-    const inv = camera.matrixWorldInverse;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    const R = plan.radius + POD * 0.55;
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      for (const y of [-SLAB, 1.7]) {
-        const v = new THREE.Vector3(Math.cos(a) * R, y, Math.sin(a) * R).applyMatrix4(inv);
-        minX = Math.min(minX, v.x);
-        maxX = Math.max(maxX, v.x);
-        minY = Math.min(minY, v.y);
-        maxY = Math.max(maxY, v.y);
-      }
-    }
-    let w = maxX - minX;
-    let h = maxY - minY;
-    if (w / h > aspect) h = w / aspect;
-    else w = h * aspect;
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    Object.assign(camera, { left: cx - w / 2, right: cx + w / 2, top: cy + h / 2, bottom: cy - h / 2 });
+    const R = roof.half + 0.5;
+    const vf = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const hf = Math.atan(Math.tan(vf) * aspect);
+    return Math.max((R / Math.sin(Math.min(vf, hf))) * 0.78, 12);
+  }
+  function place(d) {
+    camera.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d).add(target);
+    camera.lookAt(target);
+  }
+  function fit() {
+    camera.aspect = W / Hh;
     camera.updateProjectionMatrix();
+    dist = fitDist();
+    controls.minDistance = dist * 0.18;
+    controls.maxDistance = dist * 1.6;
   }
   function home() {
-    controls.reset?.();
-    camera.position.set(Math.sin(az) * Math.cos(el) * 40, Math.sin(el) * 40, Math.cos(az) * Math.cos(el) * 40).add(target);
     controls.target.copy(target);
-    camera.zoom = 1;
-    camera.lookAt(target);
-    fit();
+    place(dist);
   }
   function zoomBy(f) {
-    camera.zoom = Math.min(controls.maxZoom, Math.max(controls.minZoom, camera.zoom * f));
-    camera.updateProjectionMatrix();
+    const v = camera.position.clone().sub(controls.target).multiplyScalar(1 / f);
+    const len = THREE.MathUtils.clamp(v.length(), controls.minDistance, controls.maxDistance);
+    camera.position.copy(controls.target).add(v.setLength(len));
   }
 
   function resize() {
@@ -375,6 +583,7 @@ export function createOffice(canvas, opts = {}) {
     fit();
   }
   resize();
+  place(dist);
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
 
