@@ -377,6 +377,11 @@
 - סקיל אחד שטוען מומחה אחד לפי צורך (חיפוש ב-`INDEX.md`) – לא כ-subagents, כדי לא לטעון 283 תיאורים לכל שיחה.
 - עדכון גרסה: `AGENCY_SHA` ב-`tsevet/api` **וגם** להעתיק מחדש את `experts/`. הכללים במאגר תמיד גוברים על המומחה.
 
+### בדיקת אבטחה (`.claude/skills/security-audit`)
+- `security-audit` של Cloudflare (MIT, `.claude/skills/LICENSE-security-audit-skill`, commit `c1c8a8c`). מפעילים: "בדיקת אבטחה ל-<אפליקציה>" / "security audit".
+- סוכנים נפרדים ממפים, מחפשים, ומאמתים כל ממצא; רק ממצא שהוכח נכנס לדוח. ברירת מחדל: `quick` מוגבל לתיקייה אחת (חיסכון במכסה).
+- **המאגר ציבורי: הדוח והממצאים לא נכנסים למאגר** (לא commit, לא PR, לא issue) – רק ב-scratchpad ונשלחים ב-`SendUserFile`. בדיקה סטטית בלבד, בלי לגעת בשרתים החיים.
+
 ### סקילים לעיצוב (`.claude/skills/frontend-design`, `.claude/skills/impeccable`)
 - `frontend-design` (Anthropic) ו-`impeccable` (pbakaus, Apache-2.0) – לעיצוב מחדש ולעיצוב מסכים חדשים, כדי שהאפליקציות לא ייראו אותו דבר (בלי הכתום הקבוע). לכל אפליקציה זהות משלה, ותוכנית העיצוב ב-`<app>/DESIGN.md`.
 - מ-impeccable הותקנו רק ההנחיות (`SKILL.md`, `reference/`); כלי ה-`scripts/` לא הותקן (מוריד ומריץ קובץ חיצוני) – במקומו בודקים בצילומי מסך עם Playwright.
