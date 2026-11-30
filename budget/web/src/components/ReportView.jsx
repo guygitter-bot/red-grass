@@ -41,7 +41,7 @@ export default function ReportView({ data, month, go }) {
           <ChevronRight />
         </button>
         <div className="text-center">
-          <h1 className="text-xl font-bold lg:text-2xl">דוח חודשי – {monthName(month)}</h1>
+          <h1 className="text-2xl font-black tracking-tight lg:text-3xl">דוח חודשי – {monthName(month)}</h1>
           {month !== now && (
             <button onClick={() => go(now)} className="text-sm text-accent-ink print:hidden">
               חזרה לחודש הנוכחי
@@ -65,11 +65,11 @@ export default function ReportView({ data, month, go }) {
         </button>
       </div>
 
-      {s.lines.length === 0 && <div className="rounded-2xl bg-card p-6 text-center text-muted shadow-sm">אין הוצאות או הכנסות בחודש הזה.</div>}
+      {s.lines.length === 0 && <div className="rounded-2xl border border-line bg-card p-6 text-center text-muted">אין הוצאות או הכנסות בחודש הזה.</div>}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         {groups.map((g) => (
-          <section key={`${g.kind}:${g.category}`} className="break-inside-avoid overflow-hidden rounded-2xl bg-card shadow-sm print:border print:border-line print:shadow-none">
+          <section key={`${g.kind}:${g.category}`} className="break-inside-avoid overflow-hidden rounded-2xl border border-line bg-card print:border print:border-line print:shadow-none">
             <h2 className={`border-b border-line px-3 py-2.5 font-bold ${g.kind === 'income' ? 'text-plus' : ''}`}>{g.category}</h2>
             <table className="w-full table-fixed text-sm">
               <thead>
@@ -111,8 +111,8 @@ export default function ReportView({ data, month, go }) {
       </div>
 
       {s.lines.length > 0 && (
-        <section className="mt-4 break-inside-avoid rounded-2xl bg-card p-4 shadow-sm print:border print:border-line print:shadow-none lg:max-w-md">
-          <h2 className="mb-2 font-bold">סיכום החודש</h2>
+        <section className="mt-4 break-inside-avoid rounded-2xl border border-line bg-card p-4 print:border print:border-line print:shadow-none lg:max-w-md">
+          <h2 className="mb-2 font-black tracking-tight">סיכום החודש</h2>
           <div className="flex justify-between py-1">
             <span>סה״כ הכנסות</span>
             <span className="num font-bold text-plus">{money(s.income)}</span>

@@ -285,6 +285,8 @@
 - דוח חודשי כמו האקסל, גרפים, תובנות AI (`/ai`, עד 40 ביום), ייבוא מהאקסל של המשתמש (`lib/excelImport.js`), איפוס (`/reset`).
   **הקובץ האמיתי של המשתמש (נתונים כספיים) לא נכנס למאגר** – בבדיקות רק `fixtures/sample.xlsx` המומצא.
 - ייבוא תנועות מהבנק/אשראי (מרכנתיל, מקס, כאל): `lib/transactions.js` + `lib/tables.js`, זיהוי עמודות לפי שמות, בלי כפילויות.
+- מסך "סקירה" (`DashboardView`, `lib/insights.js`) + חשבוניות מ-Gmail (`api/mail/`: IMAP + סיסמת אפליקציה מוצפנת ב-`MAIL_KEY`, Claude Sonnet קורא
+  חשבוניות; `lib/invoices.js`). **אסור להדפיס תוכן מיילים/חשבוניות ללוג או למאגר**; לא לבקש סיסמאות בצ'אט – רק בטופס באפליקציה.
 - בקשות שינוי מתוך האפליקציה: `api/fixes.js` + `budget-fix.yml` + `budget/fixbot/` (כמו ביס; ענפים `budget-fix/*`, מאשרים מהאפליקציה).
 - המשתמש ביקש: **למזג לבד** אחרי שהבדיקות ירוקות, ולבדוק שהעלייה הצליחה. לכתוב לו **רק בעברית**.
 
@@ -337,7 +339,8 @@
   רק דמויות בדויות ובגירות, בלי תמונות של אנשים (השרת לא שולח תמונה למאייר), אישור גיל 18 בשאלון (נבדק בשרת) ובפתיחת קישור.
 
 ### הסדרה – 2K אבא נגד הבן (`sidra_2k/`)
-- תיאור: `sidra_2k/README.md`. סדרת הטוב מ-7 (לייקרס 2010 נגד ספרס 2010) בסגנון גרפיקת שידור; לוחצים מי ניצח בכל משחק, כפתור שיתוף.
+- תיאור: `sidra_2k/README.md`. סדרות הטוב מ-7 בסגנון גרפיקת שידור (כל סדרה: שתי קבוצות + תקופה); לוחצים מי ניצח בכל משחק, כפתור שיתוף,
+  "סדרה חדשה" וטבלת אלופים (היסטוריה בשרת). קבוצה חדשה – `TEAM` ב-`web/src/lib/series.js` + `TEAM_CODES` ב-`api/series.js` (בדיקה מוודאת) + צבעים ב-`index.css`.
 - **רק המאסטר (המשתמש) משנה תוצאות** – סיסמה שנקבעת בכניסה הראשונה, נבדקת בשרת (`api/series.js`); כל השאר רק צופים. לא לעקוף.
 - `sidra_2k/web` → https://sidra-2k.pages.dev · `sidra_2k/api` → Worker `sidra-2k-api` (Durable Object `Series` אחד). עלייה: `sidra-2k.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd sidra_2k/api && npm test` · `cd sidra_2k/web && npm test && npm run build`. אותם כללים: טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
@@ -369,6 +372,11 @@
   (`bis-fix`, `budget-fix`, `mat-kon-fix`, `tsevet-dev`, `tsevet-smartedit`, `seder-requests`): `--model` Sonnet + `--advisor claude-fable-5-2`;
   לשינוי בלי קוד – משתני GitHub `<APP>_MODEL` / `<APP>_ADVISOR` (`off` לכיבוי). בוט או workflow חדש עם Claude – באותה שיטה.
 
+### הסוכנות – 283 מומחים (`.claude/skills/agency`)
+- Agency Agents (MIT, `.claude/skills/LICENSE-agency-agents`), אותה גרסה כמו בבוטים של צוות (`AGENCY_SHA`). מפעילים בצ'אט: `/agency` או "סוכנות".
+- סקיל אחד שטוען מומחה אחד לפי צורך (חיפוש ב-`INDEX.md`) – לא כ-subagents, כדי לא לטעון 283 תיאורים לכל שיחה.
+- עדכון גרסה: `AGENCY_SHA` ב-`tsevet/api` **וגם** להעתיק מחדש את `experts/`. הכללים במאגר תמיד גוברים על המומחה.
+
 ### סקילים לעיצוב (`.claude/skills/frontend-design`, `.claude/skills/impeccable`)
 - `frontend-design` (Anthropic) ו-`impeccable` (pbakaus, Apache-2.0) – לעיצוב מחדש ולעיצוב מסכים חדשים, כדי שהאפליקציות לא ייראו אותו דבר (בלי הכתום הקבוע). לכל אפליקציה זהות משלה, ותוכנית העיצוב ב-`<app>/DESIGN.md`.
 - מ-impeccable הותקנו רק ההנחיות (`SKILL.md`, `reference/`); כלי ה-`scripts/` לא הותקן (מוריד ומריץ קובץ חיצוני) – במקומו בודקים בצילומי מסך עם Playwright.
@@ -377,3 +385,9 @@
 ### כלי עריכת וידאו (`.claude/skills/` – `color-grade`, `beats-and-cuts`, `before-and-after`, `hand-drawn`, `motion-graphics`)
 - מצרפים סרטון בצ'אט וכותבים `/color-grade` וכו'. הסבר בעברית: `.claude/skills/video-tools/README.md`; קוד משותף: `video-tools/lib.py` (ffmpeg + Pillow).
 - טקסט בעברית: רק דרך `text_png` / `pill_png` (Pillow עם raqm) או Chromium – `drawtext` של ffmpeg הופך עברית. הגופן: `video-tools/fonts/Rubik.ttf` (OFL).
+
+### סרטון ביקורת – לקוח סמוי (`.claude/skills/mystery-video`)
+- `/mystery-video` + קישור דרייב + דוח ביקורת → סרטון 7–8 דק׳: כניסה ויציאה, רגעים לפי הדוח, מעברי דעיכה, כתוביות לבנות **רק לנציג/ה**,
+  שתי קבוצות של 3–4 כרטיסי שימור/שיפור קטנים (לפני הישיבה בעמדה ולקראת סופה), שקופית פתיחה (סאני + ZoomAct, המלל בדיוק כמו בשקופית) וסיכום.
+- הכול חינמי וכאן (Whisper של OpenAI – huggingface חסום, ffmpeg, Pillow). פלט yuv420p (אחרת לא מתנגן בטלפון).
+- **הסרטונים והדוחות לא נכנסים למאגר** (ציבורי, פנים ושמות של עובדים) – רק ב-scratchpad ונשלחים ב-`SendUserFile`.
