@@ -1,78 +1,71 @@
-// מפת הקומה במשרד התלת־ממדי (פונקציות טהורות, בלי three.js – נבדקות ב-layout.test.js).
-// מסדרון לאורך ציר z באמצע; משרדים משמאל ומימין לו; משרד המנהל בסוף המסדרון.
-// יחידות: מטרים. x ימינה, z לכיוון המצלמה (המסדרון מתחיל ב-z=0 ונמשך לשליליים).
+// מפת המשרד התלת־ממדי (פונקציות טהורות, בלי three.js – נבדקות ב-layout.test.js).
+// "איים" מרחפים: אי עגול במרכז למנהל, ואי מרובע לכל בוט במעגל סביבו, מחובר למרכז בגשר.
+// יחידות: מטרים. x ימינה, z לכיוון המצלמה. כל דמות פונה למצלמה (FACE).
 
-export const ROOM = 4; // רוחב ועומק של משרד רגיל
-export const HALL = 2.4; // רוחב המסדרון
-export const GAP = 0.2; // עובי קיר בין משרדים
-const STEP = ROOM + GAP;
+export const POD = 3.6; // צלע של אי של בוט
+export const HUB = 2.8; // רדיוס האי של המנהל
+export const FACE = Math.PI / 4; // הכיוון שהדמויות פונות אליו כשהן יושבות (אל המצלמה)
+const DIR = { x: Math.sin(FACE), z: Math.cos(FACE) };
 
-// מיקום המשרד של כל בוט: { key, x, z, w, d, side, big }
-//   side = -1 משמאל למסדרון, 1 מימין, 0 משרד המנהל בקצה. הדלת תמיד בצד שפונה למסדרון.
+// מיקום האי של כל בוט: { key, x, z, w, d, big, ux, uz } – ux/uz = הכיוון מהמרכז אל האי (האי מסובב כך שצלע פונה למרכז)
 export function floorPlan(keys) {
   const manager = keys.includes('manager') ? 'manager' : null;
   const rest = keys.filter((k) => k !== manager);
-  const perSide = Math.max(1, Math.ceil(rest.length / 2));
+  const n = rest.length;
+  // רדיוס שמספיק כדי שהאיים לא ייגעו זה בזה
+  const R = Math.max(HUB + POD / 2 + 2.2, (POD + 1.2) / (2 * Math.sin(Math.PI / Math.max(3, n))));
   const rooms = rest.map((key, i) => {
-    const side = i % 2 === 0 ? -1 : 1;
-    const row = Math.floor(i / 2);
-    return { key, side, big: false, w: ROOM, d: ROOM, x: side * (HALL / 2 + ROOM / 2), z: -row * STEP - ROOM / 2 };
+    // מתחילים מלמעלה-שמאל ומסתובבים, כך שהאיים מתפזרים סביב המרכז
+    const a = -Math.PI * 0.75 + (i / Math.max(1, n)) * Math.PI * 2;
+    const ux = Math.cos(a);
+    const uz = Math.sin(a);
+    return { key, big: false, w: POD, d: POD, x: ux * R, z: uz * R, ux, uz };
   });
-  const end = -perSide * STEP;
-  if (manager) {
-    const w = HALL + ROOM * 1.2;
-    rooms.push({ key: manager, side: 0, big: true, w, d: ROOM + 0.6, x: 0, z: end - (ROOM + 0.6) / 2 });
-  }
-  const depth = -end + (manager ? ROOM + 0.6 : 0);
-  return { rooms, width: HALL + ROOM * 2, depth, hallEnd: end };
+  if (manager) rooms.push({ key: manager, big: true, w: HUB * 2, d: HUB * 2, x: 0, z: 0, ux: 0, uz: 1 });
+  return { rooms, radius: R, size: (R + POD) * 2 };
 }
 
-// הנקודה במסדרון מול הדלת של משרד
-export function doorPoint(room) {
-  if (room.side === 0) return { x: 0, z: room.z + room.d / 2 + 0.5 };
-  return { x: room.side * 0.45, z: room.z };
-}
-
-// הדלת עצמה (בקיר שפונה למסדרון)
+// השער של אי (הקצה שפונה למרכז) והנקודה על שפת האי המרכזי מולו
 export function doorway(room) {
-  if (room.side === 0) return { x: 0, z: room.z + room.d / 2 };
-  return { x: room.side * (HALL / 2), z: room.z };
+  if (room.big) return { x: DIR.x * (HUB - 0.6), z: DIR.z * (HUB - 0.6) };
+  return { x: room.x - room.ux * (POD / 2 - 0.3), z: room.z - room.uz * (POD / 2 - 0.3) };
+}
+export function doorPoint(room) {
+  if (room.big) return { x: DIR.x * (HUB - 0.9), z: DIR.z * (HUB - 0.9) };
+  return { x: room.ux * (HUB - 0.5), z: room.uz * (HUB - 0.5) };
 }
 
-// הכיסא: הבוט יושב ליד הקיר האחורי ופונה קדימה (לכיוון המצלמה – רואים את הפנים)
+// הכיסא: קצת מאחורי מרכז האי, פונה למצלמה
 export function seat(room) {
-  if (room.side === 0) return { x: 0, z: room.z - room.d / 2 + 1.1, face: 0 };
-  return { x: room.x + room.side * 0.35, z: room.z - 0.85, face: 0 };
+  const back = room.big ? 0.55 : 0.45;
+  return { x: room.x - DIR.x * back, z: room.z - DIR.z * back, face: FACE };
 }
 
 // השולחן מול הכיסא
 export function desk(room) {
-  if (room.side === 0) return { x: 0, z: room.z - room.d / 2 + 1.85, rot: 0, w: 2.2, d: 0.9 };
-  return { x: room.x + room.side * 0.35, z: room.z - 0.12, rot: 0, w: 1.6, d: 0.8 };
+  const f = room.big ? 0.25 : 0.25;
+  return { x: room.x + DIR.x * f, z: room.z + DIR.z * f, rot: FACE, w: room.big ? 2 : 1.5, d: 0.75 };
 }
 
-// איפה עומד אורח (ליד השולחן, בצד המסדרון)
+// איפה עומד אורח – מול השולחן, קצת בצד
 export function visitorSpot(room) {
-  if (room.side === 0) return { x: 0.9, z: room.z - room.d / 2 + 2.75 };
-  return { x: room.x - room.side * 0.45, z: room.z + 0.75 };
+  const side = { x: DIR.z, z: -DIR.x };
+  return { x: room.x + DIR.x * 1.05 + side.x * 0.55, z: room.z + DIR.z * 1.05 + side.z * 0.55 };
 }
 
-// ליד החלון (הקיר החיצוני) – לשם בוט פנוי הולך להסתכל על העיר
+// קצה האי – לשם בוט פנוי הולך להסתכל החוצה
 export function windowSpot(room) {
-  if (room.side === 0) return { x: -1.6, z: room.z - room.d / 2 + 0.6 };
-  return { x: room.x + room.side * 1.4, z: room.z + 0.9 };
+  if (room.big) return { x: -DIR.z * (HUB - 0.7), z: DIR.x * (HUB - 0.7) };
+  return { x: room.x + room.ux * (POD / 2 - 0.45), z: room.z + room.uz * (POD / 2 - 0.45) };
 }
 
-// מסלול הליכה ממקום למקום: יוצאים מהמשרד דרך הדלת, הולכים במסדרון, נכנסים בדלת
+// מסלול הליכה: יוצאים מהאי בגשר, חוצים את האי המרכזי, נכנסים בגשר של היעד
 export function pathBetween(fromRoom, toRoom, start, end) {
   const pts = [start];
   if (fromRoom !== toRoom) {
-    const d1 = doorway(fromRoom);
-    const d2 = doorway(toRoom);
-    pts.push(d1, doorPoint(fromRoom), doorPoint(toRoom), d2);
+    pts.push(doorway(fromRoom), doorPoint(fromRoom), doorPoint(toRoom), doorway(toRoom));
   }
   pts.push(end);
-  // בלי נקודות כפולות
   return pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) > 0.01);
 }
 
