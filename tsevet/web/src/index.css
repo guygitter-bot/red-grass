@@ -107,7 +107,11 @@ body {
 @keyframes o-cloud { from { transform: translateX(-30%); } to { transform: translateX(120%); } }
 .o-cloud { left: 0; animation: o-cloud 60s linear infinite; }
 
+/* המשרד התלת־ממדי: קווים מקווקווים שזורמים בין בוטים שעובדים יחד */
+@keyframes office-dash { to { stroke-dashoffset: -24; } }
+.office-dash { animation: office-dash 1s linear infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .pulse-ring, .office-walk, .o-twinkle, .o-fly, .o-draw, .o-bar, .o-breathe, .o-neon, .o-flicker, .o-steam,
-  .o-sway, .o-wander, .o-type, .o-dot, .o-plane, .o-blink, .o-cloud { animation: none; }
+  .o-sway, .o-wander, .o-type, .o-dot, .o-plane, .o-blink, .o-cloud, .office-dash { animation: none; }
 }
