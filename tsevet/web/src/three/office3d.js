@@ -1,5 +1,5 @@
-// המשרד התלת־ממדי: משרד פתוח על גג של מגדל בתוך עיר גדולה. במרכז הגג דק עגול למנהל, ולכל בוט עמדת עבודה
-// על דק עץ עם פרגולה ושרשרת נורות, מחוברת בשביל אבן. מסביב קו רקיע של מגדלים, למטה הרחובות, למעלה השמיים –
+// המשרד התלת־ממדי: משרד זכוכית על גג של מגדל בתוך עיר גדולה. במרכז הגג משרד עגול למנהל, ולכל בוט חדר
+// עם קירות זכוכית שקופים (בלי תקרה) על דק עץ, מחובר בשביל אבן. מסביב קו רקיע של מגדלים, למטה הרחובות, למעלה השמיים –
 // שעת זהב ביום, לילה עם אורות העיר ונורות דולקות במצב לילה (לפי html.dark).
 // (העיצוב והקוד שלנו; בהשראת הסגנון של Agents Office – בלי קוד או קבצים משם.)
 // כל בוט הוא דמות (person.js) שיושבת ליד השולחן. בוט שעובד מקליד והמחשב שלו זוהר; בוט שהעביר לו עבודה (from)
@@ -140,27 +140,57 @@ function buildRoom(scene, room, hue, M) {
   rug.position.set(x, 0.006, z);
   rug.receiveShadow = true;
   g.add(rug);
-  // פרגולה: ארבעה עמודים, קורות, ושרשרת נורות שנדלקת בלילה
+  // משרד זכוכית: קירות שקופים בגובה מלא עם מסגרת מתכת דקה, בלי תקרה – רואים הכול מלמעלה.
+  // בעמדה של בוט – דלת בצד שפונה למרכז; במשרד המנהל (עגול) – פתח מול כל שביל ומול הדלת שלו
   const pg = new THREE.Group();
   pg.position.set(x, 0, z);
   pg.rotation.y = room.big ? 0 : Math.atan2(room.ux, room.uz);
   g.add(pg);
-  const half = room.big ? HUB * 0.72 : POD / 2 - 0.2;
-  const corners = [[-half, -half], [half, -half], [half, half], [-half, half]];
-  for (const [px, pz] of corners) pg.add(box(0.1, 2.55, 0.1, M.post, px, 1.27, pz));
-  for (let i = -3; i <= 3; i++) pg.add(box(half * 2 + 0.3, 0.07, 0.06, M.post, 0, 2.58, (i / 3) * half, true));
-  for (const pz of [-half, half]) pg.add(box(half * 2 + 0.4, 0.12, 0.12, M.post, 0, 2.5, pz));
+  const WALL = 2.5;
   const bulbs = [];
-  for (let k = 0; k < 4; k++) {
-    const [ax, az] = corners[k];
-    const [bx, bz] = corners[(k + 1) % 4];
-    for (let j = 1; j < 6; j++) {
-      const t = j / 6;
-      const sag = Math.sin(t * Math.PI) * 0.18;
-      const b = new THREE.Mesh(M.bulbGeo, M.bulb);
-      b.position.set(ax + (bx - ax) * t, 2.42 - sag, az + (bz - az) * t);
-      pg.add(b);
-      bulbs.push(b);
+  if (!room.big) {
+    const half = POD / 2 - 0.12;
+    // ארבעה קירות: [מרכז x, מרכז z, לאורך x?] ; הקיר ב-z שלילי פונה למרכז ויש בו דלת
+    const sides = [[0, half, true, false], [0, -half, true, true], [half, 0, false, false], [-half, 0, false, false]];
+    for (const [cx, cz, alongX, door] of sides) {
+      const segs = door ? [[-half, -0.5], [0.5, half]] : [[-half, half]];
+      for (const [a, b] of segs) {
+        const L = b - a;
+        const m = (a + b) / 2;
+        const px = alongX ? cx + m : cx;
+        const pz = alongX ? cz : cz + m;
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(alongX ? L : 0.02, WALL, alongX ? 0.02 : L), M.glass);
+        pane.position.set(px, WALL / 2, pz);
+        pane.renderOrder = 2;
+        pg.add(pane);
+        // מסגרת: למטה ולמעלה
+        pg.add(box(alongX ? L : 0.05, 0.05, alongX ? 0.05 : L, M.frame, px, 0.025, pz, false));
+        pg.add(box(alongX ? L : 0.05, 0.05, alongX ? 0.05 : L, M.frame, px, WALL, pz, false));
+      }
+      if (door) for (const e of [-0.5, 0.5]) pg.add(box(0.05, WALL, 0.05, M.frame, cx + e, WALL / 2, cz, false));
+    }
+    for (const [px, pz] of [[-half, -half], [half, -half], [half, half], [-half, half]]) pg.add(box(0.06, WALL, 0.06, M.frame, px, WALL / 2, pz, false));
+  } else {
+    const R = HUB - 0.15;
+    // פתחים: מול כל שביל של בוט, ומול הדלת של המנהל עצמו
+    const gaps = [...(room.gaps || []), FACE].map((a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)).sort((p, q) => p - q);
+    const GAP = 0.42;
+    for (let i = 0; i < gaps.length; i++) {
+      const from = gaps[i] + GAP / 2;
+      let to = (gaps[(i + 1) % gaps.length] || gaps[0]) - GAP / 2;
+      if (to <= from) to += Math.PI * 2;
+      if (to - from < 0.05) continue;
+      const arc = new THREE.Mesh(new THREE.CylinderGeometry(R, R, WALL, 24, 1, true, from, to - from), M.glass);
+      arc.position.y = WALL / 2;
+      arc.renderOrder = 2;
+      pg.add(arc);
+      for (const y of [0.025, WALL]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.025, 6, 48, to - from), M.frame);
+        rim.rotation.set(Math.PI / 2, 0, Math.PI / 2 - to);
+        rim.position.y = y;
+        pg.add(rim);
+      }
+      for (const a of [from, to]) pg.add(box(0.06, WALL, 0.06, M.frame, Math.sin(a) * R, WALL / 2, Math.cos(a) * R, false));
     }
   }
 
@@ -464,6 +494,8 @@ export function createOffice(canvas, opts = {}) {
     pot: new THREE.MeshStandardMaterial({ color: '#d7c8b3', roughness: 0.8 }),
     leaf: new THREE.MeshStandardMaterial({ color: '#4f8a5b', roughness: 0.8 }),
     post: new THREE.MeshStandardMaterial({ color: '#2d2a28', roughness: 0.5, metalness: 0.5 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: '#d8ecff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+    frame: new THREE.MeshStandardMaterial({ color: '#c9ced6', roughness: 0.3, metalness: 0.85 }),
     planks: planksTexture(),
     bulbGeo: new THREE.SphereGeometry(0.045, 8, 6),
     bulb: new THREE.MeshStandardMaterial({ color: '#fff1c9', emissive: '#ffcf7a', emissiveIntensity: 0.2 }),
@@ -489,6 +521,9 @@ export function createOffice(canvas, opts = {}) {
   // איים, גשרים ודמויות
   const rooms = {};
   const people = {};
+  // משרד המנהל צריך פתח מול כל שביל
+  const mgr = plan.rooms.find((r) => r.big);
+  if (mgr) mgr.gaps = plan.rooms.filter((r) => !r.big).map((r) => Math.atan2(r.ux, r.uz));
   plan.rooms.forEach((room, i) => {
     const hue = opts.hues?.[room.key] ?? (i * 47) % 360;
     void i;
