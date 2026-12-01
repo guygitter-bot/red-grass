@@ -25,10 +25,10 @@ function AuthForm({ mode }) {
   }
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="min-h-screen">
       <Header />
       <Page narrow>
-        <h1 className="display mb-1 text-4xl">{signup ? 'נעים להכיר' : 'ברוכים השבים'}</h1>
+        <h1 className="display mb-1 h-lg">{signup ? 'נעים להכיר' : 'ברוכים השבים'}</h1>
         <p className="mb-6 text-muted">{signup ? 'פותחים חשבון אמן/ית – בחינם.' : 'כניסה לאזור האמנים.'}</p>
         <form onSubmit={submit} className="card">
           <ErrorBox error={err} />

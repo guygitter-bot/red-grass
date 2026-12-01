@@ -38,7 +38,7 @@ function OwnerLogin({ hasOwner, onIn }) {
   }
   return (
     <Page narrow>
-      <h1 className="display mb-1 text-4xl">{hasOwner ? 'כניסת מנהל' : 'קובעים סיסמת מנהל'}</h1>
+      <h1 className="display mb-1 h-lg">{hasOwner ? 'כניסת מנהל' : 'קובעים סיסמת מנהל'}</h1>
       <p className="mb-6 text-muted">{hasOwner ? 'רק לבעלי המערכת.' : 'זו הפעם הראשונה. הסיסמה שתכתבו עכשיו תהיה הסיסמה של המערכת (לפחות 8 תווים).'}</p>
       <form onSubmit={submit} className="card">
         <ErrorBox error={err} />
@@ -102,13 +102,13 @@ export default function Admin() {
   const contactsPending = st ? st.contacts.filter((c) => c.status === 'pending').length : 0;
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="min-h-screen">
       <Header right={st && <button className="btn btn-line btn-sm" onClick={out}>יציאה</button>} />
       {!st && !pub && !err && <Spinner />}
       {!st && pub && <OwnerLogin hasOwner={pub.hasOwner} onIn={load} />}
       {st && (
         <Page>
-          <h1 className="display mb-4 text-4xl">ניהול</h1>
+          <h1 className="display mb-4 h-lg">ניהול</h1>
           <div className="tabs mb-5" role="tablist">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>

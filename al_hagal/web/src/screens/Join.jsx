@@ -38,21 +38,21 @@ export default function Join() {
   const groups = MEDIA.map((m) => ({ ...m, list: outlets.filter((o) => o.medium === m.id) })).filter((g) => g.list.length);
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="min-h-screen">
       <Header />
       <Page narrow>
         {!pub && !err && <Spinner />}
         {done ? (
           <div className="card mt-6 text-center">
             <div className="mb-2 text-5xl">📻</div>
-            <h1 className="display mb-2 text-3xl">תודה!</h1>
+            <h1 className="display mb-2 h-lg">תודה!</h1>
             <p className="text-lg">אחרי אישור קצר תקבל/י קישור אישי במייל.</p>
             <a href="#/" className="btn btn-line mt-5">לדף הבית</a>
           </div>
         ) : (
           pub && (
             <>
-              <h1 className="display mb-1 text-4xl">שירים חדשים, פעם בשבוע</h1>
+              <h1 className="display mb-1 h-lg">שירים חדשים, פעם בשבוע</h1>
               <p className="mb-6 text-muted">מייל אחד מסודר עם שירי השבוע – אפשר להקשיב, להוריד באיכות שידור ולהגיב בלחיצה.</p>
               <ErrorBox error={err} />
               {!pub.mediaJoinOpen ? (

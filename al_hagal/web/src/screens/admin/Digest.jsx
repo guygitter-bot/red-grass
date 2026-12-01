@@ -58,14 +58,14 @@ export default function Digest({ st, run, setErr, setMsg }) {
           : 'שליחה אוטומטית פעילה. המייל נבנה ויוצא לבד ביום ראשון בבוקר.'}
       </div>
       <section className="card mb-6">
-        <h2 className="display mb-2 text-2xl">מה יוצא במייל הבא</h2>
+        <h2 className="display mb-2 text-4xl">מה יוצא במייל הבא</h2>
         {upcoming.length === 0 ? <p className="text-muted">אין שירים מאושרים שמחכים.</p> : (
           <ul className="mb-3 grid gap-1">{upcoming.map((r) => <li key={r.id}>🎵 <b>{r.title}</b> – {r.artistName} <span className="text-sm text-muted">(הפצה {niceDate(r.releaseDate)})</span></li>)}</ul>
         )}
         <button className="btn btn-air" disabled={busy || upcoming.length === 0} onClick={build}>{busy ? 'בונה…' : 'לבנות את המייל עכשיו'}</button>
       </section>
 
-      <h2 className="display mb-3 text-2xl">מיילים קודמים</h2>
+      <h2 className="display mb-3 text-4xl">מיילים קודמים</h2>
       {st.digests.length === 0 && <p className="text-muted">עדיין לא נבנה מייל.</p>}
       <div className="grid gap-4">
         {st.digests.map((d) => {

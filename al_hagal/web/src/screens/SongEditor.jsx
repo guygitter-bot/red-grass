@@ -182,14 +182,14 @@ export default function SongEditor({ id: routeId }) {
   const audioSrc = localAudio || (idRef.current && form.audioKey ? ownerAudioUrl(idRef.current) : '');
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="min-h-screen">
       <Header right={<a href="#/me" className="btn btn-line btn-sm">לשירים שלי</a>} />
       <Page>
         {!loaded && !err && <Spinner />}
         {loaded && (
           <>
             <div className="mb-5 flex flex-wrap items-center gap-3">
-              <h1 className="display text-4xl">{routeId || idRef.current ? 'עריכת שיר' : 'שיר חדש'}</h1>
+              <h1 className="display h-lg">{routeId || idRef.current ? 'עריכת שיר' : 'שיר חדש'}</h1>
               <StatusChip status={meta.status} />
               <span className="text-sm text-muted" role="status">{saveState}</span>
             </div>
@@ -260,7 +260,7 @@ export default function SongEditor({ id: routeId }) {
             {!ro && (
               <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
                 <div className="card">
-                  <h3 className="mb-2 text-xl">{lack.length ? 'עוד כמה דברים לפני שליחה' : 'הכול מוכן לשליחה'}</h3>
+                  <h3 className="mb-2 text-3xl">{lack.length ? 'עוד כמה דברים לפני שליחה' : 'הכול מוכן לשליחה'}</h3>
                   <ul className="grid gap-1 sm:grid-cols-2">
                     {['שם השיר', 'שם האמן', 'קובץ השיר', 'תמונת עטיפה', 'אישור זכויות', 'תאריך הפצה'].map((x) => {
                       const bad = lack.includes(x) || (x === 'תאריך הפצה' && lack.includes('תאריך הפצה תקין'));

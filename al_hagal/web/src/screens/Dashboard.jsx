@@ -14,7 +14,7 @@ function StatsCard({ s }) {
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {cards.map((c) => (
           <div key={c.id} className="rounded-xl bg-card p-3 text-center">
-            <div className="display text-3xl leading-none">{c.n}</div>
+            <div className="display text-5xl leading-none">{c.n}</div>
             <div className="mt-1 text-xs text-muted">{c.label}</div>
             {c.p !== null && c.n > 0 && <div className="mt-0.5 text-xs font-semibold text-mint">{c.p}%</div>}
           </div>
@@ -63,7 +63,7 @@ function SongCard({ r }) {
       <div className="flex gap-4">
         <Cover k={r.coverKey} size="h-20 w-20 sm:h-24 sm:w-24" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-2xl">{r.title || 'שיר בלי שם'}</h3>
+          <h3 className="truncate text-4xl">{r.title || 'שיר בלי שם'}</h3>
           <p className="truncate text-muted">{r.artistName} · {genreLabel(r.genre)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusChip status={r.status} />
@@ -76,7 +76,7 @@ function SongCard({ r }) {
       )}
       {r.status === 'sent' && r.stats && r.stats.recipients > 0 && <StatsCard s={r.stats} />}
       {r.status === 'sent' && r.stats && !r.stats.recipients && (
-        <p className="mt-3 rounded-xl bg-page p-3 text-sm text-muted">השיר נכנס למייל של השבוע ובדרך לאנשי המדיה. הנתונים יופיעו כאן אחרי השליחה.</p>
+        <p className="mt-3 rounded-xl bg-soft p-3 text-sm text-muted">השיר נכנס למייל של השבוע ובדרך לאנשי המדיה. הנתונים יופיעו כאן אחרי השליחה.</p>
       )}
       <div className="mt-3">
         <a href={`#/song/${r.id}`} className="btn btn-line btn-sm">{editable ? 'לעריכה' : 'לצפייה בפרטים'}</a>
@@ -104,7 +104,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="min-h-screen">
       <Header right={<button className="btn btn-line btn-sm" onClick={out}>יציאה</button>} />
       <Page>
         <ErrorBox error={err} />
@@ -113,14 +113,14 @@ export default function Dashboard() {
           <>
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h1 className="display text-4xl">שלום {data.artist.name}</h1>
+                <h1 className="display h-lg">שלום {data.artist.name}</h1>
                 <p className="text-muted">השירים שלך ומה קורה איתם.</p>
               </div>
               <a href="#/song/new" className="btn btn-air btn-lg hidden lg:inline-flex">＋ שיר חדש</a>
             </div>
             {data.releases.length === 0 ? (
               <div className="card py-10 text-center">
-                <p className="display mb-1 text-2xl">עוד אין שירים</p>
+                <p className="display mb-1 text-4xl">עוד אין שירים</p>
                 <p className="mb-5 text-muted">מעלים שיר ראשון, ואנחנו נדאג להמשך.</p>
                 <a href="#/song/new" className="btn btn-air btn-lg">להעלות שיר</a>
               </div>
