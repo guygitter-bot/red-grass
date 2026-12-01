@@ -1,0 +1,14 @@
+{
+  "name": "על הגל",
+  "short_name": "על הגל",
+  "description": "השיר שלך מגיע לשדרנים ולעורכים המוזיקליים",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f1e7",
+  "theme_color": "#10303a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
