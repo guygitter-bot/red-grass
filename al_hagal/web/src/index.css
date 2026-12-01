@@ -35,7 +35,7 @@
   --color-mint-soft: #123a38;
   --color-warn-soft: #3b2d14;
   --color-bad-soft: #3d1b21;
-  --color-deep: #061013;
+  --color-deep: #12404c;
 }
 
 html,
@@ -52,6 +52,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   outline-offset: 2px;
 }
 
+@layer components {
 /* ===== כפתורים ===== */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
@@ -134,3 +135,4 @@ audio { width: 100%; }
 .tbl { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .tbl th { text-align: right; color: var(--color-muted); font-weight: 600; padding: .4rem .5rem; border-bottom: 1.5px solid var(--color-line); }
 .tbl td { padding: .5rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+}

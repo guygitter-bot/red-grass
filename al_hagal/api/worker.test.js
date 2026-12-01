@@ -261,6 +261,7 @@ test('המסלול המלא: אישור, מייל שבועי ידני, חדר א
   assert.equal((await t.call('/media/unsubscribe', { k: key })).status, 200);
   const { id: id2 } = await artistWithSong2(t);
   await t.call('/admin/review', { id: id2, decision: 'approve' }, own);
+  t.clock.now += 60000;
   st = (await t.call('/admin/digest-build', {}, own)).data;
   assert.ok(!st.digests[0].recipients.some((r) => r.email === 'dana@example.com'));
 });
