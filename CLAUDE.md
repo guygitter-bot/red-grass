@@ -354,6 +354,14 @@
 - כל נתון מחקרי במסך "ללמוד" – עם מקור. לא להבטיח תוצאה, ולא ייעוץ רפואי.
 - עדשות לפירוש (`web/src/lib/lenses.js`: Human Design, יונג, מסורת ישראל, גשטלט/אולמן/היל): שאלות הרהור מקומיות בלי AI ובלי רשת, תשובות ב-`entry.lensNotes`. מוצגות כמסורות לא כעובדות; Human Design מסומן כאזוטרי בלי ראיות. ציטוט או מקור חדש – רק אחרי אימות.
 
+### על הגל – הפצת שירים לרדיו (`al_hagal/`)
+- תיאור: `al_hagal/README.md`; פערים מול שירות דומה: `al_hagal/GAP-REPORT.md`; רעיונות שלא בוצעו: `al_hagal/IDEAS.md`. אמן מעלה שיר → אישור בעלים → מייל שבועי אחד לאנשי הרדיו → "חדר" אישי (`#/m/<סוד>`): האזנה, הורדה, תגובה → נתונים לאמן.
+- `al_hagal/web` → https://al-hagal.pages.dev · `al_hagal/api` → Worker `al-hagal-api` (Durable Object `Hub` אחד, קבצים ב-R2 `al-hagal-files`). עלייה: `al-hagal.yml` אחרי מיזוג ל-main.
+- בדיקה: `cd al_hagal/api && npm test` · `cd al_hagal/web && npm test && npm run build`. אותם כללים: טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
+- **אנשי מדיה רק בהסכמה:** נרשמו בעצמם, או כתובת שהתחנה מפרסמת בעצמה עם קישור למקור (נבדק בשרת). לא להעתיק רשימות של שירותים אחרים ולא לאסוף מיילים אישיים. **אין כתובות מייל במאגר** (ציבורי). "להפסיק לקבל" נאכף בשרת (`unsub:`).
+- שליחה ידנית (mailto) עד שיהיה דומיין; אז Cloudflare Email Service (`MAIL_FROM` + `send_email` ב-`wrangler.toml`). בינתיים רק בארץ; טלוויזיה (`medium: 'tv'`) – המבנה מוכן, המסכים בהמשך.
+- הקבועים ו-`earliestRelease` כפולים ב-`api/model.js` וב-`web/src/lib/model.js` – לשנות בשניהם (בדיקה מוודאת). שדה חדש – ברירת מחדל ב-`safeRelease` / `safeContact`.
+
 ### טוטו (`toto_predictor/`)
 - תיאור: `toto_predictor/README.md`. רץ בהפעלה ידנית (`toto-weekly.yml`), האתר ב-GitHub Pages (`pages-deploy.yml`).
 
