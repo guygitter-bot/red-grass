@@ -29,7 +29,7 @@ const SESSION_MS = 30 * 24 * 3600 * 1000;
 const PBKDF2_ITER = 100000;
 const MAX_FAILS = 6;
 const LOCK_MS = 30 * 60 * 1000;
-export const LIMITS = { signups: 40, joins: 60, releasesPerArtist: 300, contacts: 3000, inbox: 500 };
+export const LIMITS = { signups: 40, joins: 60, releasesPerArtist: 300, contacts: 3000, inbox: 500, uploadsPerDay: 30, uploadBytesPerDay: 400 * 1024 * 1024 };
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 
@@ -107,6 +107,7 @@ export class Hub {
         // רק מה-Worker (לא נחשפות החוצה – ה-Worker לא מעביר אותן מבחוץ)
         '/internal/auth': () => this.auth(body.token),
         '/internal/file': () => this.recordFile(body),
+        '/internal/upload-ok': () => this.uploadOk(body),
         '/internal/audio': () => this.audioAccess(body),
         '/internal/open': () => this.open(body),
         '/internal/weekly': () => this.weekly(),
@@ -295,8 +296,12 @@ export class Hub {
       if (!c) return { name: 'איש מדיה', outlet: '' };
       return { name: c.source === 'signup' ? c.name : c.outletName || c.name, outlet: c.outletName || '', role: c.role, show: c.show || '' };
     };
+    // "קיבלו" = מי שהמייל באמת יצא אליו (בשליחה ידנית – אחרי "סמן כנשלח"); queued = עוד מחכים לשליחה
+    const d = r.digestId ? await this.get(`digest:${r.digestId}`) : null;
+    const recs = (d?.recipients || []).filter((x) => x.releaseIds.includes(r.id));
     return {
-      recipients: s.recipients,
+      recipients: recs.filter((x) => x.sentAt).length,
+      queued: recs.filter((x) => !x.sentAt).length,
       opened: Object.keys(s.opens).length,
       visited: Object.keys(s.visits).length,
       played: Object.keys(s.plays).length,
@@ -377,6 +382,19 @@ export class Hub {
     return this.artistState(uid);
   }
 
+  // מכסה יומית לכל אמן – לפני השמירה בדלי (הרשמה פתוחה, קבצים גדולים)
+  async uploadOk({ uid, size }) {
+    const today = israelDate(this.now());
+    const key = `upq:${text(uid, 40)}`;
+    const q = await this.get(key, {});
+    const d = q.date === today ? q : { date: today, files: 0, bytes: 0 };
+    if (d.files >= LIMITS.uploadsPerDay || d.bytes + (Number(size) || 0) > LIMITS.uploadBytesPerDay) {
+      throw fail(429, 'הגעתם למכסת ההעלאות להיום. נסו שוב מחר');
+    }
+    await this.storage.put(key, { date: today, files: d.files + 1, bytes: d.bytes + (Number(size) || 0) });
+    return { ok: true };
+  }
+
   async recordFile({ key, uid, kind, size, type }) {
     await this.storage.put(`file:${text(key, 120)}`, { uid: text(uid, 40), kind: text(kind, 10), size: Number(size) || 0, type: text(type, 40), at: this.now() });
     return { ok: true };
@@ -404,13 +422,12 @@ export class Hub {
       c.outletName = o.name;
     }
     await this.countToday('joins', LIMITS.joins, 'הגענו למספר ההרשמות להיום. נסו שוב מחר');
-    const existing = await this.get(`cemail:${c.email}`);
-    // נרשם שוב (למשל אחרי שביקש להפסיק) – מעדכנים, וחוזר לקבל רק אחרי אישור המנהל
-    const id = existing || newId();
-    const prev = existing ? safeContact(await this.get(`contact:${id}`)) : {};
-    await this.storage.delete(`unsub:${c.email}`);
+    // כבר רשום – לא משנים כלום (הטופס פתוח לכולם: אסור שמישהו אחר ידרוס פרטים או יבטל "להפסיק לקבל").
+    // אותה תשובה בכל מקרה, כדי שלא יהיה אפשר לבדוק מי רשום
+    if (await this.get(`cemail:${c.email}`)) return { ok: true };
+    const id = newId();
     await this.storage.put({
-      [`contact:${id}`]: { ...prev, ...c, id, status: 'pending', createdAt: prev.createdAt || this.now(), consentAt: this.now() },
+      [`contact:${id}`]: { ...c, id, status: 'pending', createdAt: this.now(), consentAt: this.now() },
       [`cemail:${c.email}`]: id,
     });
     return { ok: true };
@@ -472,7 +489,9 @@ export class Hub {
 
   async unsubscribe({ k }) {
     const c = await this.contactByKey(k);
-    await this.storage.put({ [`contact:${c.id}`]: { ...c, status: 'paused' }, [`unsub:${c.email}`]: this.now() });
+    // הרשומה המלאה (עם הקישור האישי) – משנים רק את הסטטוס
+    const raw = await this.get(`contact:${c.id}`);
+    await this.storage.put({ [`contact:${c.id}`]: { ...raw, status: 'paused' }, [`unsub:${c.email}`]: this.now() });
     return { ok: true };
   }
 

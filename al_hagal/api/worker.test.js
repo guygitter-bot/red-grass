@@ -128,6 +128,13 @@ test('שיר ישן בלי שדות חדשים עדיין נקרא', () => {
   assert.equal(r.videoKey, '');
 });
 
+test('מכסת העלאות יומית לאמן', async () => {
+  const t = setup();
+  const token = (await t.call('/signup', { name: 'א', email: 'a@example.com', password: 'password123' })).data.token;
+  for (let i = 0; i < 30; i++) assert.equal((await t.up('cover', PNG, token)).status, 200);
+  assert.equal((await t.up('cover', PNG, token)).status, 429);
+});
+
 test('זיהוי קבצים לפי התוכן', () => {
   assert.equal(sniff(MP3.buffer).kind, 'audio');
   assert.equal(sniff(PNG.buffer).kind, 'cover');
@@ -250,15 +257,23 @@ test('המסלול המלא: אישור, מייל שבועי ידני, חדר א
   // האמן רואה את הנתונים – בלי מיילים
   const me = (await t.call('/me', {}, artist)).data;
   const s = me.releases[0].stats;
-  assert.equal(s.recipients, 2);
+  // נשלח בפועל רק לדנה (השני עוד מחכה לשליחה ידנית)
+  assert.equal(s.recipients, 1);
+  assert.equal(s.queued, 1);
   assert.equal(s.played, 1);
   assert.equal(s.downloaded, 1);
   assert.equal(s.reactions[0].verdict, 'play');
   assert.equal(s.reactions[0].name, 'דנה');
   assert.ok(!JSON.stringify(me).includes('dana@example.com'));
 
-  // הפסקת קבלה – לא נכלל במייל הבא
+  // הפסקת קבלה – לא נכלל במייל הבא, והקישור האישי נשאר
   assert.equal((await t.call('/media/unsubscribe', { k: key })).status, 200);
+  assert.equal((await t.call('/media/room', { k: key })).status, 200);
+  // הרשמה מחדש מבחוץ לא מבטלת את ההפסקה ולא דורסת פרטים
+  assert.equal((await t.call('/media/join', { name: 'מתחזה', email: 'dana@example.com', outletName: 'אחר', consent: true })).status, 200);
+  const again = (await t.call('/admin/state', {}, own)).data.contacts.find((c) => c.email === 'dana@example.com');
+  assert.equal(again.name, 'דנה');
+  assert.equal(again.status, 'paused');
   const { id: id2 } = await artistWithSong2(t);
   await t.call('/admin/review', { id: id2, decision: 'approve' }, own);
   t.clock.now += 60000;

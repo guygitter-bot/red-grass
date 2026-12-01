@@ -74,7 +74,10 @@ function SongCard({ r }) {
       {r.status === 'rejected' && r.adminNote && (
         <div className="mt-3 rounded-xl bg-bad-soft p-3"><b>הערה מהצוות:</b> {r.adminNote}</div>
       )}
-      {r.status === 'sent' && r.stats && <StatsCard s={r.stats} />}
+      {r.status === 'sent' && r.stats && r.stats.recipients > 0 && <StatsCard s={r.stats} />}
+      {r.status === 'sent' && r.stats && !r.stats.recipients && (
+        <p className="mt-3 rounded-xl bg-page p-3 text-sm text-muted">השיר נכנס למייל של השבוע ובדרך לאנשי המדיה. הנתונים יופיעו כאן אחרי השליחה.</p>
+      )}
       <div className="mt-3">
         <a href={`#/song/${r.id}`} className="btn btn-line btn-sm">{editable ? 'לעריכה' : 'לצפייה בפרטים'}</a>
       </div>

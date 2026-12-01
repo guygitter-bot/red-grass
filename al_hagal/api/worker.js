@@ -79,6 +79,8 @@ async function upload(request, env, reply) {
   if (bytes.byteLength > MAX_FILE[kind]) return reply(413, { error: 'הקובץ גדול מדי' });
   const t = sniff(bytes);
   if (!t || t.kind !== kind) return reply(400, { error: kind === 'audio' ? 'צריך קובץ MP3, WAV, M4A או FLAC' : 'צריך תמונה JPG, PNG או WEBP' });
+  const ok = await ask(env, '/internal/upload-ok', { uid: me.data.uid, size: bytes.byteLength });
+  if (ok.status !== 200) return reply(ok.status, ok.data);
   const key = `${kind === 'audio' ? 'a' : 'c'}/${newSecret(15)}.${t.ext}`;
   await env.FILES.put(key, bytes, { httpMetadata: { contentType: t.type } });
   await ask(env, '/internal/file', { key, uid: me.data.uid, kind, size: bytes.byteLength, type: t.type });

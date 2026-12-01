@@ -35,7 +35,7 @@ export const STATUS_LABEL = {
   pending: 'מחכה לאישור',
   approved: 'מאושר – יוצא במייל של השבוע',
   rejected: 'הוחזר לתיקון',
-  sent: 'נשלח לאנשי המדיה',
+  sent: 'במייל השבועי',
 };
 
 export const VERDICTS = [
