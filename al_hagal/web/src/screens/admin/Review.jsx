@@ -17,7 +17,7 @@ function Card({ r, run, artist }) {
       <div className="flex gap-4">
         <Cover k={r.coverKey} size="h-28 w-28 sm:h-36 sm:w-36" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-2xl">{r.title}</h3>
+          <h3 className="text-4xl">{r.title}</h3>
           <p className="text-muted">{r.artistName} · {genreLabel(r.genre)}{r.durationSec ? ` · ${fmtDuration(r.durationSec)}` : ''}</p>
           <p className="mt-1 text-sm">הפצה: <b>{niceDate(r.releaseDate)}</b></p>
           {artist && <p className="text-sm text-muted">חשבון: {artist.name} · <span dir="ltr">{artist.email}</span></p>}
@@ -53,7 +53,7 @@ export default function Review({ st, run }) {
       <div className="grid gap-4 lg:grid-cols-2">{pending.map((r) => <Card key={r.id} r={r} run={run} artist={artistOf(r)} />)}</div>
       {approved.length > 0 && (
         <>
-          <h2 className="display mb-3 mt-8 text-2xl">מאושרים – מחכים למייל השבועי</h2>
+          <h2 className="display mb-3 mt-8 text-4xl">מאושרים – מחכים למייל השבועי</h2>
           <ul className="grid gap-2 lg:grid-cols-2">
             {approved.map((r) => (
               <li key={r.id} className="card flex items-center gap-3">
