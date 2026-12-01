@@ -1,0 +1,37 @@
+name = "al-hagal-api"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# האתרים שמותר להם לפנות לשרת (* = כל תת-כתובת, למקרה ש-Cloudflare Pages מוסיף סיומת לשם)
+ALLOWED_ORIGINS = "https://al-hagal.pages.dev,https://*.al-hagal.pages.dev,http://localhost:5173,http://localhost:4173"
+# כתובת האפליקציה – לקישורים האישיים שנשלחים לאנשי המדיה
+APP_URL = "https://al-hagal.pages.dev"
+# כתובת השרת – לתמונות העטיפה במייל
+API_URL = "https://al-hagal-api.guygitter.workers.dev"
+# שליחת מיילים אמיתית: צריך דומיין משלנו ב-Cloudflare Email Service (ראו README).
+# עד אז – "שליחה ידנית": המנהל שולח מהמייל שלו בלחיצה (mailto) עם קישור אישי לכל איש מדיה.
+# MAIL_FROM = "radio@<הדומיין>"
+
+# כל הנתונים – Durable Object אחד ("main")
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+# קובצי השירים, העטיפות (ובעתיד קליפים)
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "al-hagal-files"
+
+# המייל השבועי נבנה אוטומטית בכל יום ראשון ב-09:00 שעון ישראל (06:00 UTC בחורף / 07:00 בקיץ – רצים בשתיהן, השרת בודק)
+[triggers]
+crons = ["0 6 * * 0", "0 7 * * 0"]
+
+# שליחה אמיתית (כשיהיה דומיין) – להסיר את ה-# משתי השורות:
+# [[send_email]]
+# name = "EMAIL"
