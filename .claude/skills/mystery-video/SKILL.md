@@ -41,7 +41,7 @@ SK=$(dirname "$(find "$PWD" ~/.claude /home -path '*mystery-video/scripts/render
 W=<scratchpad או תיקייה זמנית>/mv && mkdir -p $W/src && cd $W
 ```
 1. **התקנה (פעם בשיחה, ברקע):** `pip install -q openai-whisper librosa` (מתקין torch, כמה דקות).
-   huggingface חסום – לכן Whisper של OpenAI ולא faster-whisper.
+   (Hugging Face כבר פתוח: למודל העברי של ivrit.ai יש `video-tools/transcribe_he.py`; כאן נשארים עם Whisper שנבדק.)
 2. **הורדה:** `bash $SK/fetch.sh "<קישור דרייב>" $W/src` → `OUTPUT: <קובץ>`. אם נכשל – לבקש שהקישור ישותף "לכל מי שיש לו את הקישור".
    אודיו: `ffmpeg -v error -y -i SRC -ac 1 -ar 16000 audio.wav`.
 3. **מפה של כל הסרטון** (ברקע, ~0.9× מאורך הסרטון): `python3 $SK/transcribe.py audio.wav full.json` → לקרוא את `full.json.txt`.

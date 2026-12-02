@@ -18,6 +18,7 @@
 
 ## למי שמתחזק (טכני)
 - `lib.py` – עזרים משותפים: ffprobe, ffmpeg, טקסט עברי ל-PNG (Pillow + raqm), שמות קבצי פלט.
+- `transcribe_he.py` – תמלול עברית עם המודל של ivrit.ai ותזמון לכל מילה (לכתוביות). `pip install -q faster-whisper huggingface_hub`.
 - `fonts/Rubik.ttf` – פונט עברי (רישיון SIL OFL, `fonts/OFL.txt`).
 - כל סקיל = תיקייה ב-`.claude/skills/<שם>/` עם `SKILL.md` וסקריפט פייתון. פלט ברירת מחדל: `/tmp/video-out` (או `$VIDEO_OUT_DIR`).
 - ffmpeg לא תומך בעברית מימין לשמאל, לכן כל טקסט עברי מצויר ל-PNG (או ב-Chromium) ומודבק על הסרטון.
