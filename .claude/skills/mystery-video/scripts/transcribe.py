@@ -1,4 +1,4 @@
-# תמלול עברית עם Whisper (המשקולות של OpenAI – huggingface חסום כאן)
+# תמלול עברית עם Whisper (המשקולות של OpenAI)
 # שימוש:
 #   python3 transcribe.py AUDIO.wav OUT.json                      -> מפה מהירה של כל הסרטון (turbo)
 #   python3 transcribe.py AUDIO.wav OUT.json --model large-v3 --ranges ranges.json   -> רק הקטעים שנבחרו, מדויק
