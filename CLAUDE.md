@@ -385,6 +385,10 @@
 - סקיל אחד שטוען מומחה אחד לפי צורך (חיפוש ב-`INDEX.md`) – לא כ-subagents, כדי לא לטעון 283 תיאורים לכל שיחה.
 - עדכון גרסה: `AGENCY_SHA` ב-`tsevet/api` **וגם** להעתיק מחדש את `experts/`. הכללים במאגר תמיד גוברים על המומחה.
 
+### ECC – תוכנית לפני שבונים (`.claude/skills/ecc`)
+- רק שני חלקים מ-ECC (MIT, `.claude/skills/LICENSE-ecc`, גרסה קבועה `ECC_SHA` ב-`SKILL.md`): `/ecc plan` (תוכנית + אישור לפני קוד) ו-`/ecc build-fix`.
+- **לא להתקין את ההרחבה המלאה** (`claude plugin install ecc@ecc`): כ-30 אלף מילים בכל שיחה, ו-28 hooks שחוסמים עריכות ועלולים לתקוע את בוטי התיקון. הוחלט בשיחה עם המשתמש.
+
 ### סקילים לעיצוב (`.claude/skills/frontend-design`, `.claude/skills/impeccable`)
 - `frontend-design` (Anthropic) ו-`impeccable` (pbakaus, Apache-2.0) – לעיצוב מחדש ולעיצוב מסכים חדשים, כדי שהאפליקציות לא ייראו אותו דבר (בלי הכתום הקבוע). לכל אפליקציה זהות משלה, ותוכנית העיצוב ב-`<app>/DESIGN.md`.
 - מ-impeccable הותקנו רק ההנחיות (`SKILL.md`, `reference/`); כלי ה-`scripts/` לא הותקן (מוריד ומריץ קובץ חיצוני) – במקומו בודקים בצילומי מסך עם Playwright.
