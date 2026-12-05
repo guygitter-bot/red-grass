@@ -121,6 +121,9 @@ def prepare(job_id):
 
 
 def cost():
+    # על המנוי (CLAUDE_CODE_OAUTH_TOKEN) אין חיוב לפי שימוש – לא נרשמת עלות
+    if os.environ.get("SUBSCRIPTION") == "1":
+        return 0
     try:
         return float(json.loads((WORK / "claude.json").read_text()).get("total_cost_usd") or 0)
     except Exception:

@@ -37,9 +37,10 @@ jobs:
         env:
           TOKEN: ${{ secrets.POINTS_GITHUB_TOKEN }}
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUB: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           [ -n "$TOKEN" ] || { echo "::error::Missing secret POINTS_GITHUB_TOKEN"; exit 1; }
-          [ -n "$KEY" ] || { echo "::error::Missing secret ANTHROPIC_API_KEY"; exit 1; }
+          [ -n "$KEY" ] || [ -n "$SUB" ] || { echo "::error::Missing secret CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY"; exit 1; }
           printf '%s' "$JOB_ID" | grep -Eq '^[a-z0-9]{8,32}$' || { echo "::error::Bad id"; exit 1; }
       - uses: actions/checkout@v4
         with:
@@ -119,12 +120,19 @@ jobs:
       - name: Claude edits the video
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # מנוי Claude של הבעלים (claude setup-token) – אם קיים, העבודה יוצאת מהמכסה של המנוי ולא מכסף ה-API
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Sonnet מבצע, Fable 5.2 יועץ (.claude/skills/fable-advisor)
           MODEL: ${{ vars.TSEVET_SMART_MODEL || 'claude-sonnet-5-5' }}
           ADVISOR: ${{ vars.TSEVET_SMART_ADVISOR || 'claude-fable-5-2' }}
           MAX_USD: ${{ vars.TSEVET_SMART_MAX_USD || '12' }}
         working-directory: .smart
         run: |
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            unset ANTHROPIC_API_KEY
+            echo "SUBSCRIPTION=1" >> "$GITHUB_ENV"
+            echo "running on the Claude subscription"
+          fi
           claude -p "$(cat prompt.txt)" \
             --model "$MODEL" \
             $([ "$ADVISOR" = off ] && echo '--settings {"advisorModel":""}' || echo "--advisor $ADVISOR") \
