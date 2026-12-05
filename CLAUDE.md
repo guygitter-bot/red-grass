@@ -380,6 +380,12 @@
   (`bis-fix`, `budget-fix`, `mat-kon-fix`, `tsevet-dev`, `tsevet-smartedit`, `seder-requests`): `--model` Sonnet + `--advisor claude-fable-5-2`;
   לשינוי בלי קוד – משתני GitHub `<APP>_MODEL` / `<APP>_ADVISOR` (`off` לכיבוי). בוט או workflow חדש עם Claude – באותה שיטה.
 
+### שיווק וקריאייטיב לעסק (`.claude/skills/marketing-*` ועוד)
+- 14 סקילים מ-`coreyhaines31/marketingskills` (MIT, `.claude/skills/LICENSE-marketingskills`, commit `7f27586`): `marketing-ideas`, `marketing-plan`, `marketing-council`,
+  `product-marketing`, `content-strategy`, `social`, `ad-creative`, `copywriting`, `copy-editing`, `offers`, `launch`, `events`, `marketing-psychology`, `customer-research`. רק טקסט (בלי `evals/`).
+- `marketing-gantt` (שלנו): גנט שיווק חודשי בעברית – Artifact פרטי ו/או Excel. מתחילים ברעיונות/תוכנית ואז גנט.
+- **המאגר ציבורי:** פרטי עסק של המשתמש (כולל `.agents/product-marketing.md`) – רק ב-scratchpad, לא ב-commit. לכתוב למשתמש בעברית גם כשהסקיל באנגלית.
+
 ### הסוכנות – 283 מומחים (`.claude/skills/agency`)
 - Agency Agents (MIT, `.claude/skills/LICENSE-agency-agents`), אותה גרסה כמו בבוטים של צוות (`AGENCY_SHA`). מפעילים בצ'אט: `/agency` או "סוכנות".
 - סקיל אחד שטוען מומחה אחד לפי צורך (חיפוש ב-`INDEX.md`) – לא כ-subagents, כדי לא לטעון 283 תיאורים לכל שיחה.
