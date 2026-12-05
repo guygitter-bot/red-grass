@@ -43,6 +43,9 @@ def output(name, value):
 
 def cost():
     """כמה עלתה הריצה של Claude Code (מהפלט שלו), בדולרים – למסך העלויות באפליקציה."""
+    # על המנוי (CLAUDE_CODE_OAUTH_TOKEN) אין חיוב לפי שימוש – לא נרשמת עלות
+    if os.environ.get("SUBSCRIPTION") == "1":
+        return 0
     try:
         data = json.loads((WORK / "claude.json").read_text(encoding="utf-8"))
         if isinstance(data, list):
