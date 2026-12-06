@@ -400,8 +400,9 @@
 - מ-impeccable הותקנו רק ההנחיות (`SKILL.md`, `reference/`); כלי ה-`scripts/` לא הותקן (מוריד ומריץ קובץ חיצוני) – במקומו בודקים בצילומי מסך עם Playwright.
 - לתלת־ממד (Three.js): `threejs-aaa-graphics-builder`, `threejs-procedural-materials`, `threejs-bloom`, `threejs-camera-direction`, `threejs-game-ui-designer` – רק ההנחיות (בלי scripts ובלי הורדות); בודקים בצילומי מסך עם Playwright.
 
-### כלי עריכת וידאו (`.claude/skills/` – `color-grade`, `beats-and-cuts`, `before-and-after`, `hand-drawn`, `motion-graphics`)
+### כלי עריכת וידאו (`.claude/skills/` – `color-grade`, `beats-and-cuts`, `before-and-after`, `hand-drawn`, `motion-graphics`, `video-effects`)
 - מצרפים סרטון בצ'אט וכותבים `/color-grade` וכו'. הסבר בעברית: `.claude/skills/video-tools/README.md`; קוד משותף: `video-tools/lib.py` (ffmpeg + Pillow).
+- **אפקטים לסרטון "מדבר למצלמה"** (`/video-effects`, `video-effects/effects.py`): 10 אפקטים, הדמות נגזרת בכל פריים (מודל selfie של MediaPipe דרך `ai-edge-litert`, בלי libEGL) והאפקט מאחוריה. פריים לדוגמה (`--preview`) ואישור לפני רינדור. בהשראת hodaya-ai.com – בלי להעתיק לשם את הפרומפטים / תמונות הרפרנס שלהם (המאגר ציבורי).
 - **תמלול עברית / כתוביות:** `video-tools/transcribe_he.py` – המודל של ivrit.ai (מדויק בעברית, תזמון לכל מילה), יורד מ-Hugging Face פעם בשיחה (1.6GB, ~דקה).
 - טקסט בעברית: רק דרך `text_png` / `pill_png` (Pillow עם raqm) או Chromium – `drawtext` של ffmpeg הופך עברית. הגופן: `video-tools/fonts/Rubik.ttf` (OFL).
 
