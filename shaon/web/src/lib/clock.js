@@ -171,5 +171,5 @@ export function whatsappUrl(phone, text) {
 }
 
 export function mailtoUrl(email, subject, text) {
-  return `mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  return `mailto:${String(email || "").trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
 }

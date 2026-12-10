@@ -1,0 +1,13 @@
+{
+  "name": "שעון נוכחות",
+  "short_name": "נוכחות",
+  "description": "רישום שעות העבודה של העובדים וסיכום חודשי",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#3b34c9",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

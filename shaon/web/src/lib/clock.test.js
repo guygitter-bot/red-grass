@@ -89,7 +89,7 @@ describe('clock', () => {
     expect(waNumber('')).toBe('');
     expect(whatsappUrl('0501234567', 'היי')).toBe(`https://wa.me/972501234567?text=${encodeURIComponent('היי')}`);
     expect(whatsappUrl('', 'x')).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    expect(mailtoUrl('a@b.co', 'נושא', 'גוף')).toBe(`mailto:a%40b.co?subject=${encodeURIComponent('נושא')}&body=${encodeURIComponent('גוף')}`);
+    expect(mailtoUrl('a@b.co', 'נושא', 'גוף')).toBe(`mailto:a@b.co?subject=${encodeURIComponent('נושא')}&body=${encodeURIComponent('גוף')}`);
     expect(dayKey('e1', '2026-12-03')).toBe('e1|2026-12-03');
   });
 });

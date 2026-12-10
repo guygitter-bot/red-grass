@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/* מצב לילה: מחלקה dark על html (נקבעת ב-src/lib/theme.js) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* כל הצבעים במקום אחד – במצב לילה מחליפים רק את צבעי המסך.
+   page = רקע (נייר), card = כרטיסים, ink = טקסט, muted = משני, line = מסגרות,
+   stamp = דיו חותמת (אינדיגו), weekend = גוון שישי/שבת */
+@theme {
+  --color-page: #f4f1ea;
+  --color-card: #fffdf8;
+  --color-ink: #1b1a2e;
+  --color-muted: #6a6880;
+  --color-line: #ddd8ca;
+  --color-stamp: #3b34c9;
+  --color-stamp-soft: #e9e8fb;
+  --color-weekend: #f3eddc;
+  --color-bad: #c0392b;
+  --color-ok: #1f7a4d;
+  --font-title: "Rubik", "Assistant", system-ui, sans-serif;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-page: #12121c;
+  --color-card: #1b1b2a;
+  --color-ink: #efeefa;
+  --color-muted: #9c9ab5;
+  --color-line: #302f46;
+  --color-stamp: #9b96ff;
+  --color-stamp-soft: #26254a;
+  --color-weekend: #222236;
+  --color-bad: #ff8a7a;
+  --color-ok: #6fd3a0;
+}
+
+html,
+body {
+  font-family: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+.title {
+  font-family: var(--font-title);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--color-stamp);
+  outline-offset: 2px;
+}
+
+/* כרטיס ניקוב: שורת חורים בקצה העליון ומסגרת מקווקווה פנימית */
+.punch {
+  position: relative;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 var(--color-line), 0 10px 24px -18px rgb(30 25 80 / 0.35);
+}
+.punch::before {
+  content: "";
+  position: absolute;
+  inset-inline: 22px;
+  top: 8px;
+  height: 8px;
+  background: radial-gradient(circle at 4px 4px, var(--color-page) 3px, transparent 3.5px) 0 0 / 18px 8px repeat-x;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.punch-body {
+  padding-top: 22px;
+}
+
+/* חותמת דיו: הסכום הכולל */
+.stamp {
+  display: inline-block;
+  color: var(--color-stamp);
+  border: 3px double var(--color-stamp);
+  border-radius: 12px;
+  padding: 6px 16px 8px;
+  transform: rotate(-2deg);
+  font-family: var(--font-title);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.day-row {
+  border-bottom: 1px dashed var(--color-line);
+}
+.day-row:last-child {
+  border-bottom: 0;
+}
+.day-row.weekend {
+  background: var(--color-weekend);
+}
+.day-row.today {
+  box-shadow: inset 4px 0 0 var(--color-stamp);
+  background: var(--color-stamp-soft);
+}
+
+.field {
+  background: var(--color-page);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-height: 40px;
+  color: var(--color-ink);
+}
+input[type="time"] {
+  direction: ltr;
+  text-align: center;
+}
