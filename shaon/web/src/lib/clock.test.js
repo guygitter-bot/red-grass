@@ -19,7 +19,7 @@ describe('clock', () => {
     expect(toMin('8:30')).toBe(null);
     expect(workMinutes('08:00', '16:30')).toBe(510);
     expect(workMinutes('22:00', '06:00')).toBe(480);
-    expect(workMinutes('08:00', '08:00')).toBe(1440);
+    expect(workMinutes('08:00', '08:00')).toBe(0);
     expect(workMinutes('08:00', '')).toBe(null);
   });
   it('מעצב שעות', () => {

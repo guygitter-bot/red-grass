@@ -11,12 +11,12 @@ function DayRow({ emp, d, value, today, onChange }) {
   // בחירת סוג: "—" משאיר את ההערה (אם יש), ויום עבודה שומר את השעות שכבר הוזנו
   const pick = (t) => set({ t, s: t === 'work' ? day?.s || '' : '', e: t === 'work' ? day?.e || '' : '' });
   return (
-    <li className={`day-row grid grid-cols-[3.6rem_1fr] items-center gap-x-2 gap-y-1.5 px-3 py-2 lg:grid-cols-[4.4rem_9rem_1fr] ${weekend ? 'weekend' : ''} ${today ? 'today' : ''}`} data-date={d.date}>
-      <div className="leading-tight">
+    <li className={`day-row grid grid-cols-[3.2rem_7.5rem_1fr] items-center gap-x-2 gap-y-1.5 px-3 py-2 lg:flex lg:gap-x-3 ${weekend ? 'weekend' : ''} ${today ? 'today' : ''}`} data-date={d.date}>
+      <div className="leading-tight lg:w-[4.4rem]">
         <div className="num text-lg font-extrabold">{d.n}</div>
         <div className="text-xs text-muted">{today ? 'היום' : WEEKDAYS[d.wd]}</div>
       </div>
-      <select aria-label={`סוג יום ${d.n}`} value={type} onChange={(e) => pick(e.target.value)} className="field w-full text-sm lg:col-start-2">
+      <select aria-label={`סוג יום ${d.n}`} value={type} onChange={(e) => pick(e.target.value)} className="field w-full text-sm lg:w-36">
         <option value="">—</option>
         {Object.entries(TYPE_LABEL).map(([k, v]) => (
           <option key={k} value={k}>
@@ -24,17 +24,15 @@ function DayRow({ emp, d, value, today, onChange }) {
           </option>
         ))}
       </select>
-      <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:col-start-3">
-        {type === 'work' && (
-          <div className="flex w-full items-center gap-2 lg:w-auto">
-            <input type="time" aria-label={`התחלה ${d.n}`} value={day.s} onChange={(e) => set({ s: e.target.value })} dir="ltr" className="field num w-28 flex-1 text-base lg:flex-none" />
-            <span className="text-muted">–</span>
-            <input type="time" aria-label={`סיום ${d.n}`} value={day.e} onChange={(e) => set({ e: e.target.value })} dir="ltr" className="field num w-28 flex-1 text-base lg:flex-none" />
-            <span className="num w-14 text-end text-sm font-bold text-stamp">{day.s && day.e ? fmtHM(mins) : ''}</span>
-          </div>
-        )}
-        <input aria-label={`הערה ${d.n}`} value={note} onChange={(e) => set({ n: e.target.value })} maxLength={MAX_NOTE} placeholder="הערה" className="field w-full min-w-0 text-sm lg:w-auto lg:flex-1" />
-      </div>
+      <input aria-label={`הערה ${d.n}`} value={note} onChange={(e) => set({ n: e.target.value })} maxLength={MAX_NOTE} placeholder="הערה" className="field min-w-0 text-sm lg:order-3 lg:flex-1" />
+      {type === 'work' && (
+        <div className="col-span-3 flex items-center gap-2 lg:order-2 lg:col-span-1">
+          <input type="time" aria-label={`התחלה ${d.n}`} value={day.s} onChange={(e) => set({ s: e.target.value })} dir="ltr" className="field num w-32 flex-1 text-base lg:flex-none" />
+          <span className="text-muted">–</span>
+          <input type="time" aria-label={`סיום ${d.n}`} value={day.e} onChange={(e) => set({ e: e.target.value })} dir="ltr" className="field num w-32 flex-1 text-base lg:flex-none" />
+          <span className="num w-14 text-end text-sm font-bold text-stamp">{day.s && day.e ? fmtHM(mins) : ''}</span>
+        </div>
+      )}
     </li>
   );
 }

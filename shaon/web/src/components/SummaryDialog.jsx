@@ -31,7 +31,7 @@ export default function SummaryDialog({ employee, days, month, onClose }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `שעות-${employee.name}-${month}.csv`;
+    a.download = `hours-${month}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();

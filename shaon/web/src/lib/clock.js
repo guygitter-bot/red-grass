@@ -39,11 +39,12 @@ export function toMin(t) {
   return h * 60 + m;
 }
 
-// דקות עבודה ביום: סיום ≤ התחלה = משמרת לילה (מוסיפים 24 שעות). חסרה שעה = null
+// דקות עבודה ביום: סיום לפני התחלה = משמרת לילה (מוסיפים 24 שעות); אותה שעה = 0. חסרה שעה = null
 export function workMinutes(s, e) {
   const a = toMin(s);
   const b = toMin(e);
   if (a === null || b === null) return null;
+  if (b === a) return 0;
   return b > a ? b - a : b + 1440 - a;
 }
 

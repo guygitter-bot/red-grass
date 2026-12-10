@@ -1,8 +1,8 @@
 name: shaon
 
-# הסדרה – סדרת פלייאוף ב-2K, אבא נגד הבן (shaon/):
-#   api -> Cloudflare Worker "shaon-api" (כל הסדרה, Durable Object אחד; בלי סודות מלבד Cloudflare)
-#   web -> Cloudflare Pages "shaon" -> https://shaon-nochechut.pages.dev
+# שעון נוכחות – רישום שעות עובדים (shaon/):
+#   api -> Cloudflare Worker "shaon-api" (Durable Object אחד; בלי סודות מלבד Cloudflare)
+#   web -> Cloudflare Pages "shaon-nochechut" -> https://shaon-nochechut.pages.dev
 on:
   push:
     branches: [main]
