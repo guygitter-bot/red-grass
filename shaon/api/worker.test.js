@@ -27,59 +27,34 @@ function fakeEnv(seed = {}) {
 }
 
 const ORIGIN = 'https://shaon-nochechut.pages.dev';
-async function call(env, path, body = {}, origin = ORIGIN, token = env.token) {
+async function call(env, path, body = {}, origin = ORIGIN) {
   const headers = { origin, 'content-type': 'application/json' };
-  if (token) headers.authorization = `Bearer ${token}`;
   const res = await worker.fetch(new Request(`https://api${path}`, { method: 'POST', headers, body: JSON.stringify(body) }), env);
   return { status: res.status, data: await res.json() };
 }
 
-// סביבה עם סיסמה שנקבעה ועובד אחד
+// סביבה עם עובד אחד
 async function loggedEnv() {
   const env = fakeEnv();
-  const { data } = await call(env, '/setup', { password: '1234' });
-  env.token = data.token;
   const r = await call(env, '/employee', { employee: { name: 'דנה', phone: '050-1234567', email: 'd@x.co', rate: 45.5 } });
   env.emp = r.data.employee.id;
   return env;
 }
 
-test('בלי כניסה: get מחזיר רק האם נעול, וכל השאר חסום', async () => {
+test('בלי סיסמה: הכול פתוח, ונתיבי הסיסמה הישנים לא קיימים', async () => {
   const env = fakeEnv();
-  let r = await call(env, '/get', { month: '2026-12' });
-  assert.deepEqual(r.data, { locked: false, auth: false });
-  await call(env, '/setup', { password: '1234' });
-  r = await call(env, '/get', { month: '2026-12' });
-  assert.deepEqual(r.data, { locked: true, auth: false });
-  assert.equal((await call(env, '/employee', { employee: { name: 'x' } })).status, 403);
-  assert.equal((await call(env, '/day', { emp: 'a', date: '2026-12-01', t: 'vac' })).status, 403);
-  assert.equal((await call(env, '/get', {}, ORIGIN, 'token-wrong')).data.auth, false);
+  const r = await call(env, '/get', { month: '2026-12' });
+  assert.deepEqual(r.data, { month: '2026-12', employees: [], days: {} });
+  for (const p of ['/setup', '/login', '/logout']) assert.equal((await call(env, p, { password: '1234' })).status, 404);
+  assert.equal((await call(env, '/employee', { employee: { name: 'x' } })).status, 200);
 });
 
-test('קביעת סיסמה פעם אחת, כניסה, כניסה שגויה ויציאה', async () => {
-  const env = fakeEnv();
-  assert.equal((await call(env, '/setup', { password: '12' })).status, 400);
-  assert.equal((await call(env, '/login', { password: 'abcd' })).status, 409);
-  const s = await call(env, '/setup', { password: 'abcd' });
-  assert.equal(s.status, 200);
-  assert.equal(s.data.auth, true);
-  assert.equal((await call(env, '/setup', { password: 'other' })).status, 409);
-  assert.equal((await call(env, '/login', { password: 'nope' })).status, 401);
-  const l = await call(env, '/login', { password: 'abcd', month: '2026-12' });
-  assert.equal(l.status, 200);
-  assert.equal(l.data.month, '2026-12');
-  assert.deepEqual(l.data.employees, []);
-  await call(env, '/logout', {}, ORIGIN, l.data.token);
-  assert.equal((await call(env, '/get', {}, ORIGIN, l.data.token)).data.auth, false);
-  // הסיסמה לא נשמרת כטקסט
-  assert.ok(!JSON.stringify([...env.storage.map]).includes('abcd'));
-});
-
-test('נעילה אחרי 10 ניסיונות שגויים', async () => {
-  const env = fakeEnv();
-  await call(env, '/setup', { password: 'abcd' });
-  for (let i = 0; i < 10; i++) await call(env, '/login', { password: 'bad' });
-  assert.equal((await call(env, '/login', { password: 'abcd' })).status, 429);
+test('נתוני סיסמה ישנים בשרת לא מפריעים', async () => {
+  const env = fakeEnv({ auth: { salt: 's', hash: 'h', fails: 0, lockUntil: 0, sessions: ['x'] }, employees: [] });
+  const r = await call(env, '/get', { month: '2026-12' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.auth, undefined);
+  assert.equal((await call(env, '/employee', { employee: { name: 'דנה' } })).status, 200);
 });
 
 test('עובדים: הוספה, עדכון, אימות והסרה', async () => {
