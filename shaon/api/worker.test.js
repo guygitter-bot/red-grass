@@ -18,7 +18,7 @@ function fakeEnv(seed = {}) {
   let obj = null;
   return {
     storage,
-    ALLOWED_ORIGINS: 'https://shaon-nochechut.pages.dev,https://*.shaon-nochechut.pages.dev',
+    ALLOWED_ORIGINS: 'https://shaon-nochechut-177.pages.dev,https://*.shaon-nochechut-177.pages.dev',
     CLOCK: { idFromName: (n) => n, get: () => ({ fetch: (req) => (obj ||= new Clock({ storage }, { NOW: () => 1000 })).fetch(req) }) },
     restart: () => {
       obj = null;
@@ -26,7 +26,7 @@ function fakeEnv(seed = {}) {
   };
 }
 
-const ORIGIN = 'https://shaon-nochechut.pages.dev';
+const ORIGIN = 'https://shaon-nochechut-177.pages.dev';
 async function call(env, path, body = {}, origin = ORIGIN) {
   const headers = { origin, 'content-type': 'application/json' };
   const res = await worker.fetch(new Request(`https://api${path}`, { method: 'POST', headers, body: JSON.stringify(body) }), env);
@@ -160,12 +160,12 @@ test('גוף גדול מדי, מקור לא מורשה ונתיב לא קיים'
   assert.equal((await call(env, '/employee', { employee: { name: 'x'.repeat(9000) } })).status, 413);
   assert.equal((await call(env, '/get', {}, 'https://evil.example')).status, 403);
   assert.equal((await call(env, '/nope')).status, 404);
-  assert.equal((await call(env, '/get', {}, 'https://abc.shaon-nochechut.pages.dev')).status, 200);
+  assert.equal((await call(env, '/get', {}, 'https://abc.shaon-nochechut-177.pages.dev')).status, 200);
 });
 
 test('פונקציות עזר', () => {
-  assert.equal(originAllowed('https://a.shaon-nochechut.pages.dev', 'https://*.shaon-nochechut.pages.dev'), true);
-  assert.equal(originAllowed('https://evil.dev', 'https://shaon-nochechut.pages.dev'), false);
+  assert.equal(originAllowed('https://a.shaon-nochechut-177.pages.dev', 'https://*.shaon-nochechut-177.pages.dev'), true);
+  assert.equal(originAllowed('https://evil.dev', 'https://shaon-nochechut-177.pages.dev'), false);
   assert.equal(validDate('2028-02-29'), true);
   assert.equal(validDate('2027-02-29'), false);
   assert.equal(validTime(''), true);

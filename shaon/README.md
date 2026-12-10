@@ -28,7 +28,7 @@
 
 ## עלייה לאוויר
 אוטומטית אחרי מיזוג ל-main (`.github/workflows/shaon.yml`):
-- האפליקציה → https://shaon-nochechut.pages.dev (Cloudflare Pages `shaon-nochechut`)
+- האפליקציה → https://shaon-nochechut-177.pages.dev (Cloudflare Pages `shaon-nochechut`)
 - השרת → https://shaon-api.guygitter.workers.dev (Worker `shaon-api`)
 
 סודות: רק `CLOUDFLARE_API_TOKEN` ו-`CLOUDFLARE_ACCOUNT_ID` (כבר קיימים במאגר). אין מפתחות נוספים.
