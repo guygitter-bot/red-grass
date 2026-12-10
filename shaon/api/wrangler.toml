@@ -1,0 +1,17 @@
+name = "shaon-api"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# האתרים שמותר להם לפנות לשרת (* = כל תת-כתובת, למקרה ש-Cloudflare Pages מוסיף סיומת לשם)
+ALLOWED_ORIGINS = "https://shaon-nochechut.pages.dev,https://*.shaon-nochechut.pages.dev,http://localhost:5173,http://localhost:4173"
+
+# כל הנתונים – אובייקט אחד ("main")
+[[durable_objects.bindings]]
+name = "CLOCK"
+class_name = "Clock"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Clock"]
