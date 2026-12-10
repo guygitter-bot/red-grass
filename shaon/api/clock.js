@@ -1,12 +1,13 @@
 // Durable Object אחד לכל האפליקציה: העובדים, ימי העבודה לפי חודש, וסיסמת הבעלים.
 // הכול מאחורי סיסמה: בלי כניסה אין קריאה (get מחזיר רק האם נקבעה סיסמה).
 // עובד: { id, name, phone, email, rate (מספר או null), order, active }
-// יום: מפתח `${עובד}|${YYYY-MM-DD}` -> { t: 'work'|'vac'|'sick', s: 'HH:MM', e: 'HH:MM' } – נשמר לפי חודש (`m:YYYY-MM`)
+// יום: מפתח `${עובד}|${YYYY-MM-DD}` -> { t: ''|'work'|'vac'|'sick', s: 'HH:MM', e: 'HH:MM', n: הערה } – נשמר לפי חודש (`m:YYYY-MM`)
 
 export const MAX_EMPLOYEES = 60;
 export const TYPES = ['work', 'vac', 'sick'];
 const MAX_NAME = 60;
 const MAX_TEXT = 80;
+const MAX_NOTE = 200;
 const MAX_RATE = 100000;
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -192,22 +193,23 @@ export class Clock {
       return json(200, { employees: this.employees });
     }
 
-    // יום של עובד: t ריק = מחיקה
+    // יום של עובד: מוחקים רק כשגם הסוג וגם ההערה ריקים (יום עם הערה בלבד נשמר)
     if (path === 'day') {
       if (!this.employees.some((x) => x.id === body.emp)) return json(404, { error: 'העובד לא נמצא' });
       if (!validDate(body.date)) return json(400, { error: 'תאריך לא תקין' });
       const key = `m:${body.date.slice(0, 7)}`;
       const month = (await this.storage.get(key)) || {};
       const k = `${body.emp}|${body.date}`;
-      if (!body.t) {
-        delete month[k];
-      } else {
-        if (!TYPES.includes(body.t)) return json(400, { error: 'סוג יום לא תקין' });
-        const s = body.t === 'work' ? body.s ?? '' : '';
-        const e = body.t === 'work' ? body.e ?? '' : '';
-        if (!validTime(s) || !validTime(e)) return json(400, { error: 'שעה לא תקינה' });
-        month[k] = { t: body.t, s, e };
-      }
+      const t = body.t || '';
+      if (t && !TYPES.includes(t)) return json(400, { error: 'סוג יום לא תקין' });
+      if (body.n !== undefined && body.n !== null && typeof body.n !== 'string') return json(400, { error: 'הערה לא תקינה' });
+      if (typeof body.n === 'string' && body.n.length > MAX_NOTE) return json(400, { error: 'ההערה ארוכה מדי' });
+      const n = clean(body.n, MAX_NOTE);
+      const s = t === 'work' ? body.s ?? '' : '';
+      const e = t === 'work' ? body.e ?? '' : '';
+      if (!validTime(s) || !validTime(e)) return json(400, { error: 'שעה לא תקינה' });
+      if (!t && !n) delete month[k];
+      else month[k] = { t, s, e, n };
       await this.storage.put(key, month);
       return json(200, { ok: true, key: k, day: month[k] || null });
     }

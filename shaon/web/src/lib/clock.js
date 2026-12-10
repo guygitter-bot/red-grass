@@ -1,6 +1,7 @@
 // החישובים של "שעון נוכחות" – פונקציות טהורות (בלי רשת ובלי מסך), עם בדיקות ב-clock.test.js.
-// יום: { t: 'work'|'vac'|'sick', s: 'HH:MM', e: 'HH:MM' } במפתח `${עובד}|${YYYY-MM-DD}`.
+// יום: { t: ''|'work'|'vac'|'sick', s: 'HH:MM', e: 'HH:MM', n: הערה } (יום בלי סוג אבל עם הערה נשמר) במפתח `${עובד}|${YYYY-MM-DD}`.
 
+export const MAX_NOTE = 200;
 export const TYPES = ['work', 'vac', 'sick'];
 export const TYPE_LABEL = { work: 'עבודה', vac: 'חופש', sick: 'מחלה' };
 export const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -11,8 +12,9 @@ const pad = (n) => String(n).padStart(2, '0');
 // ברירות מחדל לנתונים ישנים / חסרים
 export function safeDay(d) {
   const t = TYPES.includes(d?.t) ? d.t : '';
-  if (!t) return null;
-  return { t, s: t === 'work' && validTime(d.s) ? d.s : '', e: t === 'work' && validTime(d.e) ? d.e : '' };
+  const n = typeof d?.n === 'string' ? d.n.slice(0, MAX_NOTE) : '';
+  if (!t && !n) return null;
+  return { t, s: t === 'work' && validTime(d.s) ? d.s : '', e: t === 'work' && validTime(d.e) ? d.e : '', n };
 }
 
 export function safeEmployee(e) {
@@ -97,7 +99,7 @@ export function totals(empId, days, month) {
   const out = { minutes: 0, work: 0, vac: 0, sick: 0 };
   for (const { date } of monthDays(month)) {
     const d = safeDay(days?.[dayKey(empId, date)]);
-    if (!d) continue;
+    if (!d || !d.t) continue;
     out[d.t]++;
     out.minutes += dayMinutes(d);
   }
@@ -118,11 +120,13 @@ const dm = (date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
 function dayLine({ date, wd, day }) {
   const head = `${dm(date)} (${WEEKDAYS[wd]})`;
-  if (day.t === 'vac') return `${head}: חופש`;
-  if (day.t === 'sick') return `${head}: מחלה`;
+  const note = day.n ? ` – ${day.n}` : '';
+  if (!day.t) return `${head}: ${day.n}`;
+  if (day.t === 'vac') return `${head}: חופש${note}`;
+  if (day.t === 'sick') return `${head}: מחלה${note}`;
   const mins = workMinutes(day.s, day.e);
-  if (mins === null) return `${head}: עבודה (שעות לא מולאו)`;
-  return `${head}: ${day.s}–${day.e} = ${fmtHM(mins)}`;
+  if (mins === null) return `${head}: עבודה (שעות לא מולאו)${note}`;
+  return `${head}: ${day.s}–${day.e} = ${fmtHM(mins)}${note}`;
 }
 
 // הסיכום בעברית לשליחה לעובד
@@ -142,16 +146,16 @@ export function summaryText(emp, days, month) {
 // קובץ CSV ל-Excel: BOM כדי שהעברית תיפתח נכון, כותרות בעברית
 export function csvText(emp, days, month) {
   const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const rows = [['תאריך', 'יום', 'סוג', 'התחלה', 'סיום', 'שעות', 'שעות (עשרוני)']];
+  const rows = [['תאריך', 'יום', 'סוג', 'התחלה', 'סיום', 'שעות', 'שעות (עשרוני)', 'הערות']];
   for (const d of markedDays(emp.id, days, month)) {
     const mins = dayMinutes(d.day);
     const [y, m, n] = d.date.split('-');
-    rows.push([`${n}/${m}/${y}`, WEEKDAYS[d.wd], TYPE_LABEL[d.day.t], d.day.s, d.day.e, d.day.t === 'work' ? fmtHM(mins) : '', d.day.t === 'work' ? fmtDecimal(mins) : '']);
+    rows.push([`${n}/${m}/${y}`, WEEKDAYS[d.wd], TYPE_LABEL[d.day.t] || '', d.day.s, d.day.e, d.day.t === 'work' ? fmtHM(mins) : '', d.day.t === 'work' ? fmtDecimal(mins) : '', d.day.n]);
   }
   const t = totals(emp.id, days, month);
-  rows.push(['סה״כ', '', '', '', '', fmtHM(t.minutes), fmtDecimal(t.minutes)]);
+  rows.push(['סה״כ', '', '', '', '', fmtHM(t.minutes), fmtDecimal(t.minutes), '']);
   const pay = estimatedPay(t.minutes, emp.rate);
-  if (pay !== null) rows.push(['שכר משוער', '', '', '', '', '', (Math.round(pay * 100) / 100).toFixed(2)]);
+  if (pay !== null) rows.push(['שכר משוער', '', '', '', '', '', (Math.round(pay * 100) / 100).toFixed(2), '']);
   return '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n');
 }
 

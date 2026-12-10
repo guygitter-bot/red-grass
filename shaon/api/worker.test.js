@@ -118,12 +118,12 @@ test('ימים: קביעה, עדכון, מחיקה והפרדה בין חודש�
   const emp = env.emp;
   let r = await call(env, '/day', { emp, date: '2026-12-03', t: 'work', s: '08:00', e: '16:30' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.data.day, { t: 'work', s: '08:00', e: '16:30' });
+  assert.deepEqual(r.data.day, { t: 'work', s: '08:00', e: '16:30', n: '' });
   await call(env, '/day', { emp, date: '2026-12-04', t: 'sick' });
   await call(env, '/day', { emp, date: '2027-01-02', t: 'vac' });
   r = await call(env, '/get', { month: '2026-12' });
   assert.deepEqual(Object.keys(r.data.days).sort(), [`${emp}|2026-12-03`, `${emp}|2026-12-04`]);
-  assert.deepEqual(r.data.days[`${emp}|2026-12-04`], { t: 'sick', s: '', e: '' });
+  assert.deepEqual(r.data.days[`${emp}|2026-12-04`], { t: 'sick', s: '', e: '', n: '' });
   r = await call(env, '/get', { month: '2027-01' });
   assert.deepEqual(Object.keys(r.data.days), [`${emp}|2027-01-02`]);
   // עדכון ומחיקה
@@ -133,12 +133,35 @@ test('ימים: קביעה, עדכון, מחיקה והפרדה בין חודש�
   assert.equal(Object.keys((await call(env, '/get', { month: '2026-12' })).data.days).length, 1);
   // יום שהוחלף לחופש מאבד שעות
   await call(env, '/day', { emp, date: '2026-12-04', t: 'vac', s: '08:00', e: '09:00' });
-  assert.deepEqual((await call(env, '/get', { month: '2026-12' })).data.days[`${emp}|2026-12-04`], { t: 'vac', s: '', e: '' });
+  assert.deepEqual((await call(env, '/get', { month: '2026-12' })).data.days[`${emp}|2026-12-04`], { t: 'vac', s: '', e: '', n: '' });
   // חודש לא תקין – בלי ימים
   assert.deepEqual((await call(env, '/get', { month: 'x' })).data.days, {});
   // נשמר גם אחרי הפעלה מחדש
   env.restart();
   assert.equal(Object.keys((await call(env, '/get', { month: '2027-01' })).data.days).length, 1);
+});
+
+test('הערות: יום עם הערה בלבד נשמר, ונמחק רק כשהכול ריק', async () => {
+  const env = await loggedEnv();
+  const emp = env.emp;
+  const get = async () => (await call(env, '/get', { month: '2026-12' })).data.days;
+  let r = await call(env, '/day', { emp, date: '2026-12-10', t: '', n: '  איחרה בגלל גשם ' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.day, { t: '', s: '', e: '', n: 'איחרה בגלל גשם' });
+  assert.deepEqual((await get())[`${emp}|2026-12-10`], { t: '', s: '', e: '', n: 'איחרה בגלל גשם' });
+  // הערה על יום עבודה
+  await call(env, '/day', { emp, date: '2026-12-11', t: 'work', s: '08:00', e: '12:00', n: 'חצי יום' });
+  assert.equal((await get())[`${emp}|2026-12-11`].n, 'חצי יום');
+  // מחיקת הסוג משאירה את ההערה; מחיקת ההערה אחרי זה מוחקת את היום
+  await call(env, '/day', { emp, date: '2026-12-11', t: '', n: 'חצי יום' });
+  assert.deepEqual((await get())[`${emp}|2026-12-11`], { t: '', s: '', e: '', n: 'חצי יום' });
+  await call(env, '/day', { emp, date: '2026-12-11', t: '', n: '' });
+  await call(env, '/day', { emp, date: '2026-12-10' });
+  assert.deepEqual(await get(), {});
+  // אימות
+  assert.equal((await call(env, '/day', { emp, date: '2026-12-10', t: '', n: 'x'.repeat(201) })).status, 400);
+  assert.equal((await call(env, '/day', { emp, date: '2026-12-10', t: '', n: 5 })).status, 400);
+  assert.equal((await call(env, '/day', { emp, date: '2026-12-10', t: '', n: 'x'.repeat(200) })).status, 200);
 });
 
 test('ימים: אימות קלט', async () => {
