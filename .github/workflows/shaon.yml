@@ -2,7 +2,7 @@ name: shaon
 
 # שעון נוכחות – רישום שעות עובדים (shaon/):
 #   api -> Cloudflare Worker "shaon-api" (Durable Object אחד; בלי סודות מלבד Cloudflare)
-#   web -> Cloudflare Pages "shaon-nochechut" -> https://shaon-nochechut.pages.dev
+#   web -> Cloudflare Pages "shaon-nochechut" -> https://shaon-nochechut-177.pages.dev
 on:
   push:
     branches: [main]
@@ -112,4 +112,4 @@ jobs:
         env:
           URL: ${{ steps.publish.outputs.deployment-url }}
         run: |
-          echo "Published: https://shaon-nochechut.pages.dev ($URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published: https://shaon-nochechut-177.pages.dev ($URL)" >> "$GITHUB_STEP_SUMMARY"

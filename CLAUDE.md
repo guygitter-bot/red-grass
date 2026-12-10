@@ -348,7 +348,7 @@
 
 ### שעון נוכחות (`shaon/`)
 - תיאור: `shaon/README.md`. רישום שעות העבודה של העובדים (עבודה / חופש / מחלה, הערה ליום), סיכום חודשי, שכר משוער ושליחת סיכום לעובד (העתקה, וואטסאפ, מייל, CSV ל-Excel).
-- `shaon/web` → https://shaon-nochechut.pages.dev · `shaon/api` → Worker `shaon-api` (Durable Object `Clock` אחד; הימים נשמרים לפי חודש, `m:YYYY-MM`). עלייה: `shaon.yml` אחרי מיזוג ל-main.
+- `shaon/web` → https://shaon-nochechut-177.pages.dev · `shaon/api` → Worker `shaon-api` (Durable Object `Clock` אחד; הימים נשמרים לפי חודש, `m:YYYY-MM`). עלייה: `shaon.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd shaon/api && npm test` · `cd shaon/web && npm test && npm run build`. אותם כללים: טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים. החישובים ב-`web/src/lib/clock.js` (פונקציות טהורות + בדיקות); שדה חדש ביום / בעובד – ברירת מחדל ב-`safeDay` / `safeEmployee`.
 - **בלי סיסמה** (המשתמש ביקש, רק הוא משתמש); הגנה רק לפי כתובת האתר (`ALLOWED_ORIGINS`). עיצוב: `shaon/DESIGN.md` (אדום / שחור / אפור בהיר, Rubik + Heebo מקומיים). המאגר ציבורי: אין שמות / טלפונים של עובדים בקוד, בבדיקות או בלוגים.
 - **תמיד למזג לבד** את ה-PR (אחרי שהבדיקות ירוקות), לבדוק שהעלייה (`shaon.yml` על main) הצליחה, ולדווח.
