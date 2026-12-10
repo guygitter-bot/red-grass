@@ -4,39 +4,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* כל הצבעים במקום אחד – במצב לילה מחליפים רק את צבעי המסך.
-   page = רקע (נייר), card = כרטיסים, ink = טקסט, muted = משני, line = מסגרות,
-   stamp = דיו חותמת (אינדיגו), weekend = גוון שישי/שבת */
+   page = רקע, card = אריחים, ink = טקסט, muted = משני, line = קווים,
+   brand = האדום (כפתורים, "עבודה"), brand-ink = אדום כטקסט, brand-soft = גוון אדום בהיר,
+   vac / sick = חופש (טורקיז) ומחלה (ענבר), hero = כרטיס הסיכום הכהה */
 @theme {
-  --color-page: #f4f1ea;
-  --color-card: #fffdf8;
-  --color-ink: #1b1a2e;
-  --color-muted: #6a6880;
-  --color-line: #ddd8ca;
-  --color-stamp: #3b34c9;
-  --color-stamp-soft: #e9e8fb;
-  --color-weekend: #f3eddc;
-  --color-bad: #c0392b;
-  --color-ok: #1f7a4d;
-  --font-title: "Rubik", "Assistant", system-ui, sans-serif;
+  --color-page: #ececee;
+  --color-card: #ffffff;
+  --color-ink: #121214;
+  --color-muted: #666670;
+  --color-line: #e3e3e8;
+  --color-brand: #e3262f;
+  --color-brand-ink: #c8141e;
+  --color-brand-soft: #fdecec;
+  --color-vac: #0b857f;
+  --color-sick: #f5a524;
+  --color-bad: #c8141e;
+  --color-ok: #17803f;
+  --font-sans: "Heebo Variable", "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-title: "Rubik Variable", "Rubik", "Heebo Variable", system-ui, sans-serif;
+  --shadow-tile: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 2px 4px rgb(16 16 28 / 0.04), 0 14px 28px -10px rgb(16 16 28 / 0.12), 0 36px 64px -28px rgb(16 16 28 / 0.2);
 }
 
 .dark {
   color-scheme: dark;
-  --color-page: #12121c;
-  --color-card: #1b1b2a;
-  --color-ink: #efeefa;
-  --color-muted: #9c9ab5;
-  --color-line: #302f46;
-  --color-stamp: #9b96ff;
-  --color-stamp-soft: #26254a;
-  --color-weekend: #222236;
-  --color-bad: #ff8a7a;
-  --color-ok: #6fd3a0;
+  --color-page: #0c0c0e;
+  --color-card: #18181b;
+  --color-ink: #f2f2f4;
+  --color-muted: #9b9ba6;
+  --color-line: #2a2a31;
+  --color-brand-ink: #ff6a71;
+  --color-brand-soft: #2c1417;
+  --color-bad: #ff7a80;
+  --color-ok: #5fd68a;
+  --shadow-tile: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 32px -10px rgb(0 0 0 / 0.55), 0 40px 72px -28px rgb(0 0 0 / 0.7);
 }
 
 html,
 body {
-  font-family: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   background: var(--color-page);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
@@ -53,72 +58,235 @@ h3,
   font-variant-numeric: tabular-nums;
 }
 
+::selection {
+  background: var(--color-brand);
+  color: #fff;
+}
+
+button,
+select,
+input {
+  font-family: inherit;
+}
+button {
+  cursor: pointer;
+}
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
-  outline: 3px solid var(--color-stamp);
+select:focus-visible,
+a:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--color-brand);
   outline-offset: 2px;
 }
 
-/* כרטיס ניקוב: שורת חורים בקצה העליון ומסגרת מקווקווה פנימית */
-.punch {
-  position: relative;
+@layer components {
+/* אריח צף: כרטיס לבן (או פחם בלילה) עם צל גדול ושכבתי */
+.tile {
   background: var(--color-card);
   border: 1px solid var(--color-line);
-  border-radius: 18px;
-  box-shadow: 0 1px 0 var(--color-line), 0 10px 24px -18px rgb(30 25 80 / 0.35);
+  border-radius: 28px;
+  box-shadow: var(--shadow-tile);
 }
-.punch::before {
-  content: "";
+
+/* כרטיס הסיכום: שחור-פחם עם זוהר אדום וגל */
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  border-radius: 28px;
+  background: radial-gradient(90% 80% at 100% 0%, rgb(227 38 47 / 0.5), transparent 60%), linear-gradient(145deg, #26262b 0%, #121214 70%);
+  box-shadow: 0 2px 4px rgb(16 16 28 / 0.12), 0 20px 36px -10px rgb(16 16 28 / 0.4), 0 44px 72px -30px rgb(227 38 47 / 0.35);
+}
+.dark .hero {
+  background: radial-gradient(90% 80% at 100% 0%, rgb(227 38 47 / 0.5), transparent 60%), linear-gradient(145deg, #2a2a30 0%, #16161a 70%);
+  border: 1px solid #34343c;
+}
+.hero-wave {
   position: absolute;
-  inset-inline: 22px;
-  top: 8px;
-  height: 8px;
-  background: radial-gradient(circle at 4px 4px, var(--color-page) 3px, transparent 3.5px) 0 0 / 18px 8px repeat-x;
-  opacity: 0.9;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-.punch-body {
-  padding-top: 22px;
+
+/* כפתורים: כדור 44px */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  color: var(--color-ink);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.btn:hover {
+  border-color: var(--color-ink);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.btn-primary {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #fff;
+  box-shadow: 0 10px 20px -8px rgb(227 38 47 / 0.6);
+}
+.btn-primary:hover {
+  background: #cf1d26;
+  border-color: #cf1d26;
+}
+.btn-danger {
+  background: var(--color-bad);
+  border-color: var(--color-bad);
+  color: #fff;
+}
+.dark .btn-danger {
+  color: #1a0507;
+}
+.btn-glass {
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.btn-glass:hover {
+  background: rgb(255 255 255 / 0.18);
+  border-color: rgb(255 255 255 / 0.4);
 }
 
-/* חותמת דיו: הסכום הכולל */
-.stamp {
-  display: inline-block;
-  color: var(--color-stamp);
-  border: 3px double var(--color-stamp);
-  border-radius: 12px;
-  padding: 6px 16px 8px;
-  transform: rotate(-2deg);
-  font-family: var(--font-title);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.02em;
+/* אריח אייקון מרובע */
+.iconbtn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  color: var(--color-ink);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s;
+}
+.iconbtn:hover {
+  border-color: var(--color-ink);
+}
+.iconbtn:active {
+  transform: scale(0.94);
+}
+.iconbtn-glass {
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.iconbtn-glass:hover {
+  border-color: rgb(255 255 255 / 0.5);
 }
 
+/* שדות: 16px (בלי זום באייפון), 44px */
+.field {
+  background: var(--color-page);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 0 12px;
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--color-ink);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.field:hover {
+  border-color: var(--color-line);
+}
+.field::placeholder {
+  color: var(--color-muted);
+  opacity: 0.8;
+}
+textarea.field {
+  padding: 10px 12px;
+}
+input[type="time"] {
+  direction: ltr;
+  text-align: center;
+  padding: 0 8px;
+}
+input[type="time"]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+/* בורר סוג היום: שלושה צ'יפים */
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.chip:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+.chip:active {
+  transform: scale(0.95);
+}
+.chip[aria-pressed="true"] {
+  font-weight: 700;
+  border-color: transparent;
+}
+.chip-work[aria-pressed="true"] {
+  background: var(--color-brand);
+  color: #fff;
+}
+.chip-vac[aria-pressed="true"] {
+  background: var(--color-vac);
+  color: #fff;
+}
+.chip-sick[aria-pressed="true"] {
+  background: var(--color-sick);
+  color: #1c1300;
+}
+
+/* יום: שורה קומפקטית בתוך כרטיס. ריק = שקט; היום = מילוי אדום בהיר וטבעת (בלי פס צד) */
 .day-row {
-  border-bottom: 1px dashed var(--color-line);
+  border-bottom: 1px solid var(--color-line);
 }
 .day-row:last-child {
   border-bottom: 0;
 }
 .day-row.weekend {
-  background: var(--color-weekend);
+  background: color-mix(in srgb, var(--color-page) 55%, transparent);
 }
 .day-row.today {
-  box-shadow: inset 4px 0 0 var(--color-stamp);
-  background: var(--color-stamp-soft);
+  background: var(--color-brand-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-brand) 45%, transparent);
+  border-radius: 18px;
+  border-bottom-color: transparent;
+}
+.day-row.empty .chip:not([aria-pressed="true"]) {
+  color: color-mix(in srgb, var(--color-muted) 80%, transparent);
+  border-color: color-mix(in srgb, var(--color-line) 70%, transparent);
 }
 
-.field {
-  background: var(--color-page);
-  border: 1px solid var(--color-line);
-  border-radius: 10px;
-  padding: 8px 10px;
-  min-height: 40px;
-  color: var(--color-ink);
 }
-input[type="time"] {
-  direction: ltr;
-  text-align: center;
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

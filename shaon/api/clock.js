@@ -1,5 +1,5 @@
-// Durable Object אחד לכל האפליקציה: העובדים, ימי העבודה לפי חודש, וסיסמת הבעלים.
-// הכול מאחורי סיסמה: בלי כניסה אין קריאה (get מחזיר רק האם נקבעה סיסמה).
+// Durable Object אחד לכל האפליקציה: העובדים וימי העבודה לפי חודש. בלי סיסמה (המשתמש ביקש, רק הוא משתמש).
+// נתוני סיסמה ישנים (`auth`) שעוד שמורים כאן – מתעלמים מהם.
 // עובד: { id, name, phone, email, rate (מספר או null), order, active }
 // יום: מפתח `${עובד}|${YYYY-MM-DD}` -> { t: ''|'work'|'vac'|'sick', s: 'HH:MM', e: 'HH:MM', n: הערה } – נשמר לפי חודש (`m:YYYY-MM`)
 
@@ -9,35 +9,12 @@ const MAX_NAME = 60;
 const MAX_TEXT = 80;
 const MAX_NOTE = 200;
 const MAX_RATE = 100000;
-const MAX_SESSIONS = 10;
-const MAX_FAILS = 10;
-const LOCK_MS = 15 * 60 * 1000;
-// PBKDF2 ב-Cloudflare Workers מוגבל ל-100,000 סבבים
-const ITERATIONS = 100000;
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 
-const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-export async function sha256(s) {
-  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-}
-
-export async function hashPassword(password, salt) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: ITERATIONS }, key, 256));
-}
-
+// מזהה אקראי לעובד חדש
 function newSecret() {
-  return hex(crypto.getRandomValues(new Uint8Array(24)));
-}
-
-function safeEqual(a, b) {
-  a = String(a);
-  b = String(b);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
+  return [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
@@ -85,40 +62,21 @@ export class Clock {
     this.storage = state.storage;
     this.now = env.NOW || (() => Date.now());
     this.employees = null;
-    this.auth = null;
   }
 
   async load() {
     if (!this.employees) this.employees = (await this.storage.get('employees')) || [];
-    // auth = { salt, hash, fails, lockUntil, sessions: [sha256(סוד)] } – רק בשרת, לא נשלח לאפליקציה
-    if (!this.auth) this.auth = (await this.storage.get('auth')) || null;
   }
 
-  // מה שהאפליקציה רואה: רק למחובר – העובדים והימים של החודש
-  async view(token, month) {
-    const locked = !!this.auth;
-    if (!(await this.isAuthed(token))) return { locked, auth: false };
+  // מה שהאפליקציה רואה: העובדים והימים של החודש
+  async view(month) {
     const m = validMonth(month) ? month : null;
     const days = m ? (await this.storage.get(`m:${m}`)) || {} : {};
-    return { locked, auth: true, month: m, employees: this.employees, days };
-  }
-
-  async isAuthed(token) {
-    if (!this.auth || !token) return false;
-    const h = await sha256(token);
-    return this.auth.sessions.some((s) => safeEqual(s, h));
-  }
-
-  async newSession() {
-    const token = newSecret();
-    this.auth.sessions = [...this.auth.sessions, await sha256(token)].slice(-MAX_SESSIONS);
-    await this.storage.put('auth', this.auth);
-    return token;
+    return { month: m, employees: this.employees, days };
   }
 
   async fetch(request) {
     const path = new URL(request.url).pathname.slice(1);
-    const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     let body = {};
     try {
       body = await request.json();
@@ -127,46 +85,7 @@ export class Clock {
     }
     await this.load();
 
-    if (path === 'get') return json(200, await this.view(token, body.month));
-
-    // פעם ראשונה: קובעים סיסמה
-    if (path === 'setup') {
-      if (this.auth) return json(409, { error: 'כבר נקבעה סיסמה – צריך להיכנס איתה' });
-      const password = String(body.password || '');
-      if (password.length < 4) return json(400, { error: 'הסיסמה צריכה להיות לפחות 4 תווים' });
-      const salt = newSecret();
-      this.auth = { salt, hash: await hashPassword(password, salt), fails: 0, lockUntil: 0, sessions: [] };
-      const t = await this.newSession();
-      return json(200, { token: t, ...(await this.view(t, body.month)) });
-    }
-
-    if (path === 'login') {
-      if (!this.auth) return json(409, { error: 'עדיין לא נקבעה סיסמה' });
-      if (this.auth.lockUntil > this.now()) return json(429, { error: 'יותר מדי ניסיונות. אפשר לנסות שוב בעוד רבע שעה' });
-      const ok = safeEqual(await hashPassword(String(body.password || ''), this.auth.salt), this.auth.hash);
-      if (!ok) {
-        this.auth.fails = (this.auth.fails || 0) + 1;
-        if (this.auth.fails >= MAX_FAILS) {
-          this.auth.fails = 0;
-          this.auth.lockUntil = this.now() + LOCK_MS;
-        }
-        await this.storage.put('auth', this.auth);
-        return json(401, { error: 'הסיסמה לא נכונה' });
-      }
-      this.auth.fails = 0;
-      const t = await this.newSession();
-      return json(200, { token: t, ...(await this.view(t, body.month)) });
-    }
-
-    // מכאן – רק מחובר
-    if (!(await this.isAuthed(token))) return json(403, { error: 'צריך להיכנס עם הסיסמה' });
-
-    if (path === 'logout') {
-      const h = await sha256(token);
-      this.auth.sessions = this.auth.sessions.filter((s) => !safeEqual(s, h));
-      await this.storage.put('auth', this.auth);
-      return json(200, await this.view('', null));
-    }
+    if (path === 'get') return json(200, await this.view(body.month));
 
     // הוספה / עדכון עובד. בלי מזהה (או מזהה חדש) – נוצר עובד חדש
     if (path === 'employee') {

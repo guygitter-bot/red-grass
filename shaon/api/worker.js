@@ -1,10 +1,6 @@
 // השרת של "שעון נוכחות" (Cloudflare Worker). כל הנתונים ב-Durable Object אחד (Clock, ראו clock.js).
-// הכול מאחורי סיסמה – בלי כניסה אין קריאה בכלל.
-//   POST /get {month}                  -> {locked, auth} בלבד כשלא מחוברים; אחרת {employees, days, month, locked, auth:true}
-//   POST /setup {password}             -> {token, ...} פעם ראשונה: קביעת הסיסמה
-//   POST /login {password}             -> {token, ...} כניסה
-// מכאן רק מחוברים (authorization: Bearer <token>):
-//   POST /logout
+// בלי סיסמה (המשתמש ביקש, רק הוא משתמש) – הגנה רק לפי כתובת האתר (ALLOWED_ORIGINS).
+//   POST /get {month}                  -> {employees, days, month}
 //   POST /employee {employee}         -> הוספה / עדכון עובד
 //   POST /employee/delete {id}        -> הסרת עובד מהרשימה
 //   POST /day {emp, date, t, s, e}    -> קביעת יום (t ריק = מחיקה)
@@ -14,7 +10,7 @@ import { Clock } from './clock.js';
 export { Clock };
 
 const MAX_BODY_BYTES = 8192;
-const ROUTES = ['/get', '/setup', '/login', '/logout', '/employee', '/employee/delete', '/day'];
+const ROUTES = ['/get', '/employee', '/employee/delete', '/day'];
 
 // כתובת מותרת? (* בהגדרה = כל רצף אותיות)
 export function originAllowed(origin, list) {
@@ -29,7 +25,7 @@ function corsHeaders(request, env) {
   const origin = request.headers.get('origin') || '';
   const headers = {
     'access-control-allow-methods': 'POST, OPTIONS',
-    'access-control-allow-headers': 'content-type, authorization',
+    'access-control-allow-headers': 'content-type',
     'access-control-max-age': '86400',
     vary: 'origin',
   };
@@ -53,7 +49,7 @@ export default {
     const text = await request.text();
     if (text.length > MAX_BODY_BYTES) return reply(413, { error: 'גדול מדי' });
     const stub = env.CLOCK.get(env.CLOCK.idFromName('main'));
-    const res = await stub.fetch(new Request(`https://clock${pathname}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: request.headers.get('authorization') || '' }, body: text || '{}' }));
+    const res = await stub.fetch(new Request(`https://clock${pathname}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text || '{}' }));
     return reply(res.status, await res.json());
   },
 };

@@ -1,9 +1,9 @@
 // "שעון נוכחות" – רישום שעות העבודה של העובדים. מסך אחד: עובדים (לשוניות), הכרטיס החודשי, והסיכום בצד.
 // כל שינוי ביום נשמר מיד בשרת (אחרי חצי שנייה בלי שינוי נוסף באותו יום); בכשל המסך לא מאבד את מה שהוקלד.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Login from './components/Login';
+import Icon from './components/Icon';
 import MonthCard from './components/MonthCard';
-import SidePanel from './components/SidePanel';
+import { AllEmployees, SummaryHero } from './components/SidePanel';
 import EmployeeDialog from './components/EmployeeDialog';
 import SummaryDialog from './components/SummaryDialog';
 import { call } from './lib/api';
@@ -12,11 +12,11 @@ import { getTheme, setTheme } from './lib/theme';
 
 const SAVE_DELAY = 500;
 const THEMES = { auto: 'אוטומטי', light: 'בהיר', dark: 'לילה' };
+const THEME_ICON = { auto: 'auto', light: 'sun', dark: 'moon' };
 const NEXT_THEME = { auto: 'light', light: 'dark', dark: 'auto' };
 
 export default function App() {
-  const [phase, setPhase] = useState('loading'); // loading | login | app | error
-  const [locked, setLocked] = useState(true);
+  const [phase, setPhase] = useState('loading'); // loading | app | error
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const [employees, setEmployees] = useState([]);
   const [days, setDays] = useState({});
@@ -33,8 +33,6 @@ export default function App() {
   const load = useCallback(async (m) => {
     try {
       const data = await call('get', { month: m });
-      setLocked(!!data.locked);
-      if (!data.auth) return setPhase('login');
       enter(data, m);
     } catch (err) {
       setLoadError(err.message);
@@ -63,6 +61,15 @@ export default function App() {
     load(month);
   }, [month, load]);
 
+  // "נשמר" נעלם אחרי שתי שניות; שגיאה נשארת על המסך
+  useEffect(() => {
+    if (status.kind !== 'saved' || !status.text) return undefined;
+    const t = setTimeout(() => setStatus({ kind: 'saved', text: '' }), 2000);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [status]);
+
   const refreshStatus = () => {
     if (pending.current.size || inflight.current) setStatus({ kind: 'saving', text: 'שומר…' });
   };
@@ -86,7 +93,7 @@ export default function App() {
       try {
         await call('day', { emp: empId, date, ...body });
         inflight.current--;
-        if (!pending.current.size && !inflight.current) setStatus({ kind: 'saved', text: 'נשמר ✓' });
+        if (!pending.current.size && !inflight.current) setStatus({ kind: 'saved', text: 'נשמר' });
       } catch (err) {
         inflight.current--;
         // נשארים עם מה שהוקלד, ומנסים שוב בשינוי הבא
@@ -101,7 +108,7 @@ export default function App() {
     setStatus({ kind: 'saving', text: 'שומר…' });
     try {
       await fn();
-      setStatus({ kind: 'saved', text: 'נשמר ✓' });
+      setStatus({ kind: 'saved', text: 'נשמר' });
     } catch (err) {
       setStatus({ kind: 'error', text: err.message });
     }
@@ -135,17 +142,6 @@ export default function App() {
       setDialog(null);
     });
 
-  const logout = async () => {
-    try {
-      await call('logout');
-    } catch {
-      // גם אם השרת לא ענה – המכשיר יוצא
-    }
-    setPhase('login');
-    setEmployees([]);
-    setDays({});
-  };
-
   const cycleTheme = () => {
     const t = NEXT_THEME[theme];
     setTheme(t);
@@ -156,45 +152,45 @@ export default function App() {
   if (phase === 'error')
     return (
       <main className="grid min-h-dvh place-items-center p-6 text-center">
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-4">
           <p className="font-semibold text-bad">{loadError || 'אין חיבור לשרת'}</p>
-          <button onClick={() => load(month)} className="rounded-xl bg-stamp px-5 py-2.5 font-bold text-white dark:text-[#12121c]">
+          <button onClick={() => load(month)} className="btn btn-primary">
             לנסות שוב
           </button>
         </div>
       </main>
     );
-  if (phase === 'login') return <Login locked={locked} month={month} onDone={(data) => (data.auth ? enter(data, month) : setPhase('login'))} />;
 
   const emp = employees.find((e) => e.id === selected);
   const statusColor = status.kind === 'error' ? 'text-bad' : status.kind === 'saved' ? 'text-ok' : 'text-muted';
-  const arrow = 'grid h-10 w-10 place-items-center rounded-xl border border-line bg-card text-xl font-bold hover:border-stamp';
+  const statusIcon = status.kind === 'error' ? 'alert' : status.kind === 'saved' ? 'check' : 'clock';
+  const hero = emp && <SummaryHero emp={emp} days={days} month={month} onSend={() => setDialog('summary')} onEdit={() => setDialog('employee')} />;
+  const table = <AllEmployees employees={employees} days={days} month={month} selected={selected} />;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 p-3 pb-10 lg:p-6">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-extrabold text-stamp lg:text-3xl">שעון נוכחות</h1>
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 p-3 pb-24 lg:gap-5 lg:p-8 lg:pb-16">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand text-white shadow-[0_10px_20px_-8px_rgb(227_38_47/0.7)]">
+            <Icon name="clock" size={26} />
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">שעון נוכחות</h1>
+        </div>
         {/* בכיוון ימין-לשמאל: החץ הימני = חודש קודם, השמאלי = הבא */}
-        <div className="flex items-center gap-2">
-          <button aria-label="חודש קודם" onClick={() => setMonth(shiftMonth(month, -1))} className={arrow}>
-            →
+        <div className="order-last flex w-full items-center justify-between gap-1 rounded-full border border-line bg-card p-1 shadow-tile lg:order-none lg:w-auto lg:justify-start">
+          <button aria-label="חודש קודם" onClick={() => setMonth(shiftMonth(month, -1))} className="iconbtn !rounded-full !border-transparent">
+            <Icon name="right" />
           </button>
-          <div className="title min-w-36 text-center text-lg font-bold">{monthLabel(month)}</div>
-          <button aria-label="חודש הבא" onClick={() => setMonth(shiftMonth(month, 1))} className={arrow}>
-            ←
-          </button>
-        </div>
-        <span role="status" className={`text-sm font-semibold ${statusColor}`}>
-          {status.text}
-        </span>
-        <div className="ms-auto flex gap-2 text-sm">
-          <button onClick={cycleTheme} className="rounded-xl border border-line bg-card px-3 py-2 font-semibold" aria-label="מצב תצוגה">
-            {THEMES[theme]}
-          </button>
-          <button onClick={logout} className="rounded-xl border border-line bg-card px-3 py-2 font-semibold">
-            יציאה
+          <div className="title min-w-36 text-center text-lg font-bold" aria-live="polite">
+            {monthLabel(month)}
+          </div>
+          <button aria-label="חודש הבא" onClick={() => setMonth(shiftMonth(month, 1))} className="iconbtn !rounded-full !border-transparent">
+            <Icon name="left" />
           </button>
         </div>
+        <button onClick={cycleTheme} className="iconbtn ms-auto" aria-label={`מצב תצוגה: ${THEMES[theme]}`} title={`מצב תצוגה: ${THEMES[theme]}`}>
+          <Icon name={THEME_ICON[theme]} />
+        </button>
       </header>
 
       <nav aria-label="עובדים" className="flex flex-wrap items-center gap-2">
@@ -203,34 +199,47 @@ export default function App() {
             key={e.id}
             aria-pressed={e.id === selected}
             onClick={() => setSelected(e.id)}
-            className={`rounded-full border-2 px-4 py-1.5 font-bold ${e.id === selected ? 'border-stamp bg-stamp text-white dark:text-[#12121c]' : 'border-line bg-card'}`}
+            className={`min-h-11 rounded-full border px-5 font-bold transition-colors ${e.id === selected ? 'border-ink bg-ink text-page' : 'border-line bg-card hover:border-ink'}`}
           >
             {e.name}
           </button>
         ))}
-        <form onSubmit={addEmployee} className="flex gap-2">
-          <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} placeholder="שם עובד חדש" aria-label="שם עובד חדש" className="field w-40 text-sm" />
-          <button disabled={!newName.trim()} className="rounded-xl border border-stamp px-3 py-2 text-sm font-bold text-stamp disabled:opacity-40">
+        <form onSubmit={addEmployee} className="flex w-full items-center gap-1 rounded-full border border-line bg-card p-1 ps-4 sm:w-auto">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} placeholder="שם עובד חדש" aria-label="שם עובד חדש" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted sm:w-40 sm:flex-none" />
+          <button disabled={!newName.trim()} className="btn btn-primary !min-h-10 !px-4 !text-sm">
+            <Icon name="plus" size={18} />
             הוספת עובד
           </button>
         </form>
       </nav>
 
       {emp ? (
-        <div className="grid gap-4 lg:grid-cols-[1fr_22rem] lg:items-start">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <h2 className="text-xl font-extrabold">{emp.name}</h2>
-              <button onClick={() => setDialog('employee')} className="rounded-xl border border-line bg-card px-3 py-1.5 text-sm font-semibold">
-                פרטי עובד
-              </button>
-            </div>
-            <MonthCard emp={emp} month={month} days={days} onChange={changeDay} />
-          </div>
-          <SidePanel emp={emp} employees={employees} days={days} month={month} onSend={() => setDialog('summary')} />
+        <div className="grid gap-4 lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-5">
+          <div className="lg:hidden">{hero}</div>
+          <MonthCard emp={emp} month={month} days={days} onChange={changeDay} />
+          <div className="lg:hidden">{table}</div>
+          <aside className="hidden flex-col gap-4 lg:sticky lg:top-6 lg:order-last lg:flex">
+            {hero}
+            {table}
+          </aside>
         </div>
       ) : (
-        <p className="punch p-6 text-center text-muted">עוד אין עובדים. אפשר להוסיף את הראשון למעלה.</p>
+        <div className="tile grid place-items-center gap-3 p-10 text-center">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+            <Icon name="user" size={28} />
+          </div>
+          <p className="text-lg font-bold">עוד אין עובדים</p>
+          <p className="text-muted">אפשר להוסיף את הראשון בשדה שלמעלה.</p>
+        </div>
+      )}
+
+      {status.text && (
+        <div role="status" className={`pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4 ${statusColor}`}>
+          <span className="flex items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-sm font-bold shadow-tile">
+            <Icon name={statusIcon} size={18} />
+            {status.text}
+          </span>
+        </div>
       )}
 
       {dialog === 'employee' && emp && <EmployeeDialog employee={emp} onSave={saveEmployee} onDelete={deleteEmployee} onClose={() => setDialog(null)} />}
