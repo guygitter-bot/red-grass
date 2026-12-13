@@ -422,6 +422,12 @@
 - **תמלול עברית / כתוביות:** `video-tools/transcribe_he.py` – המודל של ivrit.ai (מדויק בעברית, תזמון לכל מילה), יורד מ-Hugging Face פעם בשיחה (1.6GB, ~דקה).
 - טקסט בעברית: רק דרך `text_png` / `pill_png` (Pillow עם raqm) או Chromium – `drawtext` של ffmpeg הופך עברית. הגופן: `video-tools/fonts/Rubik.ttf` (OFL).
 
+### סרטוני הסבר מונפשים (`.claude/skills/anything2explainer`)
+- Anything2Explainer של Vincent Wei (commit `0c118b3`): נושא → סרטון הסבר מונפש (Remotion, רקע כהה, קריינות, כתוביות, פס פרקים). מפעילים: `/anything2explainer`.
+- **רישיון PolyForm Noncommercial** (`.claude/skills/LICENSE-anything2explainer`) – לשימוש אישי בלבד; שימוש מסחרי (לקוחות, עסק) דורש אישור מהמחבר. שונה משאר הסקילים כאן.
+- עברית נוספה אצלנו: `HEBREW.md` (Rubik, מימין לשמאל, `bidi()` למספרים, קריינות מוכנה + `scripts/byo_timeline.py`). דוגמה: `examples/mufc_he/` (מנצ'סטר יונייטד).
+- לבנות בתיקייה זמנית (scratchpad), לא בתוך תיקיית הסקיל. הסרטון עצמו לא נכנס למאגר – נשלח ב-`SendUserFile`. קריינות (Creative Claw) עולה קרדיטים.
+
 ### סרטון ביקורת – לקוח סמוי (`.claude/skills/mystery-video`)
 - `/mystery-video` + קישור דרייב + דוח ביקורת → סרטון 7–8 דק׳: כניסה ויציאה, רגעים לפי הדוח, מעברי דעיכה, כתוביות לבנות **רק לנציג/ה**,
   שתי קבוצות של 3–4 כרטיסי שימור/שיפור קטנים (לפני הישיבה בעמדה ולקראת סופה), שקופית פתיחה (סאני + ZoomAct, המלל בדיוק כמו בשקופית) וסיכום.
