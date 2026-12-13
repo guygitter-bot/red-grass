@@ -3,6 +3,7 @@
 //   /status -> {hasPassword} · /setup {password} -> {token} (פעם ראשונה) · /login {password} -> {token} · /logout
 //   /home -> {indices, open, outlook, buys, sells, scanned, unread}
 //   /quotes {symbols} -> {quotes} · /stock {symbol, range} -> {quote, candles, analysis, forecast, backtest, news, opinion}
+//   /bars {symbol, mode: 'daily'|'intraday'} -> {candles} (יומי ל-2 שנים / 5 דקות ל-60 יום; למכונת הזמן ולמתכנן העסקה)
 //   /opinion {symbol, refresh?} -> {opinion} (AI) · /search {q} -> {results}
 //   /data -> {watch, holdings, demo, palerts, settings, signals}
 //   /watch {symbol, remove?} · /holding {holding} · /holding/delete {id} · /demo/trade {symbol, side, qty} · /demo/reset

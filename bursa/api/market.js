@@ -158,6 +158,7 @@ export class Market {
       case '/home': return json(200, await this.home());
       case '/quotes': return json(200, { quotes: await this.quotes((b.symbols || []).slice(0, 40)) });
       case '/stock': return json(200, await this.stock(b.symbol, b.range));
+      case '/bars': return await this.bars(b.symbol, b.mode);
       case '/opinion': return await this.opinion(b.symbol, !!b.refresh);
       case '/search': return json(200, await this.search(b.q));
       case '/data': return json(200, await this.data());
@@ -325,6 +326,19 @@ export class Market {
       scanned: list.length,
       unread: alerts.filter((a) => !a.read).length,
     };
+  }
+
+  // נרות למכונת הזמן ולמתכנן העסקה: יומיים ל-2 שנים, או של 5 דקות ל-60 הימים האחרונים (נשמר בזיכרון 10 דקות)
+  async bars(symbolIn, mode) {
+    const symbol = cleanSymbol(symbolIn);
+    if (!symbol) return json(400, { error: 'סמל לא תקין' });
+    const slim = (list) => list.map((c) => ({ t: c.t, o: r2(c.o, 4), h: r2(c.h, 4), l: r2(c.l, 4), c: r2(c.c, 4) }));
+    if (mode === 'intraday') {
+      const ch = await this.cached(`b5:${symbol}`, CHART_TTL, () => fetchChart(this.fetchFn, symbol, '60d', '5m'));
+      return json(200, { symbol, mode: 'intraday', currency: ch.quote.currency, candles: slim(ch.candles) });
+    }
+    const ch = await this.daily(symbol);
+    return json(200, { symbol, mode: 'daily', currency: ch.quote.currency, candles: slim(ch.candles.slice(-504)) });
   }
 
   async stock(symbolIn, range = '1y', { withNews = true } = {}) {
