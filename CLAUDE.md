@@ -276,6 +276,9 @@
 - `bursa/web` → https://bursa-app.pages.dev · `bursa/api` → Worker `bursa-api` (Durable Object `Market` אחד; alarm סורק ושולח התראות). עלייה: `bursa.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd bursa/api && npm test` · `cd bursa/web && npm test && npm run build`. אותם כללים: טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
 - הניתוח (`api/analysis.js`) פונקציות טהורות עם בדיקות. לא להבטיח תשואות: תחזית = טווח הסתברותי, ותמיד ההבהרה "לא ייעוץ השקעות".
+- מסחר יומי (בהשראת `.claude/skills/trader-*`): מתכנן עסקה + מכונת הזמן בדף המניה (`web/src/lib/trade.js`, `timemachine.js` – רצות בדפדפן, לא בשרת), פריצות בוקר בבית (`api/orb.js`, ב-alarm, רק ארה"ב),
+  דוחות רבעוניים מ-SEC (`api/earnings.js`, User-Agent של האפליקציה בלי מייל, רק `companyconcept` – לא companyfacts), עסקאות חברי קונגרס (`api/congress.js`).
+  הקונגרס נאסף ב-`bursa-congress.yml` (`bursa/congress/sync.py` + `trader-pelosi/ptr.py`, pdftotext) ונשלח ל-`/congress/ingest` עם `x-ingest-key` (HMAC מ-`ANTHROPIC_API_KEY`). **היומן ציבורי – רק ספירות.**
 
 ### תקציב הבית (`budget/`)
 - תיאור: `budget/README.md`. הוצאות והכנסות לפי חודשים (קבועות, תשלומים, חד־פעמיות), סכום שונה לחודש אחד, שנה קדימה ויתרה צפויה.

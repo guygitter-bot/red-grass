@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { Market, teamKey } from './worker.js';
+import worker, { Market, ingestKey, teamKey } from './worker.js';
 import { analyze, backtest, forecast, macd, rsi, sma, verdictOf } from './analysis.js';
 import { cleanSymbol, marketsOpen, parseChart, parseRss } from './data.js';
 import { slimCandles, valuePortfolio, MAX_CHAT_PER_DAY } from './market.js';
@@ -420,4 +420,121 @@ test('the team bot link: only with the right key, and only allowed actions', asy
   assert.equal((await worker.fetch(new Request('https://api.test/data', { method: 'POST', headers: { 'x-team-link': await teamKey('sk-test') } }), env2)).status, 403);
   // בלי הכותרת – עדיין צריך סיסמה
   assert.equal((await call(env, '/data', {}, 'nope')).status, 401);
+});
+
+// ---------- חברי קונגרס ----------
+const dayStr = (back = 0) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
+const report = (doc, rows, extra = {}) => ({ doc, year: Number(dayStr().slice(0, 4)), member: 'Jane Doe', district: 'CA11', filed: dayStr(), rows, ...extra });
+const trade = (ticker, extra = {}) => ({ owner: 'SP', ticker, asset: `${ticker} Inc`, type: 'purchase', date: dayStr(4), amount: '$1,001 - $15,000', ...extra });
+
+async function ingestCall(env, path, body, headers = {}) {
+  const res = await worker.fetch(new Request(`https://api.test${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
+  return { status: res.status, data: await res.json() };
+}
+
+test('congress ingest auth: only the derived key, only the two paths, never a user token', async () => {
+  const { env, token } = await loggedIn({ ANTHROPIC_API_KEY: 'sk-test' });
+  const key = await ingestKey('sk-test');
+  const body = { reports: [report('20034567', [trade('NVDA')])] };
+  // בלי מפתח / מפתח שגוי / מפתח נכון בכתובת אחרת
+  assert.equal((await ingestCall(env, '/congress/ingest', body)).status, 403);
+  assert.equal((await ingestCall(env, '/congress/known', {})).status, 403);
+  assert.equal((await ingestCall(env, '/congress/ingest', body, { 'x-ingest-key': 'wrong' })).status, 403);
+  assert.equal((await ingestCall(env, '/data', {}, { 'x-ingest-key': key })).status, 403);
+  assert.equal((await ingestCall(env, '/congress', {}, { 'x-ingest-key': key })).status, 403);
+  // סיסמה (טוקן של משתמשת) לא פותחת את הכתובות של האיסוף
+  assert.equal((await ingestCall(env, '/congress/ingest', body, { authorization: `Bearer ${token}` })).status, 403);
+  // כותרת x-ingest מזויפת מבחוץ לא מגיעה ל-Durable Object (השרת בונה כותרות בעצמו)
+  assert.equal((await ingestCall(env, '/congress/ingest', body, { 'x-ingest': '1' })).status, 403);
+  assert.equal((await ingestCall(env, '/data', {}, { 'x-ingest': '1' })).status, 401);
+  // ובתוך ה-DO עצמו: x-ingest על כתובת אחרת אסור, וכתובת האיסוף בלי x-ingest אסורה
+  const inner = (p, h) => env.market.fetch(new Request(`https://market${p}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, ...h }, body: '{}' }));
+  assert.equal((await inner('/data', { 'x-ingest': '1' })).status, 403);
+  assert.equal((await inner('/congress/ingest', {})).status, 403);
+  // בלי מפתח Claude בשרת – סגור גם עם "מפתח" ריק
+  assert.equal((await ingestCall(fakeEnv({}), '/congress/known', {}, { 'x-ingest-key': key })).status, 403);
+  // המפתח הנכון – עובד
+  const ok = await ingestCall(env, '/congress/ingest', body, { 'x-ingest-key': key });
+  assert.equal(ok.status, 200);
+  assert.deepEqual([ok.data.docs, ok.data.rows], [1, 1]);
+  assert.deepEqual((await ingestCall(env, '/congress/known', {}, { 'x-ingest-key': key })).data.docs, ['20034567']);
+});
+
+test('congress ingest: sanitizes, de-dupes, and /congress filters', async () => {
+  const { env, token } = await loggedIn({ ANTHROPIC_API_KEY: 'sk-test' });
+  const h = { 'x-ingest-key': await ingestKey('sk-test') };
+  const bad = [
+    trade('lower case ok'), trade('AAPL', { type: 'gift' }), trade('MSFT', { date: '2026-13-40' }), trade('TSLA', { date: dayStr(-5) }), // תאריך עסקה אחרי הדיווח
+    trade('GOOG', { owner: 'xx', asset: `<b>${'x'.repeat(300)}</b>`, amount: 'y'.repeat(500) }),
+  ];
+  const body = { reports: [report('20000001', bad), report('abc', [trade('AMD')]), report('20000002', [trade('AMD', { type: 'sale' }), trade('AMD', { type: 'partial sale' })], { member: 'Nancy Pelosi', district: '<script>' }), { doc: '20000003', filed: 'x', rows: [] }] };
+  const res = await ingestCall(env, '/congress/ingest', body, h);
+  assert.equal(res.data.docs, 2); // מסמך לא תקין ותאריך לא תקין נדחים; מסמך עם שורות פסולות עדיין נרשם כידוע
+  assert.equal(res.data.rows, 3);
+  // שליחה חוזרת – אין כפילויות
+  assert.equal((await ingestCall(env, '/congress/ingest', body, h)).data.rows, 0);
+  const all = (await call(env, '/congress', {}, token)).data;
+  assert.equal(all.rows.length, 3);
+  const goog = all.rows.find((r) => r.ticker === 'GOOG');
+  assert.equal(goog.owner, '');
+  assert.ok(goog.asset.length <= 80 && !goog.asset.includes('<'));
+  assert.ok(goog.amount.length <= 60);
+  assert.equal(goog.lateDays, 4);
+  assert.match(goog.url, /^https:\/\/disclosures-clerk\.house\.gov\/public_disc\/ptr-pdfs\/\d{4}\/20000001\.pdf$/);
+  const nancy = all.rows.find((r) => r.member === 'Nancy Pelosi');
+  assert.equal(nancy.district, '');
+  assert.deepEqual(all.members[0], { name: 'Nancy Pelosi', n: 2 });
+  assert.equal((await call(env, '/congress', { symbol: 'amd' }, token)).data.rows.length, 2);
+  assert.equal((await call(env, '/congress', { member: 'pelosi' }, token)).data.rows.length, 2);
+  assert.equal((await call(env, '/congress', { symbol: 'NOPE' }, token)).data.rows.length, 0);
+  assert.equal((await call(env, '/congress', {})).status, 401);
+});
+
+test('congress ingest keeps the newest rows and splits storage into chunks', async () => {
+  const { env, token } = await loggedIn({ ANTHROPIC_API_KEY: 'sk-test' });
+  const h = { 'x-ingest-key': await ingestKey('sk-test') };
+  for (let b = 0; b < 20; b++) {
+    const reports = Array.from({ length: 10 }, (_, i) => report(String(30000000 + b * 10 + i), Array.from({ length: 10 }, (__, j) => trade(`T${j}`)), { filed: dayStr(b % 40) }));
+    await ingestCall(env, '/congress/ingest', { reports }, h);
+  }
+  const keys = [...env.market.storage.map.keys()].filter((k) => k.startsWith('congress:'));
+  assert.ok(keys.length >= 2 && keys.length <= 6);
+  for (const k of keys) assert.ok(JSON.stringify(env.market.storage.map.get(k)).length < 100 * 1024, k);
+  const total = (await call(env, '/congress', {}, token)).data;
+  assert.equal(total.rows.length, 100); // התצוגה מוגבלת
+  assert.ok(total.rows[0].filed >= total.rows.at(-1).filed);
+  assert.equal((await ingestCall(env, '/congress/known', {}, h)).data.docs.length, 200);
+});
+
+test('congress alert: only for my stocks, fresh filings, once, and respects the setting', async () => {
+  const { env, token } = await loggedIn({ ANTHROPIC_API_KEY: 'sk-test' });
+  const h = { 'x-ingest-key': await ingestKey('sk-test') };
+  await call(env, '/watch', { symbol: 'TEVA' }, token);
+  const body = { reports: [report('20040001', [trade('TEVA'), trade('TEVA', { type: 'sale' }), trade('IBM')]), report('20040002', [trade('TEVA')], { filed: dayStr(20), rows: [trade('TEVA', { date: dayStr(30) })] })] };
+  const res = await ingestCall(env, '/congress/ingest', body, h);
+  assert.equal(res.data.alerts, 1); // מסמך אחד טרי + מניה אחת; הישן והזר – בלי התראה
+  const { alerts } = (await call(env, '/alerts', {}, token)).data;
+  assert.equal(alerts[0].kind, 'congress:20040001:TEVA');
+  assert.match(alerts[0].title, /🏛️.*קנייה של TEVA/);
+  assert.match(alerts[0].body, /לא ייעוץ השקעות/);
+  assert.equal((await ingestCall(env, '/congress/ingest', body, h)).data.alerts, 0);
+  // כיבוי בהגדרות
+  assert.equal((await call(env, '/settings', { congress: false }, token)).data.settings.congress, false);
+  const again = await ingestCall(env, '/congress/ingest', { reports: [report('20040009', [trade('TEVA')])] }, h);
+  assert.deepEqual([again.data.rows, again.data.alerts], [1, 0]);
+  assert.equal((await call(env, '/data', {}, token)).data.settings.congress, false);
+});
+
+test('/earnings route: US symbol from SEC, soft failure for the rest', async () => {
+  const sec = async (url) => {
+    if (url.endsWith('company_tickers.json')) return Response.json({ 0: { cik_str: 1, ticker: 'ABC', title: 'x' } });
+    if (url.includes('/Revenues.json') || url.includes('ExcludingAssessedTax.json')) return Response.json({ units: { USD: [{ start: '2026-04-01', end: '2026-06-30', val: 100, form: '10-Q', filed: '2026-08-01', accn: 'a' }] } });
+    return new Response('', { status: 404 });
+  };
+  const { env, token } = await loggedIn({ FETCH: sec });
+  const ok = await call(env, '/earnings', { symbol: 'ABC' }, token);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.earnings.rows[0].revenue, 100);
+  assert.match((await call(env, '/earnings', { symbol: 'LUMI.TA' }, token)).data.unavailable, /אמריקאיות/);
+  assert.equal((await call(env, '/earnings', { symbol: 'ABC' })).status, 401);
 });

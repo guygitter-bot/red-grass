@@ -10,6 +10,10 @@
 //   /price-alert {symbol, op, price} · /price-alert/delete {id} · /alerts · /alerts/read · /settings {...}
 //   /chat {text} -> {messages} · /chat/history · /chat/clear
 //   /push/key · /push/subscribe {sub} · /push/unsubscribe {endpoint} · /push/test
+//   /earnings {symbol} -> {earnings} | {unavailable} (דוחות רבעוניים מ-SEC EDGAR, רק חברות אמריקאיות; earnings.js)
+//   /congress {symbol?, member?} -> {rows, members, updated} (עסקאות חברי קונגרס, דיווחי PTR ציבוריים; congress.js)
+//   איסוף הדיווחים מ-GitHub Actions (bursa-congress.yml): /congress/known -> {docs} · /congress/ingest {reports} -> {ok, docs, rows, alerts}
+//     רק עם כותרת x-ingest-key (HMAC של טקסט קבוע עם ANTHROPIC_API_KEY, `ingestKey`) – אף כתובת אחרת לא מקבלת אותה, ובלי סיסמה היא לא עובדת
 //   חיבור מאפליקציית "צוות" (הבוט 📈 בורסאי, tsevet/api/bursa.js): כותרת x-team-link עם מפתח שנגזר מהמפתח של Claude
 //   (אותו סוד בשני השרתים, ולכן אין סוד חדש להגדיר). מותרות רק הפעולות שב-TEAM_ROUTES.
 // הפרטים והמנוע שרץ ברקע: market.js
@@ -27,6 +31,16 @@ export async function teamKey(secret) {
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('tsevet->bursa link v1'));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+// מפתח האיסוף של דיווחי הקונגרס: אותה נגזרת גם ב-workflow (Python), כך שאין סוד חדש להגדיר
+export async function ingestKey(secret) {
+  if (!secret) return '';
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('bursa congress ingest v1'));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const INGEST_PATHS = ['/congress/known', '/congress/ingest'];
 
 function safeEqual(a, b) {
   a = String(a);
@@ -76,10 +90,20 @@ export default {
       team = true;
     }
 
+    // איסוף הקונגרס: רק עם המפתח הנכון ורק לשתי הכתובות שלו; המפתח בכתובת אחרת – אסור
+    const ingestHeader = request.headers.get('x-ingest-key');
+    const isIngestPath = INGEST_PATHS.includes(pathname);
+    let ingest = false;
+    if (isIngestPath || ingestHeader) {
+      const expected = await ingestKey(env.ANTHROPIC_API_KEY);
+      if (!isIngestPath || !ingestHeader || !expected || !safeEqual(ingestHeader, expected)) return reply(403, { error: 'אסור' });
+      ingest = true;
+    }
+
     const stub = env.MARKET.get(env.MARKET.idFromName('main'));
     const res = await stub.fetch(new Request(`https://market${pathname}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: request.headers.get('authorization') || '', ...(team ? { 'x-team': '1' } : {}) },
+      headers: { 'content-type': 'application/json', authorization: request.headers.get('authorization') || '', ...(team ? { 'x-team': '1' } : {}), ...(ingest ? { 'x-ingest': '1' } : {}) },
       body: text,
     }));
     return reply(res.status, await res.json());

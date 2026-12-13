@@ -1,0 +1,42 @@
+name: bursa-congress
+
+# בורסאי – איסוף דיווחי חברי הקונגרס (PTR של בית הנבחרים) פעמיים ביום, ושליחה לשרת (bursa/congress/sync.py).
+# קובצי ה-PDF לא נקראים בשרת עצמו, ולכן זה רץ כאן. המפתח נגזר מ-ANTHROPIC_API_KEY (אין סוד חדש).
+# היומן ציבורי: מודפסות רק ספירות.
+on:
+  schedule:
+    - cron: "17 13 * * 1-5"
+    - cron: "17 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "בלי שליחה לשרת (רק ספירות)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bursa-congress
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install poppler (pdftotext)
+        run: sudo apt-get install -y poppler-utils
+      - name: Collect and send
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BURSA_API: https://bursa-api.guygitter.workers.dev
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 bursa/congress/sync.py --dry-run
+          else
+            python3 bursa/congress/sync.py
+          fi

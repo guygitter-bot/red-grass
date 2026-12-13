@@ -84,6 +84,7 @@ export function AlertSettings() {
       <Toggle checked={s.sell} onChange={(v) => save({ sell: v })} label="אותות מכירה" hint="כשמניה בתיק או במעקב נחלשת" />
       <Toggle checked={s.moves} onChange={(v) => save({ moves: v })} label="תנועות חדות" hint="כשמניה זזה הרבה ביום אחד" />
       <Toggle checked={s.market} onChange={(v) => save({ market: v })} label="מצב השוק" hint="ירידות או עליות חדות בשוק כולו" />
+      <Toggle checked={s.congress !== false} onChange={(v) => save({ congress: v })} label="🏛️ חברי קונגרס" hint="כשחבר או חברת קונגרס מדווחים על עסקה במניה שבתיק או במעקב (הדיווח מגיע באיחור)" />
       <div className="py-3">
         <div className="flex items-center justify-between text-sm font-medium"><span>סף לתנועה חדה</span><Num className="font-bold">{s.movePct}%</Num></div>
         <input type="range" min="2" max="20" step="1" value={s.movePct} onChange={(e) => setS({ ...s, movePct: Number(e.target.value) })} onPointerUp={() => save({ movePct: s.movePct })} onKeyUp={() => save({ movePct: s.movePct })} onBlur={() => save({ movePct: s.movePct })} className="mt-2 w-full accent-[var(--color-accent)]" dir="ltr" aria-label="סף לתנועה חדה באחוזים" />
