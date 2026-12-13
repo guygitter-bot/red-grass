@@ -382,6 +382,12 @@
 - הסקילים לא מפרסמים כלום ולא נכנסים לאינסטגרם: רק כותבים טקסט. לכתוב למשתמש בעברית גם כשהסקיל באנגלית.
 - **לפני כל הוראה ליצירת סרטון (Flow):** קודם להציג למשתמש את הטקסט המלא של הסרטון (דיבור + טקסט על המסך) ולחכות לאישור. תסריטים: `.claude/instagram/reels-*.md`.
 
+### מסחר יומי – 11 סקילים (`.claude/skills/trader-*`)
+- מהחבילה `Jakeschincariol/day-trader-skill` (MIT, `.claude/skills/LICENSE-day-trader-skill`, commit `3d0f4ef`): סורק גרפים, חדשות, תזמון כניסה/יציאה, "מכונת הזמן" (10,000 הדמיות), תקציב, סיכון, פקודות, התראות, דוחות רבעוניים, עסקאות חברי קונגרס.
+  מפעילים בצ'אט: `/trader-scanner`, `/trader-timemachine` וכו'. Python רגיל בלי התקנות; נתונים חינמיים (Yahoo, Nasdaq Trader, SEC, House Clerk) – צריך שהכתובות יהיו מותרות ברשת של הסביבה.
+- הנתונים נכתבים לתיקייה `trader/` – **לא נכנסת למאגר** (ב-`.gitignore`, המאגר ציבורי). כתובת מייל ל-SEC (`sec_user_agent`) – רק אחרי שהמשתמש אישר, ולא בקובץ שנכנס ל-commit.
+- **בלי מסחר אמיתי:** `trader-broker` לא מחובר לשום ברוקר (אין Alpaca ואין מפתחות); מציג רק כרטיס פקודה. תמיד "לא ייעוץ השקעות". לכתוב למשתמש בעברית.
+
 ### Fable כיועץ – בכל מקום (`.claude/skills/fable-advisor`)
 - המבצע עושה את העבודה (Sonnet 5.5), Fable 5.2 מייעץ ברגעים החשובים. בשיחות כאן: `.claude/settings.json`. בבוטים שמתקנים אפליקציות
   (`bis-fix`, `budget-fix`, `mat-kon-fix`, `tsevet-dev`, `tsevet-smartedit`, `seder-requests`): `--model` Sonnet + `--advisor claude-fable-5-2`;
