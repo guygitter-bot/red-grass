@@ -114,18 +114,14 @@ export default function DayView({ data, date, go, openCal }) {
   const points = manualPoints(data, date, date);
   const cgm = data.cgm.get(date) || [];
   const todayBasal = basalOn(data, date);
-  const missing = missingFixed(data, date);
+  const missing = missingFixed(data, date); // רק כדי לסמן "כבר ביום" ברשימה
   const waiting = date === data.today ? waitingForCheck(data, date) : [];
 
-  // ארוחה אחת מהתפריט – נפתח ישר מסך הארוחה (ממולא מהתפריט) כדי למלא סוכר ואינסולין ולשמור.
-  // כמה ארוחות ביחד ("להוסיף את כל התפריט") – נשמרות מיד, וממלאים כל אחת אחר כך.
-  const addFixed = (list) => {
+  // ארוחה מהתפריט – נפתח ישר מסך הארוחה (ממולא מהתפריט) כדי למלא סוכר ואינסולין ולשמור.
+  // (אין "להוסיף את כל התפריט" – המשתמשת ביקשה להסיר, זה רק עשה בלגן)
+  const addFixed = (t) => {
     setPicker(false);
-    if (list.length === 1) {
-      setEditing({ ...mealFromTemplate(list[0], date), by: getMe(), fromMenu: true });
-      return;
-    }
-    save(list.map((t) => ({ ...mealFromTemplate(t, date), id: newId('m'), by: getMe() })));
+    setEditing({ ...mealFromTemplate(t, date), by: getMe(), fromMenu: true });
   };
 
   // ציר אחד של היום: ארוחות ומדידות לפי השעה
@@ -182,7 +178,7 @@ export default function DayView({ data, date, go, openCal }) {
         </Button>
         {data.templates.length > 0 && (
           <Button kind="ghost" onClick={() => setPicker(true)} className="flex items-center justify-center gap-1">
-            <ListPlus size={18} /> מהתפריט הקבוע{missing.length ? ` (${missing.length})` : ''}
+            <ListPlus size={18} /> מהתפריט הקבוע
           </Button>
         )}
       </div>
@@ -190,12 +186,7 @@ export default function DayView({ data, date, go, openCal }) {
       {!timeline.length && (
         <div className="rounded-2xl bg-card p-6 text-center shadow-sm">
           <p className="mb-2 font-bold">היום עוד ריק</p>
-          <p className="text-sm text-muted">{data.templates.length ? 'אפשר להוסיף את כל הארוחות הקבועות בלחיצה אחת, ואז רק למלא סוכר ואינסולין.' : 'מוסיפים ארוחה, או בונים תפריט קבוע במסך "תפריט קבוע".'}</p>
-          {missing.length > 0 && (
-            <Button className="mt-3" onClick={() => addFixed(missing)}>
-              להוסיף את כל התפריט הקבוע ({missing.length})
-            </Button>
-          )}
+          <p className="text-sm text-muted">{data.templates.length ? 'מוסיפים ארוחה, או בוחרים ארוחה מהתפריט הקבוע.' : 'מוסיפים ארוחה, או בונים תפריט קבוע במסך "תפריט קבוע".'}</p>
         </div>
       )}
 
@@ -224,16 +215,11 @@ export default function DayView({ data, date, go, openCal }) {
 
       {picker && (
         <Sheet title="מהתפריט הקבוע" onClose={() => setPicker(false)}>
-          {missing.length > 1 && (
-            <Button className="mb-3 w-full" onClick={() => addFixed(missing)}>
-              להוסיף את כל מה שמתאים ליום הזה ({missing.length})
-            </Button>
-          )}
           <div className="overflow-hidden rounded-2xl border border-line">
             {data.templates
               .filter((t) => !t.archived)
               .map((t) => (
-                <button key={t.id} onClick={() => addFixed([t])} className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-right last:border-0 hover:bg-soft">
+                <button key={t.id} onClick={() => addFixed(t)} className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-right last:border-0 hover:bg-soft">
                   <span className="num text-sm text-muted">{t.time}</span>
                   <span className="flex-1">
                     <span className="font-medium">{t.name}</span>
