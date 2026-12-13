@@ -16,7 +16,7 @@
 //                  [{ id, symbol, name, reason, target, status: 'pending'|'added'|'declined' }]
 //   subs        -> [{ id, sub }]          מכשירים שנרשמו להתראות
 //   vapid       -> מפתחות ההתראות של השרת
-//   settings    -> { buy, sell, moves, market, movePct }
+//   settings    -> { buy, sell, moves, market, congress, movePct }
 //   ch:<symbol> -> { t, quote, candles }   גרף יומי שמור (כדי לא להוריד שוב כל פעם)
 //   day         -> { date, chat, opinion }  שימוש ב-AI היום (מגבלה)
 //   orb         -> { t, date, minutes, items, scanned, note }  פריצות בוקר (סריקה אחרונה); orbSession – שעות המסחר של היום
@@ -28,6 +28,8 @@ import { analyze, backtest, forecast, VERDICTS } from './analysis.js';
 import { aiMessage, chat, marketOutlook, stockOpinion } from './ai.js';
 import { cleanSymbol, fetchChart, fetchQuote, fetchSpark, marketsOpen, search, worldNews } from './data.js';
 import { DEFAULT_MINUTES, isUsSymbol, orbAnalyze, orbCandidate, orbReady, parseSpark, sessionDate } from './orb.js';
+import { alertTargets, chunkRows, mergeDocs, mergeRows, sanitizeReports, TYPE_HE, viewCongress } from './congress.js';
+import { loadEarnings } from './earnings.js';
 import { createVapidKeys, sendPush, validSubscription } from './push.js';
 import { INDICES, NAMES, UNIVERSE } from './universe.js';
 
@@ -51,7 +53,8 @@ const RANGES = {
   '1y': { days: 255 },
   '5y': { days: 1300 },
 };
-export const DEFAULT_SETTINGS = { buy: true, sell: true, moves: true, market: true, movePct: 5 };
+const INGEST_PATHS = ['/congress/known', '/congress/ingest'];
+export const DEFAULT_SETTINGS = { buy: true, sell: true, moves: true, market: true, congress: true, movePct: 5 };
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
@@ -140,6 +143,10 @@ export class Market {
       if (pathname === '/status') return json(200, { hasPassword: !!(await this.storage.get('auth')) });
       if (pathname === '/setup') return await this.setup(body);
       if (pathname === '/login') return await this.login(body);
+      // איסוף דיווחי הקונגרס מ-GitHub Actions: worker.js כבר בדק את המפתח; רק שתי הכתובות האלה, ורק כך (לא עם סיסמה)
+      const ingest = request.headers.get('x-ingest') === '1';
+      if (INGEST_PATHS.includes(pathname) !== ingest) return json(403, { error: 'אסור' });
+      if (ingest) return await this.route(pathname, body, '');
       // הבוט של "צוות" (worker.js כבר בדק את המפתח ואת הפעולה; מבחוץ אי אפשר להגיע לכאן ישירות)
       if (request.headers.get('x-team') === '1') return await this.route(pathname, body, '');
       const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
@@ -165,6 +172,10 @@ export class Market {
       case '/bars': return await this.bars(b.symbol, b.mode);
       case '/opinion': return await this.opinion(b.symbol, !!b.refresh);
       case '/search': return json(200, await this.search(b.q));
+      case '/earnings': return json(200, await loadEarnings({ fetchFn: this.fetchFn, storage: this.storage, symbol: text(b.symbol, 20) }));
+      case '/congress': return json(200, await this.congress(b));
+      case '/congress/known': return json(200, { docs: (await this.storage.get('congressDocs')) || [] });
+      case '/congress/ingest': return json(200, await this.congressIngest(b));
       case '/data': return json(200, await this.data());
       case '/watch': return json(200, await this.watch(b.symbol, !!b.remove, b.plan));
       case '/chat/approve': return await this.approve(b.id, b.approve !== false);
@@ -189,7 +200,7 @@ export class Market {
       }
       case '/settings': {
         const settings = { ...DEFAULT_SETTINGS, ...((await this.storage.get('settings')) || {}) };
-        for (const k of ['buy', 'sell', 'moves', 'market']) if (typeof b[k] === 'boolean') settings[k] = b[k];
+        for (const k of ['buy', 'sell', 'moves', 'market', 'congress']) if (typeof b[k] === 'boolean') settings[k] = b[k];
         if (num(b.movePct) != null) settings.movePct = Math.min(20, Math.max(2, num(b.movePct)));
         await this.storage.put('settings', settings);
         return json(200, { settings });
@@ -679,6 +690,46 @@ export class Market {
     await this.storage.put('alerts', alerts.slice(0, 200));
     await this.push({ title, body, url: symbol ? `#/s/${encodeURIComponent(symbol)}` : '#/alerts', tag: key });
     return true;
+  }
+
+  // ---------- חברי קונגרס ----------
+  // השורות נשמרות בחתיכות (congress:0, congress:1...) כי ערך באחסון מוגבל ל-128KB
+  async congressRows() {
+    const meta = (await this.storage.get('congressMeta')) || { n: 0, updated: null };
+    const rows = [];
+    for (let i = 0; i < meta.n; i++) rows.push(...((await this.storage.get(`congress:${i}`)) || []));
+    return { rows, updated: meta.updated };
+  }
+
+  async congress(b) {
+    const { rows, updated } = await this.congressRows();
+    return { ...viewCongress(rows, { symbol: b.symbol, member: b.member }), updated };
+  }
+
+  async congressIngest(b) {
+    const { docs, rows: incoming } = sanitizeReports(b);
+    const { rows: stored } = await this.congressRows();
+    const { rows, added } = mergeRows(stored, incoming);
+    const chunks = chunkRows(rows);
+    const meta = (await this.storage.get('congressMeta')) || { n: 0 };
+    for (let i = 0; i < chunks.length; i++) await this.storage.put(`congress:${i}`, chunks[i]);
+    for (let i = chunks.length; i < meta.n; i++) await this.storage.delete(`congress:${i}`);
+    await this.storage.put('congressMeta', { n: chunks.length, updated: Date.now() });
+    await this.storage.put('congressDocs', mergeDocs(await this.storage.get('congressDocs'), docs));
+    // התראה על מניה שאצלי: רק דיווחים טריים, ורק אם לא כיבו אותה בהגדרות
+    const settings = { ...DEFAULT_SETTINGS, ...((await this.storage.get('settings')) || {}) };
+    let alerts = 0;
+    if (settings.congress && added.length) {
+      for (const r of alertTargets(added, await this.personalSymbols())) {
+        const sent = await this.alert({
+          symbol: r.ticker, kind: `congress:${r.doc}:${r.ticker}`, throttle: 0,
+          title: `🏛️ חבר/ת קונגרס דיווח/ה על ${TYPE_HE[r.type]} של ${r.ticker}`,
+          body: `${r.member}${r.amount ? `: ${r.amount}` : ''}. העסקה מ-${r.date}, דווחה ב-${r.filed}. דיווח ציבורי – לא ייעוץ השקעות.`,
+        });
+        if (sent) alerts++;
+      }
+    }
+    return { ok: true, docs: docs.length, rows: added.length, alerts };
   }
 
   // ---------- המנוע ברקע ----------

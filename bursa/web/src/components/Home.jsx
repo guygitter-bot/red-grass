@@ -6,6 +6,7 @@ import { fmtILS, fmtPrice, fmtSigned, timeAgo, tone } from '../lib/format';
 import { useDebounced, useLive } from '../lib/hooks';
 import { neededSymbols, valueHoldings } from '../lib/portfolio';
 import { stockLink } from '../lib/route';
+import CongressCard from './CongressCard';
 import OrbCard from './OrbCard';
 import { Card, Change, ErrorBox, LiveDot, Num, ScoreBadge, SectionTitle, Spark, Spinner, VerdictBadge } from './ui';
 
@@ -223,6 +224,7 @@ export default function Home() {
               <List title="כדאי להיזהר" items={home.sells} empty="אין כרגע אותות מכירה" />
               <p className="text-center text-xs text-muted">נסרקו {home.scanned} מניות. האותות הם כלי עזר, לא ייעוץ.</p>
               <OrbCard orb={home.orb} open={home.open} />
+              <CongressCard />
             </div>
           </div>
         </>
