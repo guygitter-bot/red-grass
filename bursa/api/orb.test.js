@@ -38,8 +38,8 @@ test('orb: incomplete range, other days and bars outside the session are ignored
   assert.equal(orbAnalyze([base[0], base[2], bar(3, 1, 1, 1, 1)], session, START + 3000), null);
   const old = base.map((b) => ({ ...b, t: b.t - 86400 }));
   assert.equal(orbAnalyze(old, session, START + 3000), null);
-  assert.equal(orbReady(session, START + 20 * 60), false);
-  assert.equal(orbReady(session, START + 20 * 60 + 5), true);
+  assert.equal(orbReady(session, START + 20 * 60 - 1), false);
+  assert.equal(orbReady(session, START + 20 * 60), true);
   assert.equal(orbReady(session, session.end), false);
   assert.equal(orbReady(null, START), false);
 });
