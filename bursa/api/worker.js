@@ -1,7 +1,7 @@
 // השרת של "בורסאי" (Cloudflare Worker): נתוני שוק חיים, ניתוח ותחזיות, תיק, התראות לטלפון וצ'אט עם AI.
 // כל הבקשות: POST עם JSON. חוץ מ-/status, /setup, /login – צריך Authorization: Bearer <token>.
 //   /status -> {hasPassword} · /setup {password} -> {token} (פעם ראשונה) · /login {password} -> {token} · /logout
-//   /home -> {indices, open, outlook, buys, sells, scanned, unread}
+//   /home -> {indices, open, outlook, buys, sells, scanned, unread, orb} (orb = פריצות בוקר: {t, date, minutes, items, scanned, note} או null)
 //   /quotes {symbols} -> {quotes} · /stock {symbol, range} -> {quote, candles, analysis, forecast, backtest, news, opinion}
 //   /bars {symbol, mode: 'daily'|'intraday'} -> {candles} (יומי ל-2 שנים / 5 דקות ל-60 יום; למכונת הזמן ולמתכנן העסקה)
 //   /opinion {symbol, refresh?} -> {opinion} (AI) · /search {q} -> {results}
