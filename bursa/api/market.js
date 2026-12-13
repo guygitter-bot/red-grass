@@ -19,13 +19,15 @@
 //   settings    -> { buy, sell, moves, market, movePct }
 //   ch:<symbol> -> { t, quote, candles }   גרף יומי שמור (כדי לא להוריד שוב כל פעם)
 //   day         -> { date, chat, opinion }  שימוש ב-AI היום (מגבלה)
+//   orb         -> { t, date, minutes, items, scanned, note }  פריצות בוקר (סריקה אחרונה); orbSession – שעות המסחר של היום
 //
 // המנוע (alarm): כל 2 דקות כשבורסה פתוחה (אחרת כל 20 דקות) סורק עוד כמה מניות – קודם שלך (תיק, מעקב, התראות),
 // ואז רשימת הסריקה (universe.js) – ושולח התראות לטלפון. כל כמה שעות מעדכן את תחזית השוק מהחדשות.
 import Anthropic from '@anthropic-ai/sdk';
 import { analyze, backtest, forecast, VERDICTS } from './analysis.js';
 import { aiMessage, chat, marketOutlook, stockOpinion } from './ai.js';
-import { cleanSymbol, fetchChart, fetchQuote, marketsOpen, search, worldNews } from './data.js';
+import { cleanSymbol, fetchChart, fetchQuote, fetchSpark, marketsOpen, search, worldNews } from './data.js';
+import { DEFAULT_MINUTES, isUsSymbol, orbAnalyze, orbCandidate, orbReady, parseSpark, sessionDate } from './orb.js';
 import { createVapidKeys, sendPush, validSubscription } from './push.js';
 import { INDICES, NAMES, UNIVERSE } from './universe.js';
 
@@ -34,6 +36,8 @@ const SESSION_MS = 365 * 24 * 3600 * 1000;
 const QUOTE_TTL = 60 * 1000;
 const CHART_TTL = 10 * 60 * 1000;
 const PER_ALARM = 6;
+const ORB_MS = 10 * 60 * 1000; // פריצות בוקר: סריקה אחת לכל היותר ב-10 דקות
+const ORB_CONFIRMS = 8; // כמה גרפים מלאים מורידים לאישור בכל סריקה
 const OUTLOOK_MS = 3 * 3600 * 1000;
 const OPINION_MS = 6 * 3600 * 1000;
 const THROTTLE_MS = 12 * 3600 * 1000;
@@ -325,7 +329,14 @@ export class Market {
       sells: list.filter((s) => s.score <= -15).sort((a, b) => a.score - b.score).slice(0, 5),
       scanned: list.length,
       unread: alerts.filter((a) => !a.read).length,
+      orb: await this.orbForHome(),
     };
+  }
+
+  // פריצות בוקר לבית: רק סריקה טרייה (עד 8 שעות), אחרת null
+  async orbForHome() {
+    const orb = await this.storage.get('orb');
+    return orb && Date.now() - orb.t < 8 * 3600 * 1000 ? orb : null;
   }
 
   // נרות למכונת הזמן ולמתכנן העסקה: יומיים ל-2 שנים, או של 5 דקות ל-60 הימים האחרונים (נשמר בזיכרון 10 דקות)
@@ -697,6 +708,7 @@ export class Market {
     const anyOpen = open.us || open.ta;
     try {
       await this.scan(anyOpen);
+      await this.orbScan(open.us);
       await this.marketCheck(anyOpen);
       await this.refreshOutlook();
     } catch (e) {
@@ -733,6 +745,66 @@ export class Market {
         console.log('scan failed', symbol, e?.message || e);
       }
     }
+  }
+
+  // שעות המסחר של היום לפי Yahoo (נשמר, כדי לא לשאול שוב בכל סבב). null אם לא ידוע / הבורסה סגורה
+  async orbSession(nowSec) {
+    const saved = await this.storage.get('orbSession');
+    if (saved && nowSec >= saved.start && nowSec < saved.end) return saved;
+    const { session } = await fetchChart(this.fetchFn, 'SPY', '1d', '5m');
+    if (!session || nowSec < session.start || nowSec >= session.end) return null;
+    await this.storage.put('orbSession', session);
+    return session;
+  }
+
+  // פריצות בוקר (ארה"ב): סריקה זולה של סגירות ב-spark ואישור בגרפים מלאים רק למועמדות. נשמר ב-`orb`.
+  // כל קריאה לרשת נכשלת בשקט (note בעברית). לכל היותר פעם ב-10 דקות, ורק אחרי שהטווח נסגר.
+  async orbScan(usOpen, nowSec = Math.floor(Date.now() / 1000)) {
+    if (!usOpen) return null;
+    const prev = await this.storage.get('orb');
+    if (prev && Date.now() - prev.t < ORB_MS) return prev;
+    let session;
+    try {
+      session = await this.orbSession(nowSec);
+    } catch (e) {
+      console.log('orb session failed', e?.message || e);
+      return null;
+    }
+    if (!orbReady(session, nowSec)) return null;
+    const mine = (await this.personalSymbols()).map((x) => String(x).toUpperCase());
+    const list = [...new Set([...UNIVERSE.map((u) => u.symbol), ...mine])].filter(isUsSymbol);
+    const out = { t: Date.now(), date: sessionDate(session), minutes: DEFAULT_MINUTES, items: [], scanned: 0, note: '' };
+    const notes = [];
+    const spark = {};
+    for (let i = 0; i < list.length; i += 20) {
+      try {
+        Object.assign(spark, parseSpark(await fetchSpark(this.fetchFn, list.slice(i, i + 20))));
+      } catch (e) {
+        console.log('orb spark failed', e?.message || e);
+        notes.push('חלק מהמחירים לא נטענו');
+      }
+    }
+    out.scanned = Object.keys(spark).length;
+    const cands = [];
+    for (const [symbol, closes] of Object.entries(spark)) {
+      const c = orbCandidate(closes, session, nowSec, DEFAULT_MINUTES);
+      if (c) cands.push({ symbol, score: c.score });
+    }
+    cands.sort((a, b) => b.score - a.score);
+    if (cands.length > ORB_CONFIRMS) notes.push(`נבדקו ${ORB_CONFIRMS} מתוך ${cands.length} מועמדות`);
+    for (const { symbol } of cands.slice(0, ORB_CONFIRMS)) {
+      try {
+        const ch = await fetchChart(this.fetchFn, symbol, '1d', '5m');
+        const r = orbAnalyze(ch.candles, session, nowSec, DEFAULT_MINUTES);
+        if (r?.trigger) out.items.push({ symbol, name: NAMES[symbol] || ch.quote.name || symbol, ...r });
+      } catch (e) {
+        console.log('orb confirm failed', symbol, e?.message || e);
+      }
+    }
+    out.items.sort((a, b) => a.trigger.time - b.trigger.time);
+    out.note = notes.join(' · ');
+    await this.storage.put('orb', out);
+    return out;
   }
 
   async checkAlerts(symbol, s, prev, { holdings, watch, palerts, settings }) {

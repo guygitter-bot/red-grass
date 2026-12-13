@@ -66,6 +66,9 @@ export function parseChart(result) {
       v: q.volume?.[i] || 0,
     });
   }
+  // שעות המסחר הרגיל של היום לפי Yahoo (שניות Unix) – לפריצות בוקר
+  const reg = meta.currentTradingPeriod?.regular;
+  const session = reg?.start && reg?.end ? { start: reg.start, end: reg.end, tz: meta.exchangeTimezoneName || '', gmtoffset: reg.gmtoffset ?? meta.gmtoffset ?? 0 } : null;
   const price = meta.regularMarketPrice != null ? meta.regularMarketPrice * factor : candles.at(-1)?.c ?? null;
   const prev = (meta.chartPreviousClose ?? meta.previousClose);
   return {
@@ -85,7 +88,14 @@ export function parseChart(result) {
       low52: meta.fiftyTwoWeekLow != null ? meta.fiftyTwoWeekLow * factor : null,
     },
     candles,
+    session,
   };
+}
+
+// מחירי סגירה של 5 דקות להיום, עד 20 סמלים בבקשה אחת (spark)
+export async function fetchSpark(fetchFn, symbols) {
+  const list = symbols.slice(0, 20).map(encodeURIComponent).join(',');
+  return getJson(fetchFn, `/v7/finance/spark?symbols=${list}&range=1d&interval=5m`);
 }
 
 // מחיר עכשיו + שינוי יומי (גרף של יום אחד ב-5 דקות)
