@@ -226,6 +226,18 @@ test('CORS only for the app', async () => {
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://bursa-app.pages.dev');
 });
 
+test('bars: daily 2y and intraday 5-minute candles', async () => {
+  const { env, token } = await loggedIn();
+  const d = await call(env, '/bars', { symbol: 'aapl', mode: 'daily' }, token);
+  assert.equal(d.status, 200);
+  assert.equal(d.data.candles.length, 504);
+  assert.ok(d.data.candles[0].h >= d.data.candles[0].l);
+  const i = await call(env, '/bars', { symbol: 'aapl', mode: 'intraday' }, token);
+  assert.equal(i.data.mode, 'intraday');
+  assert.ok(i.data.candles.length > 0);
+  assert.equal((await call(env, '/bars', { symbol: 'NOPE' }, token)).status, 404);
+});
+
 test('stock page: analysis, forecast, backtest and news', async () => {
   const { env, token } = await loggedIn();
   const { status, data } = await call(env, '/stock', { symbol: 'aapl', range: '3m' }, token);
