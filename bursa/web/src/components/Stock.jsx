@@ -7,6 +7,7 @@ import { toast, useLive } from '../lib/hooks';
 import { chatLink, termLink } from '../lib/route';
 import { DISCLAIMER } from '../lib/guide';
 import Chart from './Chart';
+import TradePlanner from './TradePlanner';
 import { AlertSheet, DemoSheet, HoldingSheet } from './StockSheets';
 import { Button, Card, Change, ErrorBox, Num, SectionTitle, Spinner, VerdictBadge } from './ui';
 
@@ -362,6 +363,11 @@ export default function Stock({ symbol }) {
       <div>
         <SectionTitle>תחזית</SectionTitle>
         <Card><Forecast forecast={s.forecast} price={q.price} currency={cur} /></Card>
+      </div>
+
+      <div>
+        <SectionTitle>תכנון עסקה</SectionTitle>
+        <TradePlanner symbol={symbol} name={q.name} price={price} currency={cur} onUserChange={(d, merge) => setUser((u) => (merge ? { ...u, ...d } : d))} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
