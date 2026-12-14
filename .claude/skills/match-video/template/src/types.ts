@@ -43,7 +43,7 @@ export type VideoData = {
   focus: Side; // הקבוצה שהסרטון עוקב אחריה – צבע ההדגשה
   home: Team;
   away: Team;
-  score: [number, number];
+  score: [number, number] | null; // null = סרטון שאינו משחק (השוואה, שחקן) – בלי פס תוצאה
   competition: string;
   date: string;
   venue: string;
