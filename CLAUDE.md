@@ -429,7 +429,7 @@
 - לבנות בתיקייה זמנית (scratchpad), לא בתוך תיקיית הסקיל. הסרטון עצמו לא נכנס למאגר – נשלח ב-`SendUserFile`. קריינות (Creative Claw) עולה קרדיטים.
 
 ### סרטון ניתוח משחק – עברית + אנגלית (`.claude/skills/match-video`)
-- **הסקיל שלנו** (נכתב מאפס, בלי קוד מ-anything2explainer – לא להעתיק משם): `match.json` אחד למשחק → `match_he.mp4` + `match_en.mp4`. מפעילים: `/match-video`.
+- **הסקיל שלנו** (נכתב מאפס, בלי קוד מ-anything2explainer – לא להעתיק משם): `match.json` אחד למשחק → `match_he.mp4` + `match_en.mp4`, וגרסה קצרה לאורך לטיק-טוק / רילס (`short.scenes`, `render.sh en --vertical` → `match_en_v.mp4`). מפעילים: `/match-video`.
 - תהליך: מחקר מכמה מקורות (`research.md` עם קישורים) → `match.json` → `images.py` (רשימת תמונות לבקש מהמשתמש; **לחכות לו**) → תמונות AI רק לאווירה (בלי סמלים/פנים) → קריינות Creative Claw (קרדיטים) → `render.sh he|en`.
 - הכול ב-scratchpad; תמונות המשתמש והסרטונים לא נכנסים למאגר. Remotion: חינם ליחידים ולחברות עד 3 עובדים.
 - סצנה חדשה: רכיב ב-`template/src/scenes/` + `SCENES` ב-`Film.tsx` + `types.ts` + טבלה ב-`SKILL.md`.

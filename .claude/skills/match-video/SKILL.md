@@ -43,7 +43,8 @@ python3 $SK/scripts/images.py $S/match.json --project $S
 ### 4. קריינות (Creative Claw, עולה קרדיטים – להעריך קודם עם `estimate_generation`)
 - קובץ לכל סצנה שיש בה `say`, לפי הסדר: `$S/audio/he/01.wav`, `02.wav`... (סצנה בלי `say` לא נספרת). הטקסט: `spoken` אם יש, אחרת `say`, בלי `|`.
 - עברית: `speech/gemini-3.8-flash-tts`, הקול "Eitan the Narrator" (`voice_hkpuo7p70xmj`), סגנון:
-  "energetic Israeli sports analyst, confident, clear". אנגלית: לבחור קול קריין ספורט ב-`search_voices` ולשמור עליו בכל השבועות.
+  "energetic Israeli sports analyst, confident, clear". אנגלית: אותו מודל, הקול `fenrir`, סגנון
+  "energetic British football analyst, confident, punchy broadcast delivery" (לשמור עליו בכל השבועות).
 - להמיר ל-wav עם ffmpeg אם הגיע mp3. `build.py` מודד את האורך ומצמיד את הכתוביות לשתיקות.
 
 ### 5. בדיקה ורינדור
@@ -55,6 +56,14 @@ $SK/scripts/render.sh en
 ```
 `--silent` = בלי קריינות (בדיקת מבנה בחינם). לבדוק פריימים משתי השפות (מספרים כמו "2–1" לא מתהפכים בעברית), ואז
 `SendUserFile` לשני הסרטונים. הפלט כבר yuv420p.
+
+### 6. גרסה קצרה לאורך (טיק-טוק / רילס, באנגלית)
+- ב-`match.json` בלוק `short.scenes`: 5–6 סצנות, 30–45 שניות, באותו מבנה כמו `scenes`. הסדר המומלץ: `opener` עם `kicker`
+  שתופס (נתון מפתיע, למשל "25 shots. 1 goal.") → `scoreline` → `stats` (2–3 שורות) → `quote` או `moment` → `table` → `next`
+  שהקריינות שלו נגמרת **בשאלה שמזמינה תגובות** (דעה, לא עובדה). בלי `timeline` ו-`takeaways` – ארוכים מדי.
+- קריינות: `$S/audio/en_v/01.wav`... (אותו קול), ואז `$SK/scripts/render.sh en --vertical` → `out/match_en_v.mp4` (1080×1920).
+  במצב לאורך אין פס פרקים, והטקסט נשאר רחוק מהשוליים (הכפתורים של טיק-טוק מכסים למטה ובצד).
+- לצרף טקסט לפוסט: שורה ראשונה שתופסת, 2–3 משפטים, השאלה לתגובות, 3–5 תגיות (#MUFC #PremierLeague...).
 
 ## מבנה match.json
 שדות ראשיים: `focus` (home/away – הקבוצה שלנו, צבע ההדגשה), `home` / `away` (`name`, `short` 3 אותיות, `color`, `crest`),

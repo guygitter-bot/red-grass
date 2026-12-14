@@ -1,6 +1,6 @@
 // סצנות סיכום: טבלה, נקודות מרכזיות, המשחק הבא.
 import React from 'react';
-import {DATA, DIR, FONT, INK, MUTED, ACCENT, LINE, rgba} from '../theme';
+import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, LINE, rgba} from '../theme';
 import type {Scene} from '../types';
 import {enter, stagger, rise} from '../anim';
 import {Txt, Crest, Muted, SceneTitle} from '../parts/basics';
@@ -10,7 +10,7 @@ type Of<K extends Scene['type']> = Extract<Scene, {type: K}>;
 
 // ---- טבלה: השורה של הקבוצה שלנו מודגשת ----
 export const Table: React.FC<SceneProps<Of<'table'>>> = ({s, f, dur}) => {
-  const W = 1100;
+  const W = V ? 940 : 1100;
   const hasPlayed = s.rows.some((r) => r.played !== undefined); // עמודת משחקים רק כשיש נתון
   const cell = (txt: string, w: number | string, opts: React.CSSProperties = {}) => (
     <div style={{width: w, flex: w === 'auto' ? 1 : undefined, fontFamily: FONT, fontSize: 38, fontWeight: 700, color: INK, direction: DIR, unicodeBidi: 'plaintext', ...opts}}>{txt}</div>
@@ -62,7 +62,7 @@ export const Takeaways: React.FC<SceneProps<Of<'takeaways'>>> = ({s, f, dur}) =>
       // כל נקודה נכנסת בזמן שווה לאורך הסצנה, כדי ללכת עם הקריינות
       const k = enter(f, 12 + i * Math.max(12, Math.floor((dur - 50) / Math.max(1, s.items.length))), 16);
       return (
-        <div key={i} style={{display: 'flex', alignItems: 'center', gap: 30, width: 1400, padding: '20px 34px', borderRadius: 18, background: 'rgba(12,16,23,0.8)', border: `1px solid ${LINE}`, ...rise(k, 26)}}>
+        <div key={i} style={{display: 'flex', alignItems: 'center', gap: 30, width: V ? 940 : 1400, padding: '20px 34px', borderRadius: 18, background: 'rgba(12,16,23,0.8)', border: `1px solid ${LINE}`, ...rise(k, 26)}}>
           <div style={{width: 76, height: 76, borderRadius: 38, background: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 42, color: '#fff', flexShrink: 0}}>
             {i + 1}
           </div>
@@ -80,10 +80,10 @@ export const Next: React.FC<SceneProps<Of<'next'>>> = ({s, f, dur}) => {
   return (
     <Stage f={f} dur={dur} gap={40}>
       <SceneTitle text={s.title ?? DATA.ui.next} k={enter(f, 0)} />
-      <div style={{display: 'flex', alignItems: 'center', gap: 70, opacity: k, transform: `scale(${0.85 + 0.15 * k})`}}>
-        <Crest src={us.crest} short={us.short} color={ACCENT} size={200} />
+      <div style={{display: 'flex', alignItems: 'center', gap: V ? 40 : 70, opacity: k, transform: `scale(${0.85 + 0.15 * k})`}}>
+        <Crest src={us.crest} short={us.short} color={ACCENT} size={V ? 240 : 200} />
         <span style={{fontFamily: FONT, fontWeight: 300, fontSize: 90, color: MUTED}}>{DATA.ui.vs}</span>
-        <Crest src={s.crest} short={s.short ?? s.opponent.slice(0, 3).toUpperCase()} color="#D9DDE4" size={200} />
+        <Crest src={s.crest} short={s.short ?? s.opponent.slice(0, 3).toUpperCase()} color="#D9DDE4" size={V ? 240 : 200} />
       </div>
       <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, ...rise(enter(f, 22), 16)}}>
         <Txt size={64} weight={900}>{s.opponent}</Txt>

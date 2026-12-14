@@ -17,6 +17,7 @@ import sys
 
 FPS = 30
 W, H = 1920, 1080
+VW, VH = 1080, 1920  # --vertical: סרטון קצר לאורך (טיק-טוק / רילס)
 LEAD = 0.45  # שקט בתחילת כל סצנה לפני הקריינות (שניות)
 TAIL = 0.55  # שקט בסוף כל סצנה
 END_HOLD = 1.6  # תוספת בסוף הסרטון
@@ -98,9 +99,16 @@ def main():
     ap.add_argument('--lang', choices=['he', 'en'], required=True)
     ap.add_argument('--project', default='.')
     ap.add_argument('--silent', action='store_true')
+    ap.add_argument('--vertical', action='store_true', help='גרסה קצרה לאורך: הסצנות מ-short.scenes, קריינות מ-audio/<lang>_v')
     a = ap.parse_args()
     lang, project = a.lang, os.path.abspath(a.project)
     m = json.load(open(a.match, encoding='utf-8'))
+    if a.vertical:
+        if not (m.get('short') or {}).get('scenes'):
+            sys.exit('אין short.scenes ב-match.json (התסריט הקצר לגרסה לאורך)')
+        m['scenes'] = m['short']['scenes']
+    sfx = '_v' if a.vertical else ''
+    width, height = (VW, VH) if a.vertical else (W, H)
 
     team = lambda side: {
         'name': pick(m[side]['name'], lang),
@@ -124,7 +132,7 @@ def main():
         if say:
             n_say += 1
             chunks = split_chunks(say)
-            wav = os.path.join(project, 'audio', lang, f'{n_say:02d}.wav')
+            wav = os.path.join(project, 'audio', lang + sfx, f'{n_say:02d}.wav')
             if not a.silent and os.path.exists(wav):
                 length, quiet = duration(wav), silences(wav)
                 clips.append((wav, (t / FPS) + LEAD))
@@ -156,7 +164,7 @@ def main():
     # מיקס הקריינות לקובץ אחד
     audio = None
     if clips:
-        audio = f'audio_{lang}.wav'
+        audio = f'audio_{lang}{sfx}.wav'
         out = os.path.join(project, 'public', audio)
         cmd = ['ffmpeg', '-y', '-loglevel', 'error']
         for wav, _ in clips:
@@ -168,7 +176,7 @@ def main():
         subprocess.run(cmd, check=True)
 
     data = {
-        'lang': lang, 'fps': FPS, 'width': W, 'height': H, 'total': t, 'audio': audio,
+        'lang': lang, 'fps': FPS, 'width': width, 'height': height, 'total': t, 'audio': audio,
         'focus': m.get('focus', 'home'), 'home': team('home'), 'away': team('away'),
         'score': m['score'], 'competition': pick(m.get('competition', ''), lang), 'date': pick(m.get('date', ''), lang),
         'venue': pick(m.get('venue', ''), lang), 'brand': pick(m.get('brand', ''), lang),

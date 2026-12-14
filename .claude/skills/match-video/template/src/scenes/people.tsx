@@ -1,7 +1,7 @@
 // סצנות של אנשים ורגעים: שחקן המשחק, רגע מפתח, ציטוט.
 import React from 'react';
 import {Img, staticFile} from 'remotion';
-import {DATA, FONT, INK, MUTED, ACCENT, TEAM_COLOR, rgba} from '../theme';
+import {DATA, V, FONT, INK, MUTED, ACCENT, TEAM_COLOR, rgba} from '../theme';
 import type {Scene} from '../types';
 import {enter, stagger, rise, count, progress} from '../anim';
 import {Txt, Crest, Muted, PhotoCard} from '../parts/basics';
@@ -18,15 +18,15 @@ export const Player: React.FC<SceneProps<Of<'player'>>> = ({s, f, dur}) => {
   const t = DATA[s.side ?? DATA.focus];
   return (
     <Stage f={f} dur={dur}>
-      <div style={{display: 'flex', alignItems: 'center', gap: 90}}>
+      <div style={{display: 'flex', flexDirection: V ? 'column' : 'row', alignItems: 'center', gap: V ? 40 : 90}}>
         {s.photo ? (
-          <PhotoCard src={s.photo} w={460} h={560} k={kPic} tilt={-1.5} zoom={1 + 0.05 * progress(f, dur)} />
+          <PhotoCard src={s.photo} w={V ? 560 : 460} h={V ? 640 : 560} k={kPic} tilt={-1.5} zoom={1 + 0.05 * progress(f, dur)} />
         ) : (
           <div style={{opacity: kPic}}>
             <Crest src={t.crest} short={t.short} color={color} size={380} />
           </div>
         )}
-        <div style={{display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 900}}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 900, alignItems: V ? 'center' : undefined}}>
           {s.role ? <div style={rise(enter(f, 8), 16)}><Txt size={32} weight={700} color={color}>{s.role}</Txt></div> : null}
           <div style={rise(enter(f, 12), 20)}><Txt size={84} weight={900}>{s.name}</Txt></div>
           {s.rating ? (
@@ -61,11 +61,11 @@ export const Moment: React.FC<SceneProps<Of<'moment'>>> = ({s, f, dur}) => (
           </span>
         </div>
       ) : null}
-      <div style={{...rise(enter(f, 14), 20), maxWidth: 1500}}>
+      <div style={{...rise(enter(f, 14), 20), maxWidth: V ? 940 : 1500}}>
         <Txt size={76} weight={900} style={{textAlign: 'center'}}>{s.title}</Txt>
       </div>
       {s.text ? (
-        <div style={{...rise(enter(f, 24), 16), maxWidth: 1300}}>
+        <div style={{...rise(enter(f, 24), 16), maxWidth: V ? 900 : 1300}}>
           <Txt size={40} weight={500} color={MUTED} style={{textAlign: 'center'}}>{s.text}</Txt>
         </div>
       ) : null}
@@ -78,7 +78,7 @@ export const Quote: React.FC<SceneProps<Of<'quote'>>> = ({s, f, dur}) => {
   const k = enter(f, 6, 18);
   return (
     <Stage f={f} dur={dur}>
-      <div style={{display: 'flex', alignItems: 'center', gap: 70, maxWidth: 1600}}>
+      <div style={{display: 'flex', flexDirection: V ? 'column' : 'row', alignItems: 'center', gap: V ? 30 : 70, maxWidth: V ? 940 : 1600}}>
         {s.photo ? (
           <div style={{width: 300, height: 300, borderRadius: 150, overflow: 'hidden', border: `5px solid ${ACCENT}`, flexShrink: 0, opacity: k, boxShadow: `0 0 50px ${rgba(ACCENT, 0.45)}`}}>
             <Img src={staticFile(s.photo)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
