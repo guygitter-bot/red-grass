@@ -101,7 +101,7 @@ export const ScoreBug: React.FC = () => {
   const last = DATA.scenes[DATA.scenes.length - 1];
   const end = last && last.type === 'next' ? last.from : DATA.total;
   const k = Math.min(enter(f, start, 16), f > end ? 0 : 1);
-  if (k <= 0) return null;
+  if (k <= 0 || !DATA.score) return null;
   const side = (s: 'home' | 'away') => {
     const t = DATA[s];
     return (

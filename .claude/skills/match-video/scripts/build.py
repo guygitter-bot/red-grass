@@ -178,7 +178,7 @@ def main():
     data = {
         'lang': lang, 'fps': FPS, 'width': width, 'height': height, 'total': t, 'audio': audio,
         'focus': m.get('focus', 'home'), 'home': team('home'), 'away': team('away'),
-        'score': m['score'], 'competition': pick(m.get('competition', ''), lang), 'date': pick(m.get('date', ''), lang),
+        'score': m.get('score'), 'competition': pick(m.get('competition', ''), lang), 'date': pick(m.get('date', ''), lang),
         'venue': pick(m.get('venue', ''), lang), 'brand': pick(m.get('brand', ''), lang),
         'ui': UI[lang], 'scenes': scenes, 'subs': subs, 'chapters': chapters,
     }

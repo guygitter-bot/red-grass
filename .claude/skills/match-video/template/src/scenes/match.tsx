@@ -33,9 +33,9 @@ export const Opener: React.FC<SceneProps<Of<'opener'>>> = ({s, f, dur}) => {
       <div style={{display: 'flex', flexDirection: V ? 'column' : 'row', alignItems: 'center', gap: V ? 20 : 60}}>
         {team('home', kHome)}
         <div style={{display: 'flex', alignItems: 'center', gap: 28, opacity: kScore, transform: `scale(${0.7 + 0.3 * kScore})`, direction: DIR}}>
-          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 190, color: INK, textShadow: `0 0 40px ${rgba(TEAM_COLOR.home, 0.6)}`}}>{DATA.score[0]}</span>
+          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 190, color: INK, textShadow: `0 0 40px ${rgba(TEAM_COLOR.home, 0.6)}`}}>{DATA.score?.[0] ?? ""}</span>
           <span style={{fontFamily: FONT, fontWeight: 300, fontSize: 120, color: MUTED}}>–</span>
-          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 190, color: INK, textShadow: `0 0 40px ${rgba(TEAM_COLOR.away, 0.6)}`}}>{DATA.score[1]}</span>
+          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 190, color: INK, textShadow: `0 0 40px ${rgba(TEAM_COLOR.away, 0.6)}`}}>{DATA.score?.[1] ?? ""}</span>
         </div>
         {team('away', kAway)}
       </div>
