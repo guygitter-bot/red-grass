@@ -178,7 +178,9 @@ export const Stats: React.FC<SceneProps<Of<'stats'>>> = ({s, f, dur}) => {
       {s.rows.map((r, i) => {
         const k = stagger(f, i, 14, 9, 22);
         const sum = Math.max(r.home + r.away, 0.0001);
-        const fmt = (v: number) => `${Number.isInteger(v) ? Math.round(v * k) : (v * k).toFixed(1)}${r.unit ?? ''}`;
+        // אותו מספר ספרות אחרי הנקודה כמו בנתון (1.83 נשאר 1.83)
+        const dec = (v: number) => (String(v).split('.')[1] ?? '').length;
+        const fmt = (v: number) => `${(v * k).toFixed(dec(v))}${r.unit ?? ''}`;
         const bar = (v: number, sd: Side) => (
           <div style={{width: HALF, display: 'flex', justifyContent: sd === 'home' ? 'flex-end' : 'flex-start'}}>
             <div style={{width: (v / sum) * HALF * k, height: 22, borderRadius: 11, background: TEAM_COLOR[sd], opacity: v >= sum - v ? 1 : 0.55}} />
