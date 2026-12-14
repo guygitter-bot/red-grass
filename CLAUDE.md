@@ -424,9 +424,15 @@
 
 ### סרטוני הסבר מונפשים (`.claude/skills/anything2explainer`)
 - Anything2Explainer של Vincent Wei (commit `0c118b3`): נושא → סרטון הסבר מונפש (Remotion, רקע כהה, קריינות, כתוביות, פס פרקים). מפעילים: `/anything2explainer`.
-- **רישיון PolyForm Noncommercial** (`.claude/skills/LICENSE-anything2explainer`) – לשימוש אישי בלבד; שימוש מסחרי (לקוחות, עסק) דורש אישור מהמחבר. שונה משאר הסקילים כאן.
+- **רישיון PolyForm Noncommercial** (`.claude/skills/LICENSE-anything2explainer`) – לשימוש אישי בלבד; שימוש מסחרי (לקוחות, עסק) דורש אישור מהמחבר. שונה משאר הסקילים כאן. לסרטוני משחקים (גם מסחרי) – `match-video` שלנו.
 - עברית נוספה אצלנו: `HEBREW.md` (Rubik, מימין לשמאל, `bidi()` למספרים, קריינות מוכנה + `scripts/byo_timeline.py`). דוגמה: `examples/mufc_he/` (מנצ'סטר יונייטד).
 - לבנות בתיקייה זמנית (scratchpad), לא בתוך תיקיית הסקיל. הסרטון עצמו לא נכנס למאגר – נשלח ב-`SendUserFile`. קריינות (Creative Claw) עולה קרדיטים.
+
+### סרטון ניתוח משחק – עברית + אנגלית (`.claude/skills/match-video`)
+- **הסקיל שלנו** (נכתב מאפס, בלי קוד מ-anything2explainer – לא להעתיק משם): `match.json` אחד למשחק → `match_he.mp4` + `match_en.mp4`. מפעילים: `/match-video`.
+- תהליך: מחקר מכמה מקורות (`research.md` עם קישורים) → `match.json` → `images.py` (רשימת תמונות לבקש מהמשתמש; **לחכות לו**) → תמונות AI רק לאווירה (בלי סמלים/פנים) → קריינות Creative Claw (קרדיטים) → `render.sh he|en`.
+- הכול ב-scratchpad; תמונות המשתמש והסרטונים לא נכנסים למאגר. Remotion: חינם ליחידים ולחברות עד 3 עובדים.
+- סצנה חדשה: רכיב ב-`template/src/scenes/` + `SCENES` ב-`Film.tsx` + `types.ts` + טבלה ב-`SKILL.md`.
 
 ### סרטון ביקורת – לקוח סמוי (`.claude/skills/mystery-video`)
 - `/mystery-video` + קישור דרייב + דוח ביקורת → סרטון 7–8 דק׳: כניסה ויציאה, רגעים לפי הדוח, מעברי דעיכה, כתוביות לבנות **רק לנציג/ה**,

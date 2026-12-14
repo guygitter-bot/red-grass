@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""בונה את src/data/video.json לשפה אחת מתוך match.json (דו-לשוני) + קובצי הקריינות.
+
+שימוש:
+  python3 build.py match.json --lang he [--project DIR] [--silent]
+
+- קריינות: DIR/audio/<lang>/01.wav, 02.wav ... (קובץ לכל סצנה, לפי הסדר). סצנה בלי `say` – בלי קובץ.
+- --silent: בלי קריינות; משך כל סצנה מוערך לפי אורך הטקסט (לבדיקה בחינם).
+- תמונות: "img:<שם>" בנתונים → DIR/public/img/<שם>.jpg|png|webp אם קיים, אחרת null (הסצנה מסתדרת בלעדיה).
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+FPS = 30
+W, H = 1920, 1080
+LEAD = 0.45  # שקט בתחילת כל סצנה לפני הקריינות (שניות)
+TAIL = 0.55  # שקט בסוף כל סצנה
+END_HOLD = 1.6  # תוספת בסוף הסרטון
+CHARS_PER_SEC = {'he': 13.0, 'en': 15.0}
+UI = {
+    'he': {'rating': 'ציון', 'played': 'מש׳', 'points': 'נק׳', 'next': 'המשחק הבא', 'vs': 'נגד'},
+    'en': {'rating': 'rating', 'played': 'P', 'points': 'Pts', 'next': 'Next match', 'vs': 'vs'},
+}
+IMG_EXT = ('.jpg', '.jpeg', '.png', '.webp')
+
+
+def pick(v, lang):
+    """מחזיר את הגרסה בשפה המבוקשת מכל מבנה: {"he":..,"en":..} → מחרוזת."""
+    if isinstance(v, dict):
+        if v and set(v.keys()) <= {'he', 'en'}:
+            return v.get(lang) if v.get(lang) is not None else next(iter(v.values()))
+        return {k: pick(x, lang) for k, x in v.items()}
+    if isinstance(v, list):
+        return [pick(x, lang) for x in v]
+    return v
+
+
+def image(v, project):
+    """"img:name" → "img/name.ext" אם הקובץ קיים, אחרת None."""
+    if not (isinstance(v, str) and v.startswith('img:')):
+        return v
+    name = v[4:]
+    for ext in IMG_EXT:
+        if os.path.exists(os.path.join(project, 'public', 'img', name + ext)):
+            return f'img/{name}{ext}'
+    return None
+
+
+def images_deep(v, project):
+    if isinstance(v, dict):
+        return {k: images_deep(x, project) for k, x in v.items()}
+    if isinstance(v, list):
+        return [images_deep(x, project) for x in v]
+    return image(v, project)
+
+
+def duration(path):
+    out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], capture_output=True, text=True)
+    return float(out.stdout.strip())
+
+
+def silences(path):
+    """אמצעי השתיקות בקובץ (שניות) – כדי לחתוך כתוביות בהפסקות אמיתיות."""
+    out = subprocess.run(['ffmpeg', '-hide_banner', '-i', path, '-af', 'silencedetect=noise=-32dB:d=0.12', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    starts = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', out)]
+    ends = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', out)]
+    return [(a + b) / 2 for a, b in zip(starts, ends)]
+
+
+def split_chunks(text):
+    return [c.strip() for c in text.split('|') if c.strip()]
+
+
+def cut_times(chunks, weights_src, length, quiet):
+    """נקודות חיתוך בין כתוביות: לפי משקל הטקסט, ואז הצמדה לשתיקה קרובה."""
+    w = [max(1, len(c)) for c in weights_src]
+    tot = sum(w)
+    cuts, acc = [], 0
+    for x in w[:-1]:
+        acc += x
+        t = length * acc / tot
+        near = [q for q in quiet if abs(q - t) <= 0.45]
+        if near:
+            t = min(near, key=lambda q: abs(q - t))
+        prev = cuts[-1] if cuts else 0.0
+        t = max(t, prev + 0.5)
+        cuts.append(min(t, length - 0.3))
+    return cuts
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('match')
+    ap.add_argument('--lang', choices=['he', 'en'], required=True)
+    ap.add_argument('--project', default='.')
+    ap.add_argument('--silent', action='store_true')
+    a = ap.parse_args()
+    lang, project = a.lang, os.path.abspath(a.project)
+    m = json.load(open(a.match, encoding='utf-8'))
+
+    team = lambda side: {
+        'name': pick(m[side]['name'], lang),
+        'short': m[side].get('short', '???'),
+        'color': m[side].get('color', '#D9DDE4'),
+        'crest': image(m[side].get('crest'), project),
+    }
+
+    scenes, subs, clips, chapters = [], [], [], []
+    t = 0  # בפריימים
+    chapter = ''
+    n_say = 0
+    for i, raw in enumerate(m['scenes']):
+        s = images_deep(pick(raw, lang), project)
+        say = s.pop('say', None)
+        spoken = s.pop('spoken', None)
+        chapter = s.get('chapter') or chapter
+        s['chapter'] = chapter
+        s.setdefault('bg', None)
+        hold = float(s.pop('hold', 0) or 0)
+        if say:
+            n_say += 1
+            chunks = split_chunks(say)
+            wav = os.path.join(project, 'audio', lang, f'{n_say:02d}.wav')
+            if not a.silent and os.path.exists(wav):
+                length, quiet = duration(wav), silences(wav)
+                clips.append((wav, (t / FPS) + LEAD))
+            else:
+                if not a.silent:
+                    sys.exit(f'חסרה קריינות: {wav} (או להריץ עם --silent)')
+                length, quiet = len(spoken or say) / CHARS_PER_SEC[lang], []
+            src = split_chunks(spoken) if spoken and len(split_chunks(spoken)) == len(chunks) else chunks
+            cuts = [0.0] + cut_times(chunks, src, length, quiet) + [length]
+            for j, c in enumerate(chunks):
+                a_, b_ = cuts[j], cuts[j + 1]
+                subs.append({'from': t + round((LEAD + a_) * FPS), 'to': t + round((LEAD + b_) * FPS), 'text': c})
+                if len(c) > 70:
+                    print(f'  ! כתובית ארוכה ({len(c)} תווים) בסצנה {i + 1}: {c[:40]}…')
+            secs = max(LEAD + length + TAIL, hold)
+        else:
+            secs = hold or 4.0
+        if i == len(m['scenes']) - 1:
+            secs += END_HOLD
+        dur = round(secs * FPS)
+        s['from'], s['dur'] = t, dur
+        scenes.append(s)
+        if chapters and chapters[-1]['label'] == chapter:
+            chapters[-1]['to'] = t + dur
+        else:
+            chapters.append({'label': chapter, 'from': t, 'to': t + dur})
+        t += dur
+
+    # מיקס הקריינות לקובץ אחד
+    audio = None
+    if clips:
+        audio = f'audio_{lang}.wav'
+        out = os.path.join(project, 'public', audio)
+        cmd = ['ffmpeg', '-y', '-loglevel', 'error']
+        for wav, _ in clips:
+            cmd += ['-i', wav]
+        parts = [f'[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(st * 1000)}|{int(st * 1000)}[a{k}]' for k, (_, st) in enumerate(clips)]
+        mix = ''.join(f'[a{k}]' for k in range(len(clips)))
+        parts.append(f'{mix}amix=inputs={len(clips)}:normalize=0:duration=longest,apad=whole_dur={t / FPS:.3f}[out]')
+        cmd += ['-filter_complex', ';'.join(parts), '-map', '[out]', '-t', f'{t / FPS:.3f}', out]
+        subprocess.run(cmd, check=True)
+
+    data = {
+        'lang': lang, 'fps': FPS, 'width': W, 'height': H, 'total': t, 'audio': audio,
+        'focus': m.get('focus', 'home'), 'home': team('home'), 'away': team('away'),
+        'score': m['score'], 'competition': pick(m.get('competition', ''), lang), 'date': pick(m.get('date', ''), lang),
+        'venue': pick(m.get('venue', ''), lang), 'brand': pick(m.get('brand', ''), lang),
+        'ui': UI[lang], 'scenes': scenes, 'subs': subs, 'chapters': chapters,
+    }
+    dest = os.path.join(project, 'src', 'data', 'video.json')
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    json.dump(data, open(dest, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(f'{lang}: {len(scenes)} סצנות, {len(subs)} כתוביות, {t / FPS:.1f} שניות → {dest}')
+
+
+if __name__ == '__main__':
+    main()
