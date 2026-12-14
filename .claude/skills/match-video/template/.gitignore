@@ -1,0 +1,5 @@
+node_modules/
+out/
+audio/
+public/img/
+public/audio_*.wav

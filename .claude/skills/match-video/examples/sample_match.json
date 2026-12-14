@@ -1,0 +1,96 @@
+{
+  "_note": "דוגמה עם קבוצות בדויות. כל טקסט: מחרוזת אחת, או {\"he\":..., \"en\":...}. | מפריד בין כתוביות. img:<שם> = משבצת תמונה.",
+  "focus": "home",
+  "home": {"name": {"he": "רד ואלי", "en": "Red Valley"}, "short": "RDV", "color": "#D7261E", "crest": "img:home_crest"},
+  "away": {"name": {"he": "הארבור טאון", "en": "Harbor Town"}, "short": "HBT", "color": "#2F6FE0", "crest": "img:away_crest"},
+  "score": [2, 1],
+  "competition": {"he": "ליגה · מחזור 16", "en": "League · Matchday 16"},
+  "date": {"he": "13.12.2026", "en": "13 Dec 2026"},
+  "venue": {"he": "אצטדיון העמק", "en": "Valley Park"},
+  "brand": {"he": "ניתוח משחק", "en": "Match analysis"},
+  "images": {
+    "home_crest": {"ask": {"he": "הסמל של רד ואלי (PNG שקוף)", "en": "Red Valley crest"}, "ai": null},
+    "away_crest": {"ask": {"he": "הסמל של הארבור טאון", "en": "Harbor Town crest"}, "ai": null},
+    "stadium": {"ask": {"he": "האצטדיון / אווירה לפני המשחק", "en": "Stadium atmosphere"}, "ai": "Night football stadium full of fans in red, floodlights, cinematic wide shot, no logos, no text, no crests"},
+    "goal_2": {"ask": {"he": "השער של כהן (דקה 78)", "en": "Cohen's goal (78')"}, "ai": null},
+    "motm": {"ask": {"he": "שחקן המשחק – כהן", "en": "Player of the match – Cohen"}, "ai": null},
+    "next_crest": {"ask": {"he": "הסמל של היריבה הבאה", "en": "Next opponent's crest"}, "ai": null},
+    "coach": {"ask": {"he": "המאמן במסיבת העיתונאים", "en": "The coach at the press conference"}, "ai": null}
+  },
+  "scenes": [
+    {
+      "type": "opener", "chapter": {"he": "תוצאה", "en": "Result"}, "bg": "img:stadium",
+      "kicker": {"he": "ניצחון שלישי ברציפות", "en": "Third win in a row"},
+      "say": {"he": "רד ואלי ניצחה את הארבור טאון 2–1|וממשיכה לטפס בטבלה.", "en": "Red Valley beat Harbor Town 2–1|and keep climbing the table."},
+      "spoken": {"he": "רד ואלי ניצחה את הארבור טאון שתיים אחת|וממשיכה לטפס בטבלה."}
+    },
+    {
+      "type": "scoreline", "title": {"he": "השערים", "en": "Goals"},
+      "goals": [
+        {"min": "23", "side": "home", "who": {"he": "לוי", "en": "Levi"}},
+        {"min": "55", "side": "away", "who": {"he": "מרטינס", "en": "Martins"}, "note": {"he": "פנדל", "en": "pen"}},
+        {"min": "78", "side": "home", "who": {"he": "כהן", "en": "Cohen"}}
+      ],
+      "say": {"he": "לוי פתח בדקה ה-23,|מרטינס השווה מפנדל,|וכהן הכריע בדקה ה-78.", "en": "Levi opened in the 23rd minute,|Martins equalised from the spot,|and Cohen won it on 78."}
+    },
+    {
+      "type": "timeline", "chapter": {"he": "מהלך המשחק", "en": "How it went"}, "title": {"he": "90 דקות", "en": "90 minutes"},
+      "events": [
+        {"min": 23, "side": "home", "kind": "goal", "who": {"he": "לוי", "en": "Levi"}},
+        {"min": 41, "side": "away", "kind": "yellow", "who": {"he": "סמית׳", "en": "Smith"}},
+        {"min": 55, "side": "away", "kind": "goal", "who": {"he": "מרטינס", "en": "Martins"}},
+        {"min": 66, "side": "home", "kind": "sub", "who": {"he": "כהן נכנס", "en": "Cohen on"}},
+        {"min": 78, "side": "home", "kind": "goal", "who": {"he": "כהן", "en": "Cohen"}},
+        {"min": 88, "side": "away", "kind": "red", "who": {"he": "בראון", "en": "Brown"}}
+      ],
+      "say": {"he": "המחצית הראשונה הייתה של רד ואלי.|אחרי השוויון, החילוף בדקה ה-66 שינה את המשחק.", "en": "The first half belonged to Red Valley.|After the equaliser, the 66th-minute change turned the game."}
+    },
+    {
+      "type": "stats", "title": {"he": "המספרים", "en": "The numbers"},
+      "rows": [
+        {"label": {"he": "החזקת כדור", "en": "Possession"}, "home": 58, "away": 42, "unit": "%"},
+        {"label": {"he": "בעיטות", "en": "Shots"}, "home": 16, "away": 9},
+        {"label": {"he": "למסגרת", "en": "On target"}, "home": 7, "away": 3},
+        {"label": {"he": "שערים צפויים (xG)", "en": "Expected goals (xG)"}, "home": 2.1, "away": 0.9}
+      ],
+      "say": {"he": "גם המספרים מראים שליטה:|שש עשרה בעיטות מול תשע,|ושערים צפויים של יותר משניים.", "en": "The numbers show control:|sixteen shots to nine,|and over two expected goals."}
+    },
+    {
+      "type": "moment", "chapter": {"he": "רגעי מפתח", "en": "Key moments"}, "photo": "img:goal_2", "min": "78",
+      "title": {"he": "כהן מכריע", "en": "Cohen settles it"},
+      "text": {"he": "12 דקות אחרי שעלה מהספסל", "en": "12 minutes after coming off the bench"},
+      "say": {"he": "ובדקה ה-78, שתים עשרה דקות אחרי שעלה מהספסל,|כהן מכריע את המשחק.", "en": "And on 78 minutes, twelve minutes after coming off the bench,|Cohen settles it."}
+    },
+    {
+      "type": "player", "photo": "img:motm", "side": "home",
+      "role": {"he": "שחקן המשחק", "en": "Player of the match"}, "name": {"he": "דני כהן", "en": "Danny Cohen"}, "rating": 8.4,
+      "facts": [{"he": "שער ניצחון", "en": "Winning goal"}, {"he": "3 בעיטות למסגרת", "en": "3 shots on target"}, {"he": "24 דקות על המגרש", "en": "24 minutes on the pitch"}],
+      "say": {"he": "שחקן המשחק: דני כהן.|שער ניצחון ושלוש בעיטות למסגרת,|בעשרים וארבע דקות בלבד.", "en": "Player of the match: Danny Cohen.|A winner and three shots on target,|in just twenty-four minutes."}
+    },
+    {
+      "type": "quote", "photo": "img:coach", "who": {"he": "המאמן", "en": "The coach"}, "role": {"he": "אחרי המשחק", "en": "after the game"},
+      "text": {"he": "השחקנים לא הפסיקו להאמין. זה האופי של הקבוצה הזאת.", "en": "The players never stopped believing. That's this team's character."},
+      "say": {"he": "המאמן אחרי המשחק:|השחקנים לא הפסיקו להאמין.", "en": "The coach after the game:|the players never stopped believing."}
+    },
+    {
+      "type": "table", "chapter": {"he": "מה זה אומר", "en": "What it means"}, "title": {"he": "הטבלה", "en": "The table"},
+      "rows": [
+        {"pos": 2, "team": {"he": "נורת׳ סיטי", "en": "North City"}, "played": 16, "pts": 34},
+        {"pos": 3, "team": {"he": "רד ואלי", "en": "Red Valley"}, "played": 16, "pts": 31, "focus": true},
+        {"pos": 4, "team": {"he": "פורט יונייטד", "en": "Port United"}, "played": 16, "pts": 30},
+        {"pos": 5, "team": {"he": "הארבור טאון", "en": "Harbor Town"}, "played": 16, "pts": 28}
+      ],
+      "say": {"he": "עם שלושים ואחת נקודות,|רד ואלי עולה למקום השלישי.", "en": "With thirty-one points,|Red Valley move up to third."}
+    },
+    {
+      "type": "takeaways", "title": {"he": "שלוש מסקנות", "en": "Three takeaways"},
+      "items": [{"he": "הספסל מכריע משחקים", "en": "The bench is winning games"}, {"he": "ההגנה עדיין נותנת פנדלים", "en": "The defence still gives away penalties"}, {"he": "המומנטום בשיא", "en": "Momentum is at its peak"}],
+      "say": {"he": "שלוש מסקנות:|הספסל מכריע משחקים,|ההגנה עדיין נותנת פנדלים,|והמומנטום בשיא.", "en": "Three takeaways:|the bench is winning games,|the defence still gives away penalties,|and momentum is at its peak."}
+    },
+    {
+      "type": "next", "short": "NTC", "opponent": {"he": "נורת׳ סיטי", "en": "North City"}, "crest": "img:next_crest",
+      "date": {"he": "שבת, 20.12", "en": "Sat 20 Dec"}, "competition": {"he": "ליגה", "en": "League"}, "venue": {"he": "בחוץ", "en": "Away"},
+      "say": {"he": "ובשבת הבאה:|משחק העונה מול נורת׳ סיטי.", "en": "Next Saturday:|the big one against North City."}
+    }
+  ]
+}
