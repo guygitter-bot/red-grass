@@ -1,6 +1,6 @@
 // סצנות של המשחק עצמו: פתיחה, שערים, ציר זמן, סטטיסטיקות.
 import React from 'react';
-import {DATA, DIR, FONT, INK, MUTED, LINE, TEAM_COLOR, ACCENT, rgba} from '../theme';
+import {DATA, DIR, V, FONT, INK, MUTED, LINE, TEAM_COLOR, ACCENT, rgba} from '../theme';
 import type {Scene, Side} from '../types';
 import {enter, stagger, rise, count} from '../anim';
 import {Txt, Crest, Muted, SceneTitle} from '../parts/basics';
@@ -15,10 +15,10 @@ export const Opener: React.FC<SceneProps<Of<'opener'>>> = ({s, f, dur}) => {
   const kScore = enter(f, 34, 16);
   const team = (side: Side, k: number) => {
     const t = DATA[side];
-    const dx = (side === 'home') === (DIR === 'rtl') ? 1 : -1; // נכנס מהצד שלו
+    const dx = V ? 0 : (side === 'home') === (DIR === 'rtl') ? 1 : -1; // נכנס מהצד שלו
     return (
-      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22, width: 460, opacity: k, transform: `translateX(${(1 - k) * 80 * dx}px)`}}>
-        <Crest src={t.crest} short={t.short} color={TEAM_COLOR[side]} size={230} />
+      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: V ? 14 : 22, width: V ? 900 : 460, opacity: k, transform: `translateX(${(1 - k) * 80 * dx}px) scale(${V ? 0.9 + 0.1 * k : 1})`}}>
+        <Crest src={t.crest} short={t.short} color={TEAM_COLOR[side]} size={V ? 200 : 230} />
         <Txt size={52} weight={800} style={{textAlign: 'center'}}>{t.name}</Txt>
       </div>
     );
@@ -29,7 +29,8 @@ export const Opener: React.FC<SceneProps<Of<'opener'>>> = ({s, f, dur}) => {
         {s.kicker ? <Txt size={34} weight={700} color={ACCENT}>{s.kicker}</Txt> : null}
         <Muted size={36}>{`${DATA.competition} · ${DATA.date}`}</Muted>
       </div>
-      <div style={{display: 'flex', alignItems: 'center', gap: 60}}>
+      {/* לאורך: הקבוצות אחת מעל השנייה והתוצאה ביניהן */}
+      <div style={{display: 'flex', flexDirection: V ? 'column' : 'row', alignItems: 'center', gap: V ? 20 : 60}}>
         {team('home', kHome)}
         <div style={{display: 'flex', alignItems: 'center', gap: 28, opacity: kScore, transform: `scale(${0.7 + 0.3 * kScore})`, direction: DIR}}>
           <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 190, color: INK, textShadow: `0 0 40px ${rgba(TEAM_COLOR.home, 0.6)}`}}>{DATA.score[0]}</span>
@@ -86,9 +87,9 @@ export const Scoreline: React.FC<SceneProps<Of<'scoreline'>>> = ({s, f, dur}) =>
   return (
     <Stage f={f} dur={dur}>
       <SceneTitle text={s.title} k={enter(f, 0)} />
-      <div style={{display: 'flex', width: '100%', gap: 60, alignItems: 'flex-start'}}>
+      <div style={{display: 'flex', flexDirection: V ? 'column' : 'row', width: '100%', gap: V ? 40 : 60, alignItems: V ? 'center' : 'flex-start'}}>
         {col('home')}
-        <div style={{width: 2, alignSelf: 'stretch', background: LINE}} />
+        <div style={V ? {height: 2, width: '80%', background: LINE} : {width: 2, alignSelf: 'stretch', background: LINE}} />
         {col('away')}
       </div>
     </Stage>
@@ -117,7 +118,7 @@ const Mark: React.FC<{kind: Of<'timeline'>['events'][number]['kind']; color: str
 
 export const Timeline: React.FC<SceneProps<Of<'timeline'>>> = ({s, f, dur}) => {
   const len = s.length ?? 90;
-  const W = 1500;
+  const W = V ? 900 : 1500;
   const t = count(f, 14, Math.max(30, dur - 40), len);
   const x = (min: number) => (Math.min(min, len) / len) * W;
   const side = DIR === 'rtl' ? 'right' : 'left';
@@ -167,7 +168,7 @@ export const Timeline: React.FC<SceneProps<Of<'timeline'>>> = ({s, f, dur}) => {
 
 // ---- סטטיסטיקות: פסים שגדלים מהמרכז לשני הצדדים ----
 export const Stats: React.FC<SceneProps<Of<'stats'>>> = ({s, f, dur}) => {
-  const HALF = 560;
+  const HALF = V ? 420 : 560;
   return (
     <Stage f={f} dur={dur} gap={26}>
       <SceneTitle text={s.title} k={enter(f, 0)} />

@@ -5,6 +5,8 @@ import type {Side, VideoData} from './types';
 export const DATA = raw as unknown as VideoData;
 export const RTL = DATA.lang === 'he';
 export const DIR: 'rtl' | 'ltr' = RTL ? 'rtl' : 'ltr';
+// סרטון לאורך (טיק-טוק / רילס): 1080×1920
+export const V = DATA.height > DATA.width;
 export const FONT = "'Rubik', 'Heebo', 'Arial', sans-serif";
 
 export const INK = '#F4F5F7';

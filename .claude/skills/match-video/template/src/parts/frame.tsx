@@ -1,7 +1,7 @@
 // מה שנשאר על המסך לאורך כל הסרטון: רקע מגרש, פס פרקים, פס תוצאה, כתוביות וחתימה.
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
-import {DATA, DIR, FONT, INK, MUTED, ACCENT, BG, TEAM_COLOR, LINE, iso, rgba} from '../theme';
+import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, BG, TEAM_COLOR, LINE, iso, rgba} from '../theme';
 import {enter, leave, progress} from '../anim';
 import {Crest} from './basics';
 
@@ -14,7 +14,18 @@ export const Pitch: React.FC = () => {
   return (
     <AbsoluteFill style={{background: BG}}>
       <AbsoluteFill style={{background: `radial-gradient(ellipse 60% 55% at 50% 45%, ${rgba(ACCENT, pulse)}, transparent 70%)`}} />
-      <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{position: 'absolute', transform: `translateX(${drift}px) scale(1.08)`}}>
+      <svg
+        width={1920}
+        height={1080}
+        viewBox="0 0 1920 1080"
+        style={{
+          position: 'absolute',
+          // לאורך: אותו מגרש מסובב ב-90 מעלות
+          left: (DATA.width - 1920) / 2,
+          top: (DATA.height - 1080) / 2,
+          transform: V ? `rotate(90deg) translateX(${drift}px) scale(1.08)` : `translateX(${drift}px) scale(1.08)`,
+        }}
+      >
         <g fill="none" stroke={s} strokeWidth={3}>
           <rect x={160} y={120} width={1600} height={840} rx={4} />
           <line x1={960} y1={120} x2={960} y2={960} />
@@ -53,7 +64,7 @@ export const PhotoBg: React.FC<{src: string; f: number; dur: number; dim?: numbe
 export const ChapterRail: React.FC = () => {
   const f = useCurrentFrame();
   const chs = DATA.chapters;
-  if (chs.length < 2) return null;
+  if (chs.length < 2 || V) return null; // בסרטון קצר לאורך – בלי פס פרקים
   const total = DATA.total;
   const cur = chs.findIndex((c) => f >= c.from && f < c.to);
   const show = enter(f, 10, 20);
@@ -107,10 +118,10 @@ export const ScoreBug: React.FC = () => {
     <div
       style={{
         position: 'absolute',
-        top: 112,
-        [DIR === 'rtl' ? 'right' : 'left']: 90,
+        top: V ? 150 : 112,
+        ...(V ? {left: '50%', marginLeft: 0} : {[DIR === 'rtl' ? 'right' : 'left']: 90}),
         opacity: k,
-        transform: `translateY(${(1 - k) * -16}px)`,
+        transform: `${V ? 'translateX(-50%) ' : ''}translateY(${(1 - k) * -16}px)`,
         direction: DIR,
         display: 'flex',
         alignItems: 'center',
@@ -137,15 +148,15 @@ export const Captions: React.FC = () => {
   if (!s) return null;
   const k = Math.min(enter(f, s.from, 5), 1 - enter(f, s.to - 4, 4));
   return (
-    <div style={{position: 'absolute', bottom: 70, left: 0, right: 0, display: 'flex', justifyContent: 'center', opacity: k}}>
+    <div style={{position: 'absolute', bottom: V ? 430 : 70, left: V ? 50 : 0, right: V ? 50 : 0, display: 'flex', justifyContent: 'center', opacity: k}}>
       <div
         style={{
-          maxWidth: 1560,
+          maxWidth: V ? 980 : 1560,
           padding: '12px 30px',
           borderRadius: 14,
           background: 'rgba(5,7,10,0.62)',
           fontFamily: FONT,
-          fontSize: 50,
+          fontSize: V ? 54 : 50,
           fontWeight: 700,
           color: INK,
           textAlign: 'center',
@@ -166,8 +177,7 @@ export const Brand: React.FC = () => (
   <div
     style={{
       position: 'absolute',
-      bottom: 22,
-      [DIR === 'rtl' ? 'left' : 'right']: 40,
+      ...(V ? {top: 90, left: 0, right: 0, textAlign: 'center' as const} : {bottom: 22, [DIR === 'rtl' ? 'left' : 'right']: 40}),
       fontFamily: FONT,
       fontSize: 22,
       fontWeight: 600,

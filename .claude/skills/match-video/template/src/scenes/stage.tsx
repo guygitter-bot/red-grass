@@ -1,13 +1,14 @@
 // מסגרת לכל סצנה: אזור התוכן בין הפס העליון לכתוביות, ויציאה בדעיכה בסוף.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {DIR} from '../theme';
+import {DIR, V} from '../theme';
 import {leave} from '../anim';
 
 export const Stage: React.FC<{f: number; dur: number; children: React.ReactNode; gap?: number}> = ({f, dur, children, gap = 40}) => (
   <AbsoluteFill
     style={{
-      padding: '190px 120px 200px',
+      // לאורך: מקום לממשק של טיק-טוק למעלה, בצד ולמטה
+      padding: V ? '300px 70px 470px' : '190px 120px 200px',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
