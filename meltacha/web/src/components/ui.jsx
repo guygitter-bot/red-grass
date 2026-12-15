@@ -6,6 +6,7 @@ export function PageHead({ title, sub, children }) {
     <div className="mx-auto flex max-w-[1400px] flex-wrap items-end justify-between gap-4 px-4 pt-8 pb-5 lg:px-8 lg:pt-12 lg:pb-8">
       <div>
         <h1 className="display text-[3.25rem] lg:text-[5rem]">{title}</h1>
+        <span className="rule-spectrum mt-2 block w-16" aria-hidden="true" />
         {sub && <p className="mt-2 text-[0.9375rem] text-muted num">{sub}</p>}
       </div>
       {children}

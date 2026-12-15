@@ -13,7 +13,7 @@ const QUICK = ['לעבודה', 'ערב בחוץ', 'סופ״ש רגוע', 'חם �
 export function SetCard({ set, items, outfits, children }) {
   const list = set.itemIds.map((id) => items.find((i) => i.id === id)).filter(Boolean);
   return (
-    <article className="border-t border-ink pt-5">
+    <article className="pt-5"><div className="rule-spectrum mb-5" />
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="display text-[2.5rem] lg:text-[3rem]">{set.title}</h3>
@@ -76,29 +76,29 @@ export default function Stylist({ items, outfits, sets, reload, anchor }) {
   const tooFew = items.length < 2;
   return (
     <>
-      <section className="bg-primary text-primary-ink">
+      <section className="bg-spectrum">
         <Wrap className="py-10 lg:py-16">
           <h1 className="display text-[3.75rem] lg:text-[6.5rem]">מה לובשים היום?</h1>
           <p className="mt-3 max-w-xl text-lg font-light opacity-80">
             כמו &quot;מה מבשלים ממה שיש בבית&quot; – רק עם הארון. הסטייליסט מרכיב סטים רק מהבגדים שלך, ולומד ממה שקיבל מחמאות.
           </p>
           {anchorItem && (
-            <p className="mt-6 inline-flex items-center gap-2 border border-primary-ink/40 px-3 py-1.5 text-[0.875rem]">
+            <p className="mt-6 inline-flex items-center gap-2 border border-snow/50 px-3 py-1.5 text-[0.875rem]">
               סביב: <strong className="font-medium">{anchorItem.name}</strong>
               <a href="#/stylist" className="opacity-70 hover:opacity-100" aria-label="בלי פריט קבוע"><Icon name="close" size={16} /></a>
             </p>
           )}
           <form className="mt-8 max-w-3xl" onSubmit={(e) => { e.preventDefault(); ask(); }}>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <input className="field flex-1 border-primary-ink/40 text-lg text-primary-ink placeholder:text-primary-ink/60 focus:border-primary-ink" value={request} onChange={(e) => setRequest(e.target.value)}
+              <input className="field flex-1 border-snow/50 text-lg text-snow placeholder:text-snow/75 focus:border-snow" value={request} onChange={(e) => setRequest(e.target.value)}
                 placeholder="לאן יוצאים? איזה מזג אוויר?" maxLength={300} aria-label="מה צריך" />
-              <button className="btn min-h-12 border-primary-ink bg-primary-ink text-primary hover:opacity-85" disabled={busy || tooFew}>
+              <button className="btn min-h-12 border-snow bg-snow text-violet hover:opacity-90" disabled={busy || tooFew}>
                 <Icon name="sparkle" size={18} />{busy ? 'מרכיבים…' : 'תרכיב לי סטים'}
               </button>
             </div>
             <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
               {QUICK.map((q) => (
-                <button key={q} type="button" disabled={busy || tooFew} className="chip border-primary-ink/30 hover:border-primary-ink" onClick={() => { setRequest(q); ask(q); }}>{q}</button>
+                <button key={q} type="button" disabled={busy || tooFew} className="chip border-snow/45 bg-snow/10 backdrop-blur-sm hover:border-snow hover:bg-snow/20" onClick={() => { setRequest(q); ask(q); }}>{q}</button>
               ))}
             </div>
           </form>

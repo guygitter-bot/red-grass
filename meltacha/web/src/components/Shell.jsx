@@ -19,7 +19,7 @@ function Announce({ compliments }) {
   }, [compliments.length]);
   const c = compliments[i % Math.max(1, compliments.length)];
   return (
-    <div className="bg-primary text-primary-ink">
+    <div className="bg-spectrum">
       <div className="mx-auto flex h-9 max-w-[1400px] items-center justify-center overflow-hidden px-4 text-[0.8125rem]">
         {c ? (
           <a key={i} href={`#/look/${c.outfitId}`} className="ticker-in truncate hover:underline underline-offset-4">
@@ -49,7 +49,7 @@ export default function Shell({ route, compliments, children }) {
           <nav className="hidden items-center gap-7 lg:flex" aria-label="ראשי">
             {NAV.map(([href, label]) => (
               <a key={href} href={href} aria-current={isActive(href, route) ? 'page' : undefined}
-                className="py-2 text-[0.9375rem] underline-offset-[6px] decoration-1 hover:underline aria-[current=page]:underline aria-[current=page]:font-medium">
+                className="py-2 text-[0.9375rem] underline-offset-[6px] decoration-1 hover:underline aria-[current=page]:underline aria-[current=page]:font-medium decoration-primary decoration-2">
                 {label}
               </a>
             ))}
@@ -58,7 +58,7 @@ export default function Shell({ route, compliments, children }) {
           <a href="#/" className="display text-[2.4rem] lg:text-[3rem]" aria-label="מלתחה – לדף הבית">מלתחה</a>
           <div className="flex items-center justify-end gap-1">
             <a href="#/sets" className="hidden p-2 hover:opacity-70 lg:block" title="סטים שמורים" aria-label="סטים שמורים"><Icon name="bookmark" /></a>
-            <a href="#/new" className="btn btn-primary ms-3 hidden min-h-10 px-5 text-sm lg:inline-flex"><Icon name="plus" size={18} />לוק חדש</a>
+            <a href="#/new" className="btn bg-spectrum ms-3 hidden min-h-10 border-0 px-5 text-sm hover:opacity-90 lg:inline-flex"><Icon name="plus" size={18} />לוק חדש</a>
             <a href="#/sets" className="p-2 lg:hidden" aria-label="סטים שמורים"><Icon name="bookmark" /></a>
           </div>
         </div>
@@ -77,7 +77,7 @@ export default function Shell({ route, compliments, children }) {
         <div className="grid h-16 grid-cols-5 items-stretch">
           {NAV.slice(0, 2).map(([href, label, icon]) => <Tab key={href} href={href} label={label} icon={icon} route={route} />)}
           <a href="#/new" className="grid place-items-center" aria-label="לוק חדש">
-            <span className="grid h-11 w-11 place-items-center bg-primary text-primary-ink"><Icon name="plus" /></span>
+            <span className="bg-spectrum grid h-11 w-11 place-items-center"><Icon name="plus" /></span>
           </a>
           {NAV.slice(2).map(([href, label, icon]) => <Tab key={href} href={href} label={label} icon={icon} route={route} />)}
         </div>
@@ -89,7 +89,7 @@ export default function Shell({ route, compliments, children }) {
 function Tab({ href, label, icon, route }) {
   const on = isActive(href, route);
   return (
-    <a href={href} aria-current={on ? 'page' : undefined} className={`flex flex-col items-center justify-center gap-1 text-[0.6875rem] ${on ? 'text-ink font-medium' : 'text-muted'}`}>
+    <a href={href} aria-current={on ? 'page' : undefined} className={`flex flex-col items-center justify-center gap-1 text-[0.6875rem] ${on ? 'text-primary font-medium' : 'text-muted'}`}>
       <Icon name={icon} filled={false} size={22} />
       {label}
     </a>
