@@ -12,7 +12,7 @@ export type Team = {
 export type Goal = {min: string; side: Side; who: string; note?: string};
 export type MatchEvent = {min: number; side: Side; kind: 'goal' | 'yellow' | 'red' | 'sub' | 'var'; who: string};
 export type StatRow = {label: string; home: number; away: number; unit?: string};
-export type TableRow = {pos: number; team: string; played?: number; pts: number; focus?: boolean};
+export type TableRow = {pos: number; team: string; played?: number; pts: number; focus?: boolean; photo?: string | null}; // photo: תמונה עגולה קטנה (מאמן / שחקן)
 
 type Base = {from: number; dur: number; chapter: string; bg: string | null; dim?: number};
 

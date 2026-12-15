@@ -80,7 +80,7 @@ $SK/scripts/render.sh en
 | `moment` | `photo`, `min`, `title`, `text` – תמונה מלאה ברקע |
 | `player` | `photo`, `side`, `name`, `role`, `rating`, `facts: []` |
 | `quote` | `photo`, `who`, `role`, `text` |
-| `table` | `title`, `rows: [{pos, team, played, pts, focus}]` |
+| `table` | `title`, `rows: [{pos, team, played, pts, focus, photo}]` (`photo` – תמונה עגולה ליד השם) |
 | `takeaways` | `title`, `items: []` (2–4) |
 | `next` | `opponent`, `short`, `crest`, `date`, `competition`, `venue` |
 
