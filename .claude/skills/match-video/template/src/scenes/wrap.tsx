@@ -1,5 +1,6 @@
 // סצנות סיכום: טבלה, נקודות מרכזיות, המשחק הבא.
 import React from 'react';
+import {Img, staticFile} from 'remotion';
 import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, LINE, rgba} from '../theme';
 import type {Scene} from '../types';
 import {enter, stagger, rise} from '../anim';
@@ -12,6 +13,7 @@ type Of<K extends Scene['type']> = Extract<Scene, {type: K}>;
 export const Table: React.FC<SceneProps<Of<'table'>>> = ({s, f, dur}) => {
   const W = V ? 940 : 1100;
   const hasPlayed = s.rows.some((r) => r.played !== undefined); // עמודת משחקים רק כשיש נתון
+  const hasPhotos = s.rows.some((r) => !!r.photo); // עמודת תמונות רק כשיש תמונה
   const cell = (txt: string, w: number | string, opts: React.CSSProperties = {}) => (
     <div style={{width: w, flex: w === 'auto' ? 1 : undefined, fontFamily: FONT, fontSize: 38, fontWeight: 700, color: INK, direction: DIR, unicodeBidi: 'plaintext', ...opts}}>{txt}</div>
   );
@@ -20,6 +22,7 @@ export const Table: React.FC<SceneProps<Of<'table'>>> = ({s, f, dur}) => {
       <SceneTitle text={s.title} k={enter(f, 0)} />
       <div style={{display: 'flex', width: W, padding: '0 28px', gap: 20, ...rise(enter(f, 6), 10)}}>
         {cell('#', 70, {color: MUTED, fontSize: 28, textAlign: 'center'})}
+        {hasPhotos ? <div style={{width: 64, flexShrink: 0}} /> : null}
         {cell('', 'auto')}
         {hasPlayed ? cell(DATA.ui.played, 110, {color: MUTED, fontSize: 28, textAlign: 'center'}) : null}
         {cell(DATA.ui.points, 110, {color: MUTED, fontSize: 28, textAlign: 'center'})}
@@ -44,6 +47,9 @@ export const Table: React.FC<SceneProps<Of<'table'>>> = ({s, f, dur}) => {
             }}
           >
             {cell(String(r.pos), 70, {textAlign: 'center', color: hot ? INK : MUTED, fontWeight: 900})}
+            {r.photo ? (
+              <Img src={staticFile(r.photo)} style={{width: 64, height: 64, borderRadius: 32, objectFit: 'cover', flexShrink: 0, border: `2px solid ${hot ? ACCENT : LINE}`}} />
+            ) : hasPhotos ? <div style={{width: 64, flexShrink: 0}} /> : null}
             {cell(r.team, 'auto', {fontWeight: hot ? 900 : 600})}
             {hasPlayed ? cell(r.played === undefined ? '' : String(r.played), 110, {textAlign: 'center', color: MUTED}) : null}
             {cell(String(r.pts), 110, {textAlign: 'center', fontWeight: 900})}
