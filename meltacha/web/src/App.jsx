@@ -99,7 +99,12 @@ export default function App() {
   if (screen === 'closet') page = <Closet {...ctx} category={id || ''} />;
   else if (screen === 'item') page = <Item {...ctx} id={id} />;
   else if (screen === 'looks') page = <Looks {...ctx} />;
-  else if (screen === 'look' && sub === 'edit') page = <NewLook {...ctx} editId={id} key={`edit-${id}`} />;
+  else if (screen === 'look' && sub === 'edit') {
+    // העורך נפתח רק אחרי שהלוק נטען (אחרת הוא היה מתחיל ריק ושומר לוק ריק)
+    page = data.outfits.some((o) => o.id === id)
+      ? <NewLook {...ctx} editId={id} key={`edit-${id}`} />
+      : <p className="py-24 text-center text-muted">{ctx.loaded ? 'הלוק לא נמצא' : 'טוען…'}</p>;
+  }
   else if (screen === 'look') page = <Look {...ctx} id={id} />;
   else if (screen === 'new') page = <NewLook {...ctx} key={`new-${n}`} />;
   else if (screen === 'stylist') page = <Stylist {...ctx} anchor={query.get('anchor') || ''} key={query.get('anchor') || 'stylist'} />;

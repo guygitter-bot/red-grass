@@ -31,8 +31,8 @@ export default function Look({ id, items, outfits, stats, reload, loaded }) {
         <Photo outfitId={look.photo ? look.id : ''} eager alt="הלוק" className="lg:sticky lg:top-28" />
       </div>
       <div className="min-w-0">
-        <p className="label text-muted num">{shortDate(look.date)}</p>
-        <h1 className="display mt-2 text-[3.5rem] lg:text-[5rem]">{look.occasion || 'הלוק'}</h1>
+        <h1 className="display text-[3.5rem] lg:text-[5rem]">{look.occasion || 'הלוק'}</h1>
+        <p className="mt-2 text-muted num">{shortDate(look.date)}</p>
         {look.wore && <p className="mt-4 whitespace-pre-line text-lg font-light leading-relaxed">{look.wore}</p>}
 
         {look.compliments.length > 0 && (

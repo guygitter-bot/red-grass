@@ -88,6 +88,12 @@ export class Closet {
     return [...(await this.storage.list({ prefix })).values()];
   }
 
+  // Durable Object מקבל עד 128 מפתחות בכתיבה אחת – כתיבה גדולה (פריט שנלבש הרבה פעמים) נחלקת לקבוצות
+  async putMany(writes) {
+    const entries = Object.entries(writes);
+    for (let i = 0; i < entries.length; i += 100) await this.storage.put(Object.fromEntries(entries.slice(i, i + 100)));
+  }
+
   async auth() {
     return (await this.storage.get('auth')) || null;
   }
@@ -282,7 +288,7 @@ export class Closet {
     const outfit = safeOutfit({ ...input, itemIds: ids, photo: !!(image || old?.photo), createdAt: old?.createdAt || now, updatedAt: now });
     writes[`outfit:${outfit.id}`] = outfit;
     if (image) await this.storage.put(`img:${outfit.id}`, { type: image.media_type, bytes: toBytes(image.data) });
-    await this.storage.put(writes);
+    await this.putMany(writes);
     return json(200, { outfit, items: Object.entries(writes).filter(([k]) => k.startsWith('item:')).map(([, v]) => v) });
   }
 
@@ -294,7 +300,7 @@ export class Closet {
       const other = outfits.find((o) => o.id !== goneId && o.photo && o.itemIds.includes(it.id));
       writes[`item:${it.id}`] = { ...it, photo: other?.id || '', box: other?.boxes[it.id] || null };
     }
-    if (Object.keys(writes).length) await this.storage.put(writes);
+    await this.putMany(writes);
   }
 
   async deleteOutfit(id) {
@@ -316,7 +322,7 @@ export class Closet {
       writes[`outfit:${o.id}`] = { ...o, itemIds: o.itemIds.filter((x) => x !== id), boxes };
     }
     for (const s of sets) if (s.itemIds.includes(id)) writes[`set:${s.id}`] = { ...s, itemIds: s.itemIds.filter((x) => x !== id) };
-    if (Object.keys(writes).length) await this.storage.put(writes);
+    await this.putMany(writes);
     await this.storage.delete(`item:${id}`);
     return json(200, { ok: true });
   }
@@ -340,7 +346,7 @@ export class Closet {
     for (const s of sets) if (s.itemIds.includes(from)) writes[`set:${s.id}`] = { ...s, itemIds: swap(s.itemIds) };
     const merged = safeItem({ ...b, photo: b.photo || a.photo, box: b.photo ? b.box : a.box, brand: b.brand || a.brand, notes: b.notes || a.notes, updatedAt: this.now() });
     writes[`item:${into}`] = merged;
-    await this.storage.put(writes);
+    await this.putMany(writes);
     await this.storage.delete(`item:${from}`);
     return json(200, { item: merged });
   }

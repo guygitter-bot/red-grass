@@ -5,7 +5,7 @@ import Photo from '../components/Photo';
 import Icon from '../components/Icon';
 import { Wrap, ErrorNote, Field } from '../components/ui';
 import { api, photoUrl, rememberPhoto } from '../lib/api';
-import { fileToImage, normalize, transform, dataUrl, fromDataUrl } from '../lib/image';
+import { fileToImage, normalize, transform, dataUrl, urlToImage } from '../lib/image';
 import { CATEGORIES } from '../lib/model';
 import { newId, today, categoryLabel } from '../lib/closet';
 
@@ -25,18 +25,6 @@ function Steps({ step, editing }) {
       ))}
     </ol>
   );
-}
-
-// קובץ blob (תמונה מהשרת) -> { media_type, data }
-async function urlToImage(url) {
-  const blob = await (await fetch(url)).blob();
-  const reader = new FileReader();
-  const asData = await new Promise((resolve, reject) => {
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('לא הצלחנו לקרוא את התמונה'));
-    reader.readAsDataURL(blob);
-  });
-  return normalize(fromDataUrl(asData));
 }
 
 // שלב 1: בחירת תמונה
@@ -360,10 +348,15 @@ export default function NewLook({ editId, items, outfits, reload }) {
                   <Details draft={draft} setDraft={setDraft} />
                   <ErrorNote error={error} className="mt-6" />
                   <div className="mt-10 flex flex-col gap-3 border-t border-line pt-6">
-                    <button type="button" className="btn btn-primary" onClick={analyze} disabled={!!busy}>
-                      <Icon name="sparkle" size={18} />{busy === 'analyze' ? 'הסטייליסט מזהה את הבגדים…' : editId ? 'לזהות שוב את הבגדים' : 'לזהות את הבגדים'}
+                    {editId && (
+                      <button type="button" className="btn btn-primary" onClick={save} disabled={!!busy}>
+                        <Icon name="check" size={18} />{busy === 'save' ? 'שומרים…' : 'לשמור את השינויים'}
+                      </button>
+                    )}
+                    {editId && <button type="button" className="btn btn-ghost" onClick={() => setStep('items')} disabled={!!busy}>לעריכת הפריטים</button>}
+                    <button type="button" className={editId ? 'text-[0.875rem] text-muted underline underline-offset-4 hover:text-ink' : 'btn btn-primary'} onClick={analyze} disabled={!!busy}>
+                      {!editId && <Icon name="sparkle" size={18} />}{busy === 'analyze' ? 'הסטייליסט מזהה את הבגדים…' : editId ? 'לזהות שוב את הבגדים בתמונה' : 'לזהות את הבגדים'}
                     </button>
-                    {editId && <button type="button" className="btn btn-ghost" onClick={() => setStep('items')} disabled={!!busy}>לפריטים בלי לזהות שוב</button>}
                     {!editId && <button type="button" className="text-[0.875rem] text-muted underline underline-offset-4 hover:text-ink" onClick={() => setStep('items')} disabled={!!busy}>לרשום את הפריטים לבד</button>}
                   </div>
                 </>

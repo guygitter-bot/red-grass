@@ -110,6 +110,22 @@ test('מחיקה ואיחוד של פריטים מעדכנים את הלוקים
   assert.equal((await call('item', { item: { id: 'zzzzzz1', name: 'x' } }, token)).status, 404);
 });
 
+test('פריט שנלבש יותר מ-128 פעמים: איחוד ומחיקה עובדים (כתיבה בקבוצות)', async () => {
+  const token = await login();
+  const items = [{ id: 'aaaaaa1', name: 'א', category: 'tops' }, { id: 'bbbbbb1', name: 'ב', category: 'tops' }];
+  for (let n = 0; n < 140; n++) {
+    const store = env.CLOSET.storage;
+    await store.put(`outfit:look${String(n).padStart(4, '0')}`, safeOutfit({ id: `look${String(n).padStart(4, '0')}`, itemIds: ['bbbbbb1'] }));
+  }
+  await call('outfit', { outfit: { id: 'lookxxxx', itemIds: ['aaaaaa1', 'bbbbbb1'] }, items }, token);
+  assert.equal((await call('merge', { from: 'bbbbbb1', into: 'aaaaaa1' }, token)).status, 200);
+  let d = (await call('get', {}, token)).data;
+  assert.equal(d.outfits.filter((o) => o.itemIds.includes('aaaaaa1')).length, 141);
+  assert.equal((await call('item-delete', { id: 'aaaaaa1' }, token)).status, 200);
+  d = (await call('get', {}, token)).data;
+  assert.equal(d.outfits.filter((o) => o.itemIds.length).length, 0);
+});
+
 test('תיקון תמונה: שולח ל-Google את התמונה וההוראה, ונעצר בתקרה היומית', async () => {
   const token = await login();
   let sent;

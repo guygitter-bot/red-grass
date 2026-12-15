@@ -71,8 +71,8 @@ export default function Home({ items, outfits, stats, loaded, loadError }) {
           <Photo outfitId={latest.photo ? latest.id : ''} eager alt="הלוק האחרון" className="lg:h-[calc(100dvh-7.5rem)] lg:min-h-[520px] lg:w-auto" frame={3 / 4} />
         </a>
         <div className="flex flex-col justify-end px-4 py-8 lg:px-14 lg:py-16">
-          <p className="label text-muted num">{shortDate(latest.date)}{latest.occasion ? ` · ${latest.occasion}` : ''}</p>
-          <h1 className="display mt-3 text-[4.25rem] lg:text-[7rem]">הלוק האחרון</h1>
+          <h1 className="display text-[4.25rem] lg:text-[7rem]">הלוק האחרון</h1>
+          <p className="mt-3 text-muted num">{shortDate(latest.date)}{latest.occasion ? ` · ${latest.occasion}` : ''}</p>
           {latest.compliments[0]?.text && (
             <p className="mt-4 max-w-md text-xl font-light">״{latest.compliments[0].text}״</p>
           )}

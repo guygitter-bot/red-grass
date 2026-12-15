@@ -50,6 +50,9 @@ export async function fileToImage(file) {
 // תמונה (גם PNG גדול שחזר מהמחולל) -> JPEG מוקטן, כדי שיישמר בשרת ויישלח מהר
 export const normalize = (im) => shrink(dataUrl(im), MAX_SIDE, 0.88);
 
+// תמונה שכבר מוצגת (כתובת blob: / data:) -> JPEG מוקטן. נטען דרך <img>, כי ה-CSP לא מתיר fetch לכתובות כאלה
+export const urlToImage = (url) => shrink(url, MAX_SIDE, 0.88);
+
 // עריכה קצרה: סיבוב ברבעי סיבוב והיפוך (צילום מראה הפוך)
 export async function transform(im, { turns = 0, flip = false }) {
   const img = await loadImage(dataUrl(im));

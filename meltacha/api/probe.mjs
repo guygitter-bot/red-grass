@@ -2,7 +2,7 @@
 // 1. Google מצייר דמות בדויה בצילום מראה עם טלפון ביד (אין תמונות של אנשים אמיתיים במאגר)
 // 2. "התיקון" מוריד את הטלפון (ידיים בכיסים)  3. Claude מזהה את הבגדים בתמונה המתוקנת
 // לא מדפיסים תמונות או תוכן – רק מה הצליח.
-import { renderImage, readImage } from './render.js';
+import { renderImage, readImage, pickModel } from './render.js';
 import { analyzeOutfit } from './ai.js';
 
 const env = { GEMINI_API_KEY: process.env.GEMINI_API_KEY, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, IMAGE_MODEL: process.env.IMAGE_MODEL };
@@ -11,8 +11,18 @@ if (!env.GEMINI_API_KEY || !env.ANTHROPIC_API_KEY) {
   process.exit(0);
 }
 
+// השם שבהגדרות, ואם הוא כבר לא קיים – מודל תמונות מהרשימה של Google (כמו ב-renderImage)
+async function fixtureModel() {
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
+  const all = (await res.json().catch(() => ({}))).models || [];
+  const names = all.map((m) => String(m.name).replace(/^models\//, ''));
+  return names.includes(env.IMAGE_MODEL) ? env.IMAGE_MODEL : pickModel(all) || env.IMAGE_MODEL;
+}
+
 async function drawFixture() {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.IMAGE_MODEL)}:generateContent`, {
+  const model = await fixtureModel();
+  console.log('fixture model:', model, model === env.IMAGE_MODEL ? '(configured)' : `(configured ${env.IMAGE_MODEL} not listed)`);
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({

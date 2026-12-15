@@ -10,6 +10,7 @@ export class MemoryStorage {
     return v === undefined ? undefined : structuredClone(v);
   }
   async put(key, value) {
+    if (typeof key === 'object' && Object.keys(key).length > 128) throw new Error('too many keys in one put');
     if (typeof key === 'object') for (const [k, v] of Object.entries(key)) this.map.set(k, structuredClone(v));
     else this.map.set(key, structuredClone(value));
   }
