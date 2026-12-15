@@ -1,0 +1,83 @@
+// המסך הראשי: נושאים, כרטיסי סרטונים, ו"מה עובד"
+import { useState } from 'react';
+import Header from './Header';
+import { fileUrl } from '../lib/api';
+import { fmt, heDate } from '../lib/format';
+import { isPosted, topicAverages, totalViews } from '../lib/model';
+
+const ALL = 'הכול';
+
+export default function Library({ lib, loading, error, onRetry }) {
+  const [topic, setTopic] = useState(ALL);
+  const topics = [ALL, ...new Set(lib.items.map((i) => i.topic))];
+  const current = topics.includes(topic) ? topic : ALL;
+  const shown = lib.items.filter((i) => current === ALL || i.topic === current);
+  const bars = topicAverages(lib.items, lib.stats);
+  const max = Math.max(1, ...bars.map((b) => b.avg));
+
+  return (
+    <>
+      <Header lib={lib} />
+      <main className="max-w-5xl mx-auto p-4 pb-16">
+        {error && (
+          <p className="bg-card border border-line rounded-xl p-3 mb-3 text-sm">
+            {error} ·{' '}
+            <button onClick={onRetry} className="text-red2 font-semibold min-h-11">
+              לנסות שוב
+            </button>
+          </p>
+        )}
+        <h2 className="text-xl font-bold mt-2 mb-2.5">נושאים</h2>
+        <div className="flex gap-2 overflow-x-auto pb-1.5">
+          {topics.map((t) => (
+            <button key={t} aria-pressed={t === current} onClick={() => setTopic(t)} className={`shrink-0 min-h-11 px-4 rounded-full border ${t === current ? 'bg-ink text-page border-ink' : 'bg-card border-line'}`}>
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <h2 className="text-xl font-bold mt-6 mb-2.5">סרטונים</h2>
+        {!shown.length && <p className="text-muted py-4">{loading ? 'טוען…' : 'עוד אין כאן סרטונים. כל סרטון ש-Claude מכין נכנס לכאן לבד.'}</p>}
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+          {shown.map((i) => {
+            const s = lib.stats[i.id];
+            const v = totalViews(s);
+            return (
+              <a key={i.id} href={`#/v/${encodeURIComponent(i.id)}`} className="bg-card border border-line rounded-2xl overflow-hidden flex flex-col">
+                {i.thumb ? <img src={fileUrl(i.thumb)} alt="" loading="lazy" className="w-full aspect-[4/5] object-cover bg-black" /> : <div className="w-full aspect-[4/5] bg-black/80" />}
+                <div className="p-3">
+                  <h3 className="font-bold leading-snug">{i.title}</h3>
+                  <div className="flex flex-wrap gap-1.5 mt-1.5 text-xs">
+                    <span className="px-2 py-0.5 rounded-full bg-line">{i.topic}</span>
+                    {isPosted(s) ? <span className="px-2 py-0.5 rounded-full bg-red text-white">עלה</span> : <span className="px-2 py-0.5 rounded-full bg-line">עוד לא עלה</span>}
+                  </div>
+                  <p className="text-xs text-muted mt-1.5">
+                    {heDate(i.created)}
+                    {v ? ` · ${fmt(v)} צפיות` : ''}
+                  </p>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+
+        <h2 className="text-xl font-bold mt-8 mb-2.5">מה עובד – ממוצע צפיות לסרטון, לפי נושא</h2>
+        <div className="bg-card border border-line rounded-2xl p-4">
+          {bars.length ? (
+            bars.map((b) => (
+              <div key={b.topic} className="grid grid-cols-[7.5em_1fr_4.5em] gap-2.5 items-center py-1.5 text-sm">
+                <span>
+                  {b.topic} <span className="text-muted">({b.count})</span>
+                </span>
+                <i className="block h-3 rounded-md bg-red" style={{ width: `${Math.max(2, (b.avg / max) * 100)}%` }} />
+                <b className="text-end">{fmt(Math.round(b.avg))}</b>
+              </div>
+            ))
+          ) : (
+            <p className="text-muted text-sm">יופיע אחרי שתרשום צפיות בסרטונים שעלו.</p>
+          )}
+        </div>
+      </main>
+    </>
+  );
+}

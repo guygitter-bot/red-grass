@@ -1,0 +1,144 @@
+// השרת של "ספריית תוכן" (Cloudflare Worker). הנתונים ב-Durable Object אחד (Library, ראו library.js),
+// הסרטונים והתמונות בדלי R2 (FILES).
+//   POST /status                    -> {setup} האם עוד לא נקבעה סיסמה (פתוח)
+//   POST /setup {password}          -> {token} פעם ראשונה: קביעת סיסמה
+//   POST /login {password}          -> {token}
+// מכאן רק מחובר (authorization: Bearer <token של כניסה, או המפתח ל-Claude>):
+//   POST /get                       -> {role, items, stats}
+//   POST /item {item}               -> שמירת פריט (התוכן בלבד)
+//   POST /stats {id, stats}         -> שמירת המספרים של סרטון
+//   POST /delete {id}               -> מחיקת סרטון וקבציו (רק הבעלים)
+//   POST /claude-key                -> מפתח חדש ל-Claude (רק הבעלים)   POST /claude-key-info -> {has, at}
+//   POST /logout
+//   PUT  /upload?type=mp4|jpg|png|webp  (גוף = הקובץ) -> {key}
+//   GET  /file/<key>[?dl=<שם>]      -> הקובץ (עם Range לנגן). המפתח אקראי וארוך – מי שאין לו אותו לא יכול לנחש.
+// מהדפדפן מקבלים רק מהאתר של האפליקציה; בלי origin (Claude) – רק עם מפתח.
+import { Library } from './library.js';
+import { KEY_RE } from './model.js';
+import { newSecret } from './library.js';
+
+export { Library };
+
+const MAX_BODY_BYTES = 64 * 1024;
+// מגבלת Workers היא 100MB לבקשה
+export const MAX_FILE_BYTES = 95 * 1024 * 1024;
+const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/claude-key', '/claude-key-info'];
+const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+// כתובת מותרת? (* בהגדרה = כל רצף אותיות)
+export function originAllowed(origin, list) {
+  return (list || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+    .some((pattern) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]+')}$`).test(origin));
+}
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get('origin') || '';
+  const headers = {
+    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    'access-control-allow-headers': 'content-type, authorization',
+    'access-control-max-age': '86400',
+    vary: 'origin',
+  };
+  if (originAllowed(origin, env.ALLOWED_ORIGINS)) headers['access-control-allow-origin'] = origin;
+  return headers;
+}
+
+// בדיקת סוג הקובץ לפי התוכן (לא לפי השם)
+export function sniff(b) {
+  if (b.length > 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return 'mp4';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
+  if (b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return 'webp';
+  return null;
+}
+
+// קובץ מהדלי, כולל קפיצה בנגן (Range)
+async function serveFile(request, env, key, filename) {
+  if (!KEY_RE.test(key) || !env.FILES) return new Response('Not found', { status: 404 });
+  const range = request.headers.get('range');
+  const obj = await env.FILES.get(key, range ? { range: request.headers } : undefined);
+  if (!obj) return new Response('Not found', { status: 404 });
+  const headers = {
+    'content-type': obj.httpMetadata?.contentType || 'application/octet-stream',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; sandbox",
+    'cross-origin-resource-policy': 'cross-origin',
+    'access-control-allow-origin': '*',
+    'accept-ranges': 'bytes',
+    'cache-control': 'private, max-age=31536000, immutable',
+  };
+  if (filename) {
+    const safe = filename.replace(/[^\w.-]/g, '_').slice(0, 80) || 'video.mp4';
+    headers['content-disposition'] = `attachment; filename="${safe}"`;
+  }
+  if (obj.range && obj.size) {
+    const offset = obj.range.offset ?? obj.size - obj.range.suffix;
+    const length = obj.range.length ?? obj.size - offset;
+    headers['content-range'] = `bytes ${offset}-${offset + length - 1}/${obj.size}`;
+    headers['content-length'] = String(length);
+    return new Response(obj.body, { status: 206, headers });
+  }
+  if (obj.size) headers['content-length'] = String(obj.size);
+  return new Response(obj.body, { headers });
+}
+
+const lib = (env) => env.LIBRARY.get(env.LIBRARY.idFromName('main'));
+
+async function ask(env, path, body, authorization = '') {
+  const res = await lib(env).fetch(new Request(`https://library${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization }, body: JSON.stringify(body || {}) }));
+  return { status: res.status, data: await res.json() };
+}
+
+export default {
+  async fetch(request, env) {
+    const cors = corsHeaders(request, env);
+    const reply = (status, data) => new Response(JSON.stringify(data), { status, headers: { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    const url = new URL(request.url);
+    const { pathname } = url;
+    if (pathname === '/' || pathname === '/health') return reply(200, { ok: true });
+    if (request.method === 'GET' && pathname.startsWith('/file/')) return serveFile(request, env, pathname.slice(6), url.searchParams.get('dl'));
+    if (!env.LIBRARY) return reply(503, { error: 'השרת לא מוגדר' });
+
+    // מהדפדפן – רק מהאתר של האפליקציה
+    const origin = request.headers.get('origin');
+    if (origin && !cors['access-control-allow-origin']) return reply(403, { error: 'אסור' });
+    const authorization = request.headers.get('authorization') || '';
+
+    if (request.method === 'PUT' && pathname === '/upload') {
+      const who = await ask(env, '/whoami', {}, authorization);
+      if (who.status !== 200) return reply(who.status, who.data);
+      if (!env.FILES) return reply(503, { error: 'אין דלי קבצים' });
+      const declared = Number(request.headers.get('content-length') || 0);
+      if (declared > MAX_FILE_BYTES) return reply(413, { error: 'הקובץ גדול מ-95MB' });
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.byteLength > MAX_FILE_BYTES) return reply(413, { error: 'הקובץ גדול מ-95MB' });
+      const ext = sniff(bytes);
+      if (!ext) return reply(400, { error: 'צריך MP4, JPG, PNG או WEBP' });
+      const key = `${ext === 'mp4' ? 'v' : 't'}/${newSecret(16)}.${ext}`;
+      await env.FILES.put(key, bytes, { httpMetadata: { contentType: TYPES[ext] } });
+      return reply(200, { key, size: bytes.byteLength });
+    }
+
+    if (request.method !== 'POST' || !ROUTES.includes(pathname)) return reply(404, { error: 'לא נמצא' });
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return reply(413, { error: 'גדול מדי' });
+    let body = {};
+    try {
+      body = text ? JSON.parse(text) : {};
+    } catch {
+      return reply(400, { error: 'בקשה לא תקינה' });
+    }
+    const res = await ask(env, pathname, body, authorization);
+    // קבצים שכבר לא בשימוש – מוחקים מהדלי
+    if (res.status === 200 && Array.isArray(res.data.removed) && env.FILES) {
+      const keys = res.data.removed.filter((k) => KEY_RE.test(k));
+      if (keys.length) await env.FILES.delete(keys);
+    }
+    return reply(res.status, res.data);
+  },
+};

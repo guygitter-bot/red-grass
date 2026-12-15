@@ -1,0 +1,176 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker, { Library, originAllowed, sniff } from './worker.js';
+import { safeItem, safeStats, topicAverages } from './model.js';
+
+// זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
+function fakeEnv() {
+  const map = new Map();
+  const storage = {
+    async get(k) {
+      return structuredClone(map.get(k));
+    },
+    async put(k, v) {
+      map.set(k, structuredClone(v));
+    },
+    async delete(k) {
+      map.delete(k);
+    },
+    async list({ prefix }) {
+      return new Map([...map].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)]));
+    },
+  };
+  const files = new Map();
+  const FILES = {
+    files,
+    async put(k, bytes, opts) {
+      files.set(k, { bytes, type: opts?.httpMetadata?.contentType });
+    },
+    async get(k, opts) {
+      const f = files.get(k);
+      if (!f) return null;
+      let bytes = f.bytes;
+      let range;
+      const h = opts?.range?.get?.('range');
+      if (h) {
+        const [, a, b] = h.match(/bytes=(\d+)-(\d*)/);
+        const offset = Number(a);
+        const end = b ? Number(b) : bytes.length - 1;
+        range = { offset, length: end - offset + 1 };
+        bytes = bytes.slice(offset, end + 1);
+      }
+      return { body: bytes, size: f.bytes.length, range, httpMetadata: { contentType: f.type } };
+    },
+    async delete(keys) {
+      for (const k of [].concat(keys)) files.delete(k);
+    },
+  };
+  let obj = null;
+  return {
+    FILES,
+    ALLOWED_ORIGINS: 'https://sifriyat-tochen.pages.dev,https://*.sifriyat-tochen.pages.dev',
+    LIBRARY: { idFromName: (n) => n, get: () => ({ fetch: (req) => (obj ||= new Library({ storage }, { NOW: () => 1000 })).fetch(req) }) },
+  };
+}
+
+const ORIGIN = 'https://sifriyat-tochen.pages.dev';
+async function call(env, path, body = {}, { origin = ORIGIN, token = env.token } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (origin) headers.origin = origin;
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await worker.fetch(new Request(`https://api${path}`, { method: 'POST', headers, body: JSON.stringify(body) }), env);
+  return { status: res.status, data: await res.json() };
+}
+async function upload(env, bytes, token = env.token) {
+  const res = await worker.fetch(new Request('https://api/upload', { method: 'PUT', headers: { authorization: `Bearer ${token}` }, body: bytes }), env);
+  return { status: res.status, data: await res.json() };
+}
+async function ownerEnv() {
+  const env = fakeEnv();
+  env.token = (await call(env, '/setup', { password: '1234' })).data.token;
+  return env;
+}
+const MP4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4, 5, 6, 7, 8]);
+const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+test('הכול נעול עד שנכנסים', async () => {
+  const env = fakeEnv();
+  assert.equal((await call(env, '/status')).data.setup, true);
+  assert.equal((await call(env, '/get')).status, 401);
+  assert.equal((await upload(env, MP4, 'x')).status, 401);
+  const r = await call(env, '/setup', { password: '1234' });
+  assert.ok(r.data.token);
+  assert.equal((await call(env, '/setup', { password: '9999' })).status, 409);
+  assert.equal((await call(env, '/login', { password: 'nope' })).status, 401);
+  assert.equal((await call(env, '/login', { password: '1234' })).status, 200);
+});
+
+test('בקשה מאתר זר נחסמת', async () => {
+  const env = await ownerEnv();
+  assert.equal((await call(env, '/get', {}, { origin: 'https://evil.example' })).status, 403);
+  assert.equal(originAllowed('https://abc.sifriyat-tochen.pages.dev', env.ALLOWED_ORIGINS), true);
+});
+
+test('Claude עם המפתח: מעלה סרטון, שומר פריט ומספרים, אבל לא מוחק', async () => {
+  const env = await ownerEnv();
+  const key = (await call(env, '/claude-key')).data.key;
+  assert.match(key, /^cl_/);
+  const claude = { origin: null, token: key };
+  const v = await upload(env, MP4, key);
+  const t = await upload(env, JPG, key);
+  assert.equal(v.status, 200);
+  assert.match(v.data.key, /^v\/[0-9a-f]{32}\.mp4$/);
+  assert.match(t.data.key, /^t\/.*\.jpg$/);
+  const item = { id: '2026-12-15-bruno', title: 'ברונו', topic: 'ברונו', order: 2, thumb: t.data.key, videos: [{ label: 'קצר', key: v.data.key, file: 'bruno.mp4' }], texts: [{ label: 'טיקטוק', text: 'Keep or sell?' }] };
+  assert.equal((await call(env, '/item', { item }, claude)).status, 200);
+  assert.equal((await call(env, '/stats', { id: item.id, stats: { tiktok: { views: '1200', posted: '2026-12-15' } } }, claude)).status, 200);
+  const all = (await call(env, '/get', {}, claude)).data;
+  assert.equal(all.role, 'claude');
+  assert.equal(all.items[0].videos[0].key, v.data.key);
+  assert.equal(all.stats[item.id].tiktok.views, 1200);
+  assert.equal((await call(env, '/delete', { id: item.id }, claude)).status, 403);
+  assert.equal((await call(env, '/claude-key', {}, claude)).status, 403);
+  // מפתח חדש – הישן מפסיק לעבוד
+  await call(env, '/claude-key');
+  assert.equal((await call(env, '/get', {}, claude)).status, 401);
+});
+
+test('עדכון פריט לא מוחק את המספרים, ומוחק קבצים שהוחלפו', async () => {
+  const env = await ownerEnv();
+  const a = (await upload(env, MP4)).data.key;
+  const b = (await upload(env, MP4)).data.key;
+  await call(env, '/item', { item: { id: 'x', title: 'X', videos: [{ key: a }] } });
+  await call(env, '/stats', { id: 'x', stats: { youtube: { views: 50 }, notes: 'טוב' } });
+  await call(env, '/item', { item: { id: 'x', title: 'X2', videos: [{ key: b }] } });
+  const all = (await call(env, '/get')).data;
+  assert.equal(all.items[0].title, 'X2');
+  assert.equal(all.stats.x.youtube.views, 50);
+  assert.equal(all.stats.x.notes, 'טוב');
+  assert.equal(env.FILES.files.has(a), false);
+  assert.equal(env.FILES.files.has(b), true);
+  await call(env, '/delete', { id: 'x' });
+  assert.equal(env.FILES.files.has(b), false);
+  assert.equal((await call(env, '/get')).data.items.length, 0);
+});
+
+test('קובץ: סוג לפי התוכן, וקפיצה בנגן (206)', async () => {
+  const env = await ownerEnv();
+  assert.equal(sniff(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])), null);
+  assert.equal((await upload(env, new TextEncoder().encode('<html>hello there friend'))).status, 400);
+  const key = (await upload(env, MP4)).data.key;
+  const res = await worker.fetch(new Request(`https://api/file/${key}`, { headers: { range: 'bytes=0-3' } }), env);
+  assert.equal(res.status, 206);
+  assert.equal(res.headers.get('content-range'), `bytes 0-3/${MP4.length}`);
+  assert.equal(res.headers.get('content-type'), 'video/mp4');
+  const dl = await worker.fetch(new Request(`https://api/file/${key}?dl=bruno.mp4`), env);
+  assert.match(dl.headers.get('content-disposition'), /attachment; filename="bruno.mp4"/);
+  assert.equal((await worker.fetch(new Request('https://api/file/../secret'), env)).status, 404);
+});
+
+test('נתונים ישנים / חסרים לא שוברים', () => {
+  const it = safeItem({ id: 'a', title: 'A' });
+  assert.equal(it.topic, 'כללי');
+  assert.deepEqual(it.videos, []);
+  const s = safeStats(null);
+  assert.equal(s.tiktok.views, null);
+  assert.equal(s.notes, '');
+  assert.equal(safeStats({ instagram: { likes: -5 } }).instagram.likes, null);
+});
+
+test('מה עובד: ממוצע צפיות לנושא, רק סרטונים שעלו', () => {
+  const items = [safeItem({ id: 'a', title: 'A', topic: 'ברונו' }), safeItem({ id: 'b', title: 'B', topic: 'ברונו' }), safeItem({ id: 'c', title: 'C', topic: 'משחק' }), safeItem({ id: 'd', title: 'D', topic: 'משחק' })];
+  const stats = {
+    a: safeStats({ tiktok: { posted: '2026-12-15', views: 100 }, youtube: { posted: '2026-12-15', views: 100 } }),
+    b: safeStats({ tiktok: { posted: '2026-12-16', views: 0 } }),
+    c: safeStats({ tiktok: { posted: '2026-12-16', views: 500 } }),
+  };
+  assert.deepEqual(topicAverages(items, stats), [
+    { topic: 'משחק', avg: 500, count: 1 },
+    { topic: 'ברונו', avg: 100, count: 2 },
+  ]);
+});
+
+test('המבנה זהה בשרת ובאפליקציה', () => {
+  assert.equal(readFileSync(new URL('./model.js', import.meta.url), 'utf8'), readFileSync(new URL('../web/src/lib/model.js', import.meta.url), 'utf8'));
+});

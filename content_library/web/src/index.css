@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* מצב לילה: מחלקה dark על html (נקבעת ב-src/lib/theme.js) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* page = רקע, card = כרטיסים, ink = טקסט, muted = משני, line = מסגרות, red = אדום של המותג */
+@theme {
+  --color-page: #f3efe9;
+  --color-card: #ffffff;
+  --color-ink: #1a1314;
+  --color-muted: #6d6264;
+  --color-line: #e2d9d4;
+  --color-red: #da291c;
+  --color-red2: #b71f14;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-page: #110d0e;
+  --color-card: #1c1617;
+  --color-ink: #f3ecea;
+  --color-muted: #a99c9d;
+  --color-line: #2e2526;
+  --color-red2: #ff5a4c;
+}
+
+html,
+body {
+  font-family: "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-red2);
+  outline-offset: 2px;
+}
