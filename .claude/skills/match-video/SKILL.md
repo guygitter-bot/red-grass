@@ -65,6 +65,16 @@ $SK/scripts/render.sh en
   במצב לאורך אין פס פרקים, והטקסט נשאר רחוק מהשוליים (הכפתורים של טיק-טוק מכסים למטה ובצד).
 - לצרף טקסט לפוסט: שורה ראשונה שתופסת, 2–3 משפטים, השאלה לתגובות, 3–5 תגיות (#MUFC #PremierLeague...).
 
+### 7. לשמור בספריית התוכן (כל סרטון, גם לא של משחק)
+כל סרטון שמסיימים נכנס ל"ספריית תוכן – We Love United": Artifact פרטי ב-claude.ai,
+slug `3688598c-5013-4d18-8df8-2f1a54b0d209` (https://claude.ai/artifact/7jZubGJaFJZenwUByn5YQ8). המשתמש רושם שם צפיות ולייקים.
+- `upload_asset` (כלי claude-artifacts): כל קובץ mp4 + תמונה ממוזערת (`ffmpeg -ss 2 -i X -frames:v 1 -vf scale=540:-2 thumb.jpg`).
+- `db_write` (op `set`) ל-`items/<YYYY-MM-DD>-<נושא>` עם: `title`, `topic` (נושא בעברית: "ניתוח משחק", "ברונו", "פוצ׳טינו"... –
+  אותו נושא = אותה מילה בדיוק), `kind`, `created`, `order` (גדול מהקודם), `thumb` (מזהה), `summary`,
+  `videos: [{label, asset, file}]`, `texts: [{label, text}]` (תיאור לטיקטוק / אינסטגרם, תגובה ראשונה, כותרת ותיאור ליוטיוב), `ai` (מה לסמן ב-AI).
+- **לא לגעת ב-`stats/*`** – שם הנתונים שהמשתמש רושם. לפני רעיון לסרטון חדש: `db_query` על `stats` ו-`items` כדי לראות איזה נושא הביא יותר צפיות.
+- אם אין גישה לכלי claude-artifacts (למשל במשימה המתוזמנת) – לכתוב בסוף הדיווח שהסרטון עוד לא בספרייה.
+
 ## מבנה match.json
 שדות ראשיים: `focus` (home/away – הקבוצה שלנו, צבע ההדגשה), `home` / `away` (`name`, `short` 3 אותיות, `color`, `crest`),
 `score` [בית, חוץ], `competition`, `date`, `venue`, `brand` (חתימה בפינה), `images` (תיאור לכל משבצת: `ask`, `ai`), `scenes`.
