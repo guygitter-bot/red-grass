@@ -57,8 +57,10 @@ export default function Shell({ route, compliments, children }) {
           <span className="lg:hidden" />
           <a href="#/" className="display text-[2.4rem] lg:text-[3rem]" aria-label="מלתחה – לדף הבית">מלתחה</a>
           <div className="flex items-center justify-end gap-1">
+            <a href="#/requests" className="hidden p-2 hover:opacity-70 lg:block" title="בקשת שינוי באפליקציה" aria-label="בקשת שינוי באפליקציה"><Icon name="wand" /></a>
             <a href="#/sets" className="hidden p-2 hover:opacity-70 lg:block" title="סטים שמורים" aria-label="סטים שמורים"><Icon name="bookmark" /></a>
             <a href="#/new" className="btn bg-spectrum ms-3 hidden min-h-10 border-0 px-5 text-sm hover:opacity-90 lg:inline-flex"><Icon name="plus" size={18} />לוק חדש</a>
+            <a href="#/requests" className="p-2 lg:hidden" aria-label="בקשת שינוי באפליקציה"><Icon name="wand" /></a>
             <a href="#/sets" className="p-2 lg:hidden" aria-label="סטים שמורים"><Icon name="bookmark" /></a>
           </div>
         </div>
@@ -69,6 +71,7 @@ export default function Shell({ route, compliments, children }) {
       <footer className="hidden border-t border-line lg:block">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between px-8 py-6 text-[0.8125rem] text-muted">
           <span>מלתחה – הארון שלך.</span>
+          <a href="#/requests" className="hover:text-ink">רוצה לשנות משהו באפליקציה? בקשת שינוי</a>
         </div>
       </footer>
 

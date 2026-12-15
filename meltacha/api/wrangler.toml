@@ -11,6 +11,8 @@ IMAGE_MODEL = "gemini-nano-banana-2.1"
 # תקרה יומית: תיקוני תמונה (Google) וקריאות ל-Claude (זיהוי בגדים + סטייליסט)
 DAILY_FIX = "30"
 DAILY_AI = "120"
+# בקשות שינוי מהאפליקציה נפתחות כ-issues כאן (הטוקן: הסוד GITHUB_TOKEN, מ-POINTS_GITHUB_TOKEN)
+GITHUB_REPO = "guygitter-bot/red-grass"
 
 # הארון כולו – אובייקט אחד ("main"): פריטים, לוקים, סטים, תמונות וסיסמה
 [[durable_objects.bindings]]
@@ -24,3 +26,4 @@ new_sqlite_classes = ["Closet"]
 # סודות, לא כאן (נקבעים אוטומטית מ-GitHub, ראו .github/workflows/meltacha.yml):
 #   ANTHROPIC_API_KEY – Claude: מזהה את הבגדים בתמונה ומרכיב סטים
 #   GEMINI_API_KEY    – Google: מוריד את הטלפון מהיד בתמונה
+#   GITHUB_TOKEN      – בקשות שינוי מהאפליקציה (requests.js); בלעדיו המסך מודיע שהן עוד לא הופעלו

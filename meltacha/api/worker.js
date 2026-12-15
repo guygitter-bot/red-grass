@@ -8,13 +8,25 @@
 //   POST /outfit {outfit, items, image?} · /outfit-delete {id} · /item {item} · /item-delete {id}
 //   POST /merge {from, into} · /set {set} · /set-delete {id}
 //   GET  /img/<id>                    -> התמונה של הלוק
+//   POST /req/list | /req/send {text, image?, view?, device?} | /req/approve|reject|retry|reply {number, text?}
+//                                     בקשות שינוי מתוך האפליקציה (ראו requests.js)
+//   GET  /req/image?id=               צילום המסך של בקשה – רק לתהליך ב-GitHub (authorization: Bearer <GITHUB_TOKEN>)
 // בשגיאה: { error (עברית), detail? (מה שענה השירות החיצוני, לאבחון) }. מקבלים בקשות רק מהאתר של האפליקציה.
 import { Closet } from './closet.js';
 
 export { Closet };
 
 const MAX_BODY = 6 * 1024 * 1024;
-const ROUTES = ['get', 'fix', 'analyze', 'suggest', 'outfit', 'outfit-delete', 'item', 'item-delete', 'merge', 'set', 'set-delete'];
+const ROUTES = ['get', 'fix', 'analyze', 'suggest', 'outfit', 'outfit-delete', 'item', 'item-delete', 'merge', 'set', 'set-delete',
+  'req/list', 'req/send', 'req/approve', 'req/reject', 'req/retry', 'req/reply'];
+
+// השוואה בזמן קבוע (לטוקן של GitHub)
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 export function corsHeaders(request, env) {
   const origin = request.headers.get('origin') || '';
@@ -38,6 +50,14 @@ export default {
       return reply(200, { ok: true, stylist: Boolean(env.ANTHROPIC_API_KEY), images: Boolean(env.GEMINI_API_KEY) });
     }
     if (!env.CLOSET) return reply(503, { error: 'השרת לא מוגדר' });
+    const stub = env.CLOSET.get(env.CLOSET.idFromName('main'));
+    // צילום המסך של בקשת שינוי – רק לתהליך ב-GitHub (בלי כתובת אתר, מזדהה עם אותו טוקן)
+    if (pathname === '/req/image' && request.method === 'GET') {
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      if (!env.GITHUB_TOKEN || !auth || !safeEqual(auth, env.GITHUB_TOKEN)) return reply(403, { error: 'אסור' });
+      const id = new URL(request.url).searchParams.get('id') || '';
+      return stub.fetch(new Request('https://closet/req/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }));
+    }
     // רק מהאפליקציה עצמה
     if (!cors['access-control-allow-origin']) return reply(403, { error: 'אסור' });
 
@@ -47,10 +67,9 @@ export default {
 
     const text = isImage ? '' : await request.text();
     if (text.length > MAX_BODY) return reply(413, { error: 'התמונה גדולה מדי' });
-    const stub = env.CLOSET.get(env.CLOSET.idFromName('main'));
     const res = await stub.fetch(new Request(`https://closet/${route}`, {
       method: isImage ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-origin': new URL(request.url).origin },
       body: isImage ? undefined : text || '{}',
     }));
     const headers = new Headers(res.headers);

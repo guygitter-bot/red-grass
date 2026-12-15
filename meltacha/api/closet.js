@@ -3,9 +3,11 @@
 //   item:<id>     -> פריט      outfit:<id> -> לוק      set:<id> -> סט שמור
 //   img:<id>      -> { type, bytes } התמונה של הלוק (אחרי התיקון)
 //   day:<תאריך>   -> { fix, ai } כמה פעמים פנו היום ל-Google / ל-Claude (תקרה יומית)
+//   fix-numbers / fix-quota / shot:<id> -> בקשות שינוי מהאפליקציה (requests.js)
 import { safeItem, safeOutfit, safeSet, isId } from './model.js';
 import { analyzeOutfit, suggestSets } from './ai.js';
 import { renderImage, POSES } from './render.js';
+import { Requests } from './requests.js';
 
 const MAX_ITEMS = 3000;
 const MAX_OUTFITS = 5000;
@@ -103,10 +105,29 @@ export class Closet {
       body = {};
     }
 
+    // בקשות שינוי מהאפליקציה (requests.js)
+    if (path.startsWith('req/')) return this.requests(path.slice(4), body, request.headers.get('x-origin') || '');
+
     try {
       return await this.route(path, body);
     } catch (e) {
       return json(502, { error: e?.message || 'משהו השתבש. נסו שוב.', detail: e?.detail || '' });
+    }
+  }
+
+  async requests(action, body, origin) {
+    const req = new Requests({ storage: this.storage, env: this.env, now: () => this.now(), origin });
+    try {
+      if (action === 'image') {
+        const data = /^[A-Za-z0-9_-]{24}$/.test(body.id || '') ? await req.image(body.id) : null;
+        if (!data) return json(404, { error: 'אין תמונה' });
+        return new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg' } });
+      }
+      if (action === 'list') return json(200, await req.list());
+      if (action === 'send') return json(200, await req.send(body));
+      return json(200, await req.act(action, body));
+    } catch (e) {
+      return json(e.status || 502, { error: e.message || 'משהו השתבש' });
     }
   }
 

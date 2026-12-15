@@ -202,3 +202,113 @@ test('המבנה זהה בשרת ובאפליקציה', () => {
   const b = readFileSync(new URL('../web/src/lib/model.js', import.meta.url), 'utf8');
   assert.equal(a, b);
 });
+
+// GitHub מדומה לבקשות השינוי
+function fakeGithub() {
+  const gh = { issues: new Map(), comments: new Map(), prs: [], merged: [], next: 1 };
+  const ok = (data, status = 200) => new Response(JSON.stringify(data), { status });
+  gh.fetch = async (url, init = {}) => {
+    const path = new URL(url).pathname.replace(/^\/repos\/o\/r/, '');
+    const method = init.method || 'GET';
+    const body = init.body ? JSON.parse(init.body) : {};
+    let m;
+    if (path === '/issues' && method === 'POST') {
+      const issue = { number: gh.next++, title: body.title, body: body.body, labels: body.labels.map((name) => ({ name })), state: 'open', created_at: '2026-12-15' };
+      gh.issues.set(issue.number, issue);
+      return ok(issue, 201);
+    }
+    if ((m = path.match(/^\/issues\/(\d+)$/))) {
+      const issue = gh.issues.get(+m[1]);
+      if (method === 'PATCH') Object.assign(issue, { state: body.state });
+      return ok(issue);
+    }
+    if ((m = path.match(/^\/issues\/(\d+)\/comments$/))) {
+      const list = gh.comments.get(+m[1]) || [];
+      if (method === 'POST') list.push({ user: { login: 'owner' }, body: body.body });
+      gh.comments.set(+m[1], list);
+      return ok(list);
+    }
+    if ((m = path.match(/^\/issues\/(\d+)\/labels$/))) {
+      const issue = gh.issues.get(+m[1]);
+      const names = body.labels.map((name) => ({ name }));
+      issue.labels = method === 'PUT' ? names : [...issue.labels, ...names];
+      return ok(issue.labels);
+    }
+    if (path === '/pulls') {
+      const head = new URL(url).searchParams.get('head').split(':')[1];
+      return ok(gh.prs.filter((p) => p.branch === head));
+    }
+    if ((m = path.match(/^\/pulls\/(\d+)\/merge$/))) {
+      gh.merged.push(+m[1]);
+      return ok({ merged: true });
+    }
+    if (path.startsWith('/git/refs/')) return new Response(null, { status: 204 });
+    return ok({}, 404);
+  };
+  return gh;
+}
+
+test('בקשת שינוי מהאפליקציה: נשלחת ל-GitHub, צילום המסך נשאר בשרת, ומאשרים מהאפליקציה', async () => {
+  const gh = fakeGithub();
+  Object.assign(env, { FETCH: gh.fetch, GITHUB_TOKEN: 'gh-token', GITHUB_REPO: 'o/r' });
+  assert.equal((await call('req/send', { text: 'שינוי' }, '', 'https://evil.example')).status, 403);
+  assert.equal((await call('req/send', { text: '  ' })).status, 400);
+  const img = `data:image/jpeg;base64,${btoa('JPEGDATA')}`;
+  const sent = await call('req/send', { text: 'כפתור גדול יותר\nבמסך הארון', image: img, view: '#/closet' });
+  assert.equal(sent.status, 200);
+  const issue = gh.issues.get(sent.data.number);
+  assert.deepEqual(issue.labels.map((l) => l.name), ['meltacha-fix']);
+  assert.match(issue.title, /^מלתחה – שינוי מהאפליקציה: כפתור גדול יותר/);
+  // ב-issue (ציבורי) רק קישור, לא התמונה
+  assert.ok(!issue.body.includes(btoa('JPEGDATA')));
+  const shotUrl = issue.body.match(/meltacha-fix-screenshot: (\S+) -->/)[1];
+  assert.match(shotUrl, /^https:\/\/x\/req\/image\?id=[A-Za-z0-9_-]{24}$/);
+
+  // את התמונה מקבלים רק עם הטוקן של GitHub (בלי כתובת אתר)
+  const get = (auth) => worker.fetch(new Request(shotUrl, { headers: auth ? { authorization: `Bearer ${auth}` } : {} }), env);
+  assert.equal((await get('')).status, 403);
+  assert.equal((await get('wrong')).status, 403);
+  const shot = await get('gh-token');
+  assert.equal(shot.status, 200);
+  assert.equal(new TextDecoder().decode(await shot.arrayBuffer()), 'JPEGDATA');
+  // ומבחוץ אי אפשר לפנות ישר לנתיב הפנימי
+  assert.equal((await call('req/image', { id: 'x' })).status, 404);
+
+  // Claude הכין שינוי
+  issue.labels = [{ name: 'meltacha-fix' }, { name: 'meltacha-ready' }];
+  gh.comments.set(issue.number, [{ user: { login: 'github-actions[bot]' }, body: '✅ הכפתור גדול יותר <!-- x --> (עלות משוערת: $0.40)' }]);
+  gh.prs.push({ number: 77, branch: `meltacha-fix/${issue.number}` });
+  const list = await call('req/list');
+  assert.deepEqual(list.data.requests.map((r) => [r.status, r.message, r.title]), [['ready', '✅ הכפתור גדול יותר', 'כפתור גדול יותר']]);
+
+  // בקשה שלא נשלחה מכאן – אסור
+  assert.equal((await call('req/approve', { number: 999 })).status, 403);
+  assert.equal((await call('req/approve', { number: issue.number })).status, 200);
+  assert.deepEqual(gh.merged, [77]);
+  assert.equal(issue.state, 'closed');
+  assert.ok(issue.labels.some((l) => l.name === 'meltacha-done'));
+  assert.equal((await call('req/reply', { number: issue.number, text: 'עוד' })).status, 409);
+});
+
+test('בקשת שינוי: תשובה ל-Claude, ניסיון חוזר, דחייה ותקרה של 5 ביום', async () => {
+  const gh = fakeGithub();
+  Object.assign(env, { FETCH: gh.fetch, GITHUB_TOKEN: 'gh-token', GITHUB_REPO: 'o/r' });
+  const n = (await call('req/send', { text: 'משהו' })).data.number;
+  assert.equal((await call('req/reply', { number: n, text: 'במסך הבית' })).status, 200);
+  assert.equal(gh.comments.get(n)[0].body, 'במסך הבית');
+  gh.issues.get(n).labels = [{ name: 'meltacha-fix' }, { name: 'meltacha-working' }];
+  assert.equal((await call('req/retry', { number: n })).status, 409);
+  gh.issues.get(n).labels = [{ name: 'meltacha-fix' }, { name: 'meltacha-failed' }];
+  assert.equal((await call('req/retry', { number: n })).status, 200);
+  assert.ok(gh.issues.get(n).labels.some((l) => l.name === 'meltacha-retry'));
+  assert.equal((await call('req/reject', { number: n })).status, 200);
+  assert.equal(gh.issues.get(n).state, 'closed');
+  for (let i = 0; i < 4; i++) assert.equal((await call('req/send', { text: 'עוד' })).status, 200);
+  assert.equal((await call('req/send', { text: 'עוד' })).status, 429);
+});
+
+test('בקשת שינוי בלי טוקן של GitHub – המסך כבוי', async () => {
+  assert.deepEqual((await call('req/list')).data, { enabled: false, requests: [] });
+  assert.equal((await call('req/send', { text: 'x' })).status, 503);
+  assert.equal((await worker.fetch(new Request('https://x/req/image?id=x', { headers: { authorization: 'Bearer ' } }), env)).status, 403);
+});
