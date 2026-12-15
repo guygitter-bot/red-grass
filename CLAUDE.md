@@ -373,7 +373,7 @@
 - הקבועים ו-`earliestRelease` כפולים ב-`api/model.js` וב-`web/src/lib/model.js` – לשנות בשניהם (בדיקה מוודאת). שדה חדש – ברירת מחדל ב-`safeRelease` / `safeContact`.
 
 ### מלתחה – הארון שלי (`meltacha/`)
-- תיאור: `meltacha/README.md`; עיצוב: `meltacha/DESIGN.md` (מבנה של חנות אופנה בצבעים חיים: ספקטרום סגול-מג'נטה-כתום, Karantina + Heebo, ורוד רק למחמאות).
+- תיאור: `meltacha/README.md`; עיצוב: `meltacha/DESIGN.md` (מבנה של חנות אופנה בשחור-לבן עם נגיעות זהב קטנות – לא כמו מודעה; Karantina + Heebo, זהב למחמאות).
 - מעלים צילום מראה → עריכה קצרה (סיבוב / היפוך, Google מוריד את הטלפון מהיד: ידיים בכיסים / לצידי הגוף, `api/render.js`) → פרטים, הערות ומחמאות →
   Claude מזהה את הבגדים ומתאים לפריטים שכבר בארון (`api/ai.js`) → קטלוג כמו בחנות. סטייליסט מרכיב סטים **רק ממזהים שבארון** (השרת מסנן).
 - `meltacha/web` → https://meltacha.pages.dev · `meltacha/api` → Worker `meltacha-api` (Durable Object `Closet` אחד: נתונים + תמונות, אותו ארון בטלפון ובמחשב). עלייה: `meltacha.yml` אחרי מיזוג ל-main.

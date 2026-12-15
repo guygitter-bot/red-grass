@@ -23,7 +23,7 @@ function Announce({ compliments }) {
       <div className="mx-auto flex h-9 max-w-[1400px] items-center justify-center overflow-hidden px-4 text-[0.8125rem]">
         {c ? (
           <a key={i} href={`#/look/${c.outfitId}`} className="ticker-in truncate hover:underline underline-offset-4">
-            <span className="label me-2 opacity-70">מחמאה אחרונה</span>
+            <span className="label me-2 text-gold">מחמאה אחרונה</span>
             ״{c.text}״{c.from ? ` – ${c.from}` : ''}
           </a>
         ) : (
@@ -49,7 +49,7 @@ export default function Shell({ route, compliments, children }) {
           <nav className="hidden items-center gap-7 lg:flex" aria-label="ראשי">
             {NAV.map(([href, label]) => (
               <a key={href} href={href} aria-current={isActive(href, route) ? 'page' : undefined}
-                className="py-2 text-[0.9375rem] underline-offset-[6px] decoration-1 hover:underline aria-[current=page]:underline aria-[current=page]:font-medium decoration-primary decoration-2">
+                className="py-2 text-[0.9375rem] underline-offset-[6px] decoration-1 hover:underline aria-[current=page]:underline aria-[current=page]:font-medium decoration-gold decoration-2">
                 {label}
               </a>
             ))}

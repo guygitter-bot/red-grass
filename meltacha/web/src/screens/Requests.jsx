@@ -162,7 +162,7 @@ export default function Requests() {
               </p>
             </form>
           )}
-          {notice && <p role="status" className="mt-5 border-s-2 border-violet bg-stone px-4 py-3 text-[0.9375rem]">{notice}</p>}
+          {notice && <p role="status" className="mt-5 border-s-2 border-magenta bg-stone px-4 py-3 text-[0.9375rem]">{notice}</p>}
           <ErrorNote error={error} className="mt-5" />
         </div>
 

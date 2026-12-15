@@ -1,27 +1,29 @@
 @import "tailwindcss";
 
-/* מלתחה – מבנה של חנות אופנה (תמונות 3:4, קווים דקים, כפתורים חדים) בצבעים חיים:
-   ספקטרום זוהר – סגול חשמלי, מג'נטה-ורוד, כתום וזהב (כמו אור שעובר דרך בד).
+/* מלתחה – מבנה של חנות אופנה (תמונות 3:4, קווים דקים, כפתורים חדים) בשחור-לבן קלאסי,
+   עם נגיעות של זהב עמום – קו דק, נקודה, מחמאה – כמו תווית בבוטיק, לא מודעה.
    כל הצבעים כאן; במצב לילה (לפי המכשיר) מחליפים רק אותם.
    page = רקע, card = משטחים, ink = טקסט, muted = טקסט משני, line = קווים דקים,
-   stone = רקע לתמונה שעוד נטענת, primary = כפתור ראשי (סגול), tag = מחמאות (ורוד חם),
-   snow = לבן קבוע לטקסט / כפתור על הספקטרום (גם בלילה) */
+   stone = רקע לתמונה שעוד נטענת, primary = כפתור ראשי (שחור / לבן בלילה), tag = מחמאות (זהב),
+   snow = לבן קבוע לטקסט על פאנל שחור (גם בלילה), violet = טקסט כהה על כפתור לבן,
+   magenta / sunset = נגיעות הזהב (השמות נשארו מהפלטה הקודמת) */
 @theme {
-  --color-page: #fffaf6;
+  --color-page: #faf9f6;
   --color-card: #ffffff;
-  --color-ink: #1a1033;
-  --color-muted: #6a6183;
-  --color-line: #ece3ef;
-  --color-stone: #f4edf8;
-  --color-primary: #5a2be0;
+  --color-ink: #111111;
+  --color-muted: #6b6861;
+  --color-line: #e5e2dc;
+  --color-stone: #f0eee9;
+  --color-primary: #111111;
   --color-primary-ink: #ffffff;
-  --color-tag: #e8246f;
+  --color-tag: #96702c;
   --color-tag-ink: #ffffff;
-  --color-bad: #c81e4b;
+  --color-bad: #b42318;
   --color-snow: #ffffff;
-  --color-violet: #5a2be0;
-  --color-magenta: #e8246f;
-  --color-sunset: #ff6a1f;
+  --color-violet: #111111;
+  --color-magenta: #b08a43;
+  --color-sunset: #c9a45c;
+  --color-gold: #c9a45c;
   --font-sans: "Heebo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --font-display: "Karantina", "Heebo", system-ui, sans-serif;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -30,32 +32,37 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --color-page: #0d0a1a;
-    --color-card: #161129;
-    --color-ink: #f6f1ff;
-    --color-muted: #aaa1c9;
-    --color-line: #2b2449;
-    --color-stone: #1c1636;
-    --color-primary: #a98bff;
-    --color-primary-ink: #0d0a1a;
-    --color-tag: #ff5c96;
-    --color-tag-ink: #0d0a1a;
-    --color-bad: #ff7d9c;
+    --color-page: #0d0d0c;
+    --color-card: #161615;
+    --color-ink: #f3f1ec;
+    --color-muted: #a29f97;
+    --color-line: #2a2926;
+    --color-stone: #1c1b19;
+    --color-primary: #f3f1ec;
+    --color-primary-ink: #0d0d0c;
+    --color-tag: #d6b26a;
+    --color-tag-ink: #0d0d0c;
+    --color-bad: #ff8a7a;
+    --color-magenta: #c9a45c;
+    --color-sunset: #d6b26a;
   }
 }
 
-/* הספקטרום: מתחיל בסגול בצד ימין-למעלה (שם הטקסט בעברית), ונגמר בכתום-זהב משמאל-למטה,
-   עם זוהר זהב עדין בפינה – כמו ההשראה שהמשתמש שלח */
+/* פאנל "שחור של בוטיק": שחור עמוק עם קו זהב דק בתחתית. בלילה – אפור-פחם מעל הרקע, עם אותו קו */
 .bg-spectrum {
-  background:
-    radial-gradient(120% 90% at 8% 100%, rgb(255 196 61 / 0.55), transparent 55%),
-    linear-gradient(245deg, #2a1a9e 0%, #5a2be0 28%, #b02aa8 50%, #e8246f 68%, #ff5a2a 88%, #ff7a1f 100%);
+  background: #111111;
   color: var(--color-snow);
+  box-shadow: inset 0 -1px 0 var(--color-gold);
 }
-/* קו ספקטרום דק (מתחת לכותרות ולתפריט הפעיל) */
+@media (prefers-color-scheme: dark) {
+  .bg-spectrum {
+    background: #1f1e1b;
+  }
+}
+/* קו זהב דק (מתחת לכותרות) */
 .rule-spectrum {
-  height: 3px;
-  background: linear-gradient(270deg, #5a2be0, #e8246f 55%, #ff7a1f);
+  height: 2px;
+  background: var(--color-gold);
 }
 
 html {
