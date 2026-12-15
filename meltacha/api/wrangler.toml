@@ -1,0 +1,26 @@
+name = "meltacha-api"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# האתרים שמותר להם לפנות לשרת: האפליקציה ב-Cloudflare Pages (גם עם סיומת שהמערכת מוסיפה לשם) ופיתוח מקומי
+ALLOWED_ORIGIN_RE = "^https://([a-z0-9-]+\\.)?meltacha(-[a-z0-9]+)?\\.pages\\.dev$|^http://localhost:[0-9]+$"
+# מחולל התמונות של Google. אם השם כבר לא קיים – השרת מוצא לבד מודל תמונות אחר ברשימת המודלים
+IMAGE_MODEL = "gemini-nano-banana-2.1"
+# תקרה יומית: תיקוני תמונה (Google) וקריאות ל-Claude (זיהוי בגדים + סטייליסט)
+DAILY_FIX = "30"
+DAILY_AI = "120"
+
+# הארון כולו – אובייקט אחד ("main"): פריטים, לוקים, סטים, תמונות וסיסמה
+[[durable_objects.bindings]]
+name = "CLOSET"
+class_name = "Closet"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Closet"]
+
+# סודות, לא כאן (נקבעים אוטומטית מ-GitHub, ראו .github/workflows/meltacha.yml):
+#   ANTHROPIC_API_KEY – Claude: מזהה את הבגדים בתמונה ומרכיב סטים
+#   GEMINI_API_KEY    – Google: מוריד את הטלפון מהיד בתמונה
