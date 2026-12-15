@@ -372,6 +372,15 @@
 - שליחה ידנית (mailto) עד שיהיה דומיין; אז Cloudflare Email Service (`MAIL_FROM` + `send_email` ב-`wrangler.toml`). בינתיים רק בארץ; טלוויזיה (`medium: 'tv'`) – המבנה מוכן, המסכים בהמשך.
 - הקבועים ו-`earliestRelease` כפולים ב-`api/model.js` וב-`web/src/lib/model.js` – לשנות בשניהם (בדיקה מוודאת). שדה חדש – ברירת מחדל ב-`safeRelease` / `safeContact`.
 
+### מלתחה – הארון שלי (`meltacha/`)
+- תיאור: `meltacha/README.md`; עיצוב: `meltacha/DESIGN.md` (חנות אופנה: לבן/שחור, Karantina + Heebo, תווית אדומה רק למחמאות).
+- מעלים צילום מראה → עריכה קצרה (סיבוב / היפוך, Google מוריד את הטלפון מהיד: ידיים בכיסים / לצידי הגוף, `api/render.js`) → פרטים, הערות ומחמאות →
+  Claude מזהה את הבגדים ומתאים לפריטים שכבר בארון (`api/ai.js`) → קטלוג כמו בחנות. סטייליסט מרכיב סטים **רק ממזהים שבארון** (השרת מסנן).
+- `meltacha/web` → https://meltacha.pages.dev · `meltacha/api` → Worker `meltacha-api` (Durable Object `Closet` אחד: נתונים + תמונות, אותו ארון בטלפון ובמחשב). עלייה: `meltacha.yml` אחרי מיזוג ל-main.
+- בדיקה: `cd meltacha/api && npm test` · `cd meltacha/web && npm test && npm run build`. מסכים: `node api/dev.mjs` (AI מדומה). טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
+- סיסמה שנקבעת בכניסה הראשונה; תקרה יומית `DAILY_FIX` / `DAILY_AI`. המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeItem` / `safeOutfit`.
+- **המאגר ציבורי – אין תמונות אמיתיות של המשתמש בקוד, בבדיקות או בלוגים** (ה-probe מצייר דמות בדויה).
+
 ### טוטו (`toto_predictor/`)
 - תיאור: `toto_predictor/README.md`. רץ בהפעלה ידנית (`toto-weekly.yml`), האתר ב-GitHub Pages (`pages-deploy.yml`).
 
