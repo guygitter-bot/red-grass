@@ -31,7 +31,8 @@ KEY = os.environ.get('SIFRIYA_KEY', 'proxy-injects-the-real-key')
 def request(method, path, data=None, ctype='application/json'):
     body = data if isinstance(data, (bytes, type(None))) else json.dumps(data).encode()
     req = urllib.request.Request(f'{API}{path}', data=body, method=method,
-                                 headers={'authorization': f'Bearer {KEY}', 'content-type': ctype})
+                                 headers={'authorization': f'Bearer {KEY}', 'content-type': ctype,
+                                          'user-agent': 'sifriyat-tochen-tool/1.0'})
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
             return json.loads(r.read() or b'{}')
