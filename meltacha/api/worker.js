@@ -1,15 +1,12 @@
 // השרת של "מלתחה" (Cloudflare Worker). כל הנתונים ב-Durable Object אחד (Closet, ראו closet.js).
 //   GET  /health                      -> { ok, stylist, images } (אילו מפתחות מוגדרים)
-//   POST /status                      -> { ready (נקבעה סיסמה), owner (הסוד הזה בתוקף) }
-//   POST /setup {password}            -> { token } פעם ראשונה: קביעת הסיסמה
-//   POST /login {password}            -> { token }
-// מכאן רק עם authorization: Bearer <token>:
+// בלי סיסמה (המשתמש ביקש): מקבלים בקשות רק מכתובת האפליקציה (ALLOWED_ORIGIN_RE).
 //   POST /get                         -> { items, outfits, sets }
 //   POST /fix {image, pose}           -> { image } אותה תמונה בלי הטלפון ביד (Google; pose = pockets / sides)
 //   POST /analyze {image, text}       -> { items: [{name, category, color, brand, matchId, box}] } (Claude)
 //   POST /suggest {request, anchor?}  -> { sets: [{title, why, missing, itemIds}] } (Claude, רק פריטים מהארון)
 //   POST /outfit {outfit, items, image?} · /outfit-delete {id} · /item {item} · /item-delete {id}
-//   POST /merge {from, into} · /set {set} · /set-delete {id} · /logout
+//   POST /merge {from, into} · /set {set} · /set-delete {id}
 //   GET  /img/<id>                    -> התמונה של הלוק
 // בשגיאה: { error (עברית), detail? (מה שענה השירות החיצוני, לאבחון) }. מקבלים בקשות רק מהאתר של האפליקציה.
 import { Closet } from './closet.js';
@@ -17,13 +14,13 @@ import { Closet } from './closet.js';
 export { Closet };
 
 const MAX_BODY = 6 * 1024 * 1024;
-const ROUTES = ['status', 'setup', 'login', 'logout', 'get', 'fix', 'analyze', 'suggest', 'outfit', 'outfit-delete', 'item', 'item-delete', 'merge', 'set', 'set-delete'];
+const ROUTES = ['get', 'fix', 'analyze', 'suggest', 'outfit', 'outfit-delete', 'item', 'item-delete', 'merge', 'set', 'set-delete'];
 
 export function corsHeaders(request, env) {
   const origin = request.headers.get('origin') || '';
   const headers = {
     'access-control-allow-methods': 'GET, POST, OPTIONS',
-    'access-control-allow-headers': 'content-type, authorization',
+    'access-control-allow-headers': 'content-type',
     'access-control-max-age': '86400',
     vary: 'origin',
   };
@@ -53,7 +50,7 @@ export default {
     const stub = env.CLOSET.get(env.CLOSET.idFromName('main'));
     const res = await stub.fetch(new Request(`https://closet/${route}`, {
       method: isImage ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', authorization: request.headers.get('authorization') || '' },
+      headers: { 'content-type': 'application/json' },
       body: isImage ? undefined : text || '{}',
     }));
     const headers = new Headers(res.headers);

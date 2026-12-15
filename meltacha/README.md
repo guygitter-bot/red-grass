@@ -4,7 +4,7 @@
 ומהקטלוג הסטייליסט מרכיב סטים (כמו "מה מבשלים ממה שיש בבית" ב-mat-kon, רק עם הארון).
 
 - האפליקציה: https://meltacha.pages.dev (`web/`, React + Vite + Tailwind)
-- השרת: Worker `meltacha-api` (`api/`), עם Durable Object אחד (`Closet`) – אותו ארון בכל המכשירים.
+- השרת: Worker `meltacha-api` (`api/`), עם Durable Object אחד (`Closet`) – אותו ארון בכל המכשירים. **בלי סיסמה** (המשתמש ביקש).
 - עלייה: `.github/workflows/meltacha.yml` אחרי מיזוג ל-main (בודק ובונה גם ב-PR).
 
 ## איך זה עובד
@@ -22,11 +22,11 @@
 ## נתונים
 - המבנה ב-`api/model.js` = `web/src/lib/model.js` (בדיקה מוודאת שהם זהים). שדה חדש – ברירת מחדל ב-`safeItem` / `safeOutfit` / `safeSet`.
 - התמונה של פריט = התמונה של הלוק הראשון שלו, ממוקדת על `box` (`focusStyle` ב-`web/src/lib/closet.js`). לוק שנמחק – הפריט עובר לתמונה של לוק אחר.
-- תמונות הלוקים ב-Durable Object (`img:<id>`), נטענות עם הסוד (`GET /img/<id>`).
+- תמונות הלוקים ב-Durable Object (`img:<id>`), נטענות ב-`GET /img/<id>`.
 
 ## אבטחה ועלות
-- סיסמה שנקבעת בכניסה הראשונה (PBKDF2), נכנסים איתה מכל מכשיר. אחרי 10 טעויות – נעילה לרבע שעה.
-- השרת מקבל בקשות רק מכתובת האפליקציה (`ALLOWED_ORIGIN_RE`).
+- **בלי סיסמה** – המשתמש ביקש. ההגנה היחידה: השרת מקבל בקשות רק מכתובת האפליקציה (`ALLOWED_ORIGIN_RE`).
+  לא להחזיר סיסמה בלי שהמשתמש מבקש.
 - תקרה יומית ב-`api/wrangler.toml`: `DAILY_FIX` (תיקוני תמונה), `DAILY_AI` (זיהוי + סטייליסט).
 - סודות ב-GitHub: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - **המאגר ציבורי** – אין תמונות אמיתיות במאגר, בבדיקות או בלוגים. ה-probe מצייר דמות בדויה.

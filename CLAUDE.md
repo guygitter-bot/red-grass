@@ -378,7 +378,7 @@
   Claude מזהה את הבגדים ומתאים לפריטים שכבר בארון (`api/ai.js`) → קטלוג כמו בחנות. סטייליסט מרכיב סטים **רק ממזהים שבארון** (השרת מסנן).
 - `meltacha/web` → https://meltacha.pages.dev · `meltacha/api` → Worker `meltacha-api` (Durable Object `Closet` אחד: נתונים + תמונות, אותו ארון בטלפון ובמחשב). עלייה: `meltacha.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd meltacha/api && npm test` · `cd meltacha/web && npm test && npm run build`. מסכים: `node api/dev.mjs` (AI מדומה). טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
-- סיסמה שנקבעת בכניסה הראשונה; תקרה יומית `DAILY_FIX` / `DAILY_AI`. המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeItem` / `safeOutfit`.
+- **בלי סיסמה** (המשתמש ביקש; הגנה רק לפי כתובת האתר). תקרה יומית `DAILY_FIX` / `DAILY_AI`. המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeItem` / `safeOutfit`.
 - **המאגר ציבורי – אין תמונות אמיתיות של המשתמש בקוד, בבדיקות או בלוגים** (ה-probe מצייר דמות בדויה).
 
 ### טוטו (`toto_predictor/`)
