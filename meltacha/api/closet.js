@@ -139,7 +139,7 @@ export class Closet {
     if (path === 'fix') {
       const image = cleanImage(body.image);
       if (!image) return json(400, { error: 'חסרה תמונה תקינה' });
-      const pose = Object.hasOwn(POSES, body.pose) ? body.pose : 'sides';
+      const pose = body.pose === 'background' ? 'background' : Object.hasOwn(POSES, body.pose) ? body.pose : 'sides';
       if (!env.GEMINI_API_KEY) return json(503, { error: 'עריכת התמונה עוד לא מחוברת (חסר מפתח Google בשרת).', code: 'no_key' });
       if (!(await this.spend('fix', Number(env.DAILY_FIX) || 30))) return json(429, { error: 'הגעתם לתקרת התיקונים להיום. מחר אפשר שוב, או להמשיך עם התמונה המקורית.' });
       const { model, ...out } = await renderImage(env, image, pose);
