@@ -98,3 +98,13 @@ export async function share(im, name) {
   }
   download(im, name);
 }
+
+// צילום מסך לבקשת שינוי -> JPEG קטן (עד 1280 פיקסלים) ככתובת data, כדי שיישלח מהר
+export async function screenshotUrl(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    return dataUrl(await shrink(url, 1280, 0.75));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

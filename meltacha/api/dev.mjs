@@ -5,6 +5,26 @@ import worker from './worker.js';
 import { fakeNamespace } from './fake.js';
 
 const env = { ANTHROPIC_API_KEY: 'dev', GEMINI_API_KEY: 'dev', IMAGE_MODEL: 'dev', DAILY_FIX: '99', DAILY_AI: '999', ALLOWED_ORIGIN_RE: '^http://localhost:[0-9]+$' };
+// GitHub מדומה לבקשות השינוי: כל בקשה חדשה "מוכנה לאישור" מיד, עם הסבר מ-Claude
+const gh = { issues: new Map(), next: 1 };
+const ghReply = (data, status = 200) => new Response(JSON.stringify(data), { status });
+env.GITHUB_TOKEN = 'dev';
+env.GITHUB_REPO = 'o/r';
+env.FETCH = async (url, init = {}) => {
+  const path = new URL(url).pathname.replace('/repos/o/r', '');
+  const body = init.body ? JSON.parse(init.body) : {};
+  let m;
+  if (path === '/issues') {
+    const issue = { number: gh.next++, title: body.title, state: 'open', labels: [{ name: 'meltacha-fix' }, { name: 'meltacha-ready' }], created_at: new Date().toISOString() };
+    gh.issues.set(issue.number, issue);
+    return ghReply(issue, 201);
+  }
+  if ((m = path.match(/^\/issues\/(\d+)$/))) return ghReply(Object.assign(gh.issues.get(+m[1]), init.method === 'PATCH' ? { state: body.state } : {}));
+  if (path.endsWith('/comments')) return ghReply([{ user: { login: 'github-actions[bot]' }, body: '✅ הוספתי מיון לפי צבע במסך הארון. אחרי העלייה: לפתוח את הארון ולבחור "צבע" במיון.' }]);
+  if ((m = path.match(/^\/issues\/(\d+)\/labels$/))) return ghReply((gh.issues.get(+m[1]).labels = body.labels.map((name) => ({ name }))));
+  if (path === '/pulls') return ghReply([{ number: 9 }]);
+  return ghReply({});
+};
 env.CLOSET = fakeNamespace(env);
 
 const reply = (data) => new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });

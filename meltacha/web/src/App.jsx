@@ -1,5 +1,5 @@
 // מלתחה: הארון שלי. כל הנתונים מהשרת (אותו ארון בטלפון ובמחשב), בלי סיסמה.
-// ניווט לפי # בכתובת: #/ · #/closet · #/item/:id · #/looks · #/look/:id · #/look/:id/edit · #/new · #/stylist · #/sets
+// ניווט לפי # בכתובת: #/ · #/closet · #/item/:id · #/looks · #/look/:id · #/look/:id/edit · #/new · #/stylist · #/sets · #/requests
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Shell from './components/Shell';
 import Home from './screens/Home';
@@ -10,6 +10,7 @@ import Look from './screens/Look';
 import NewLook from './screens/NewLook';
 import Stylist from './screens/Stylist';
 import Sets from './screens/Sets';
+import Requests from './screens/Requests';
 import { api } from './lib/api';
 import { itemStats, latestCompliments } from './lib/closet';
 import { safeItem, safeOutfit, safeSet } from './lib/model';
@@ -94,6 +95,7 @@ export default function App() {
   else if (screen === 'new') page = <NewLook {...ctx} key={`new-${n}`} />;
   else if (screen === 'stylist') page = <Stylist {...ctx} anchor={query.get('anchor') || ''} key={query.get('anchor') || 'stylist'} />;
   else if (screen === 'sets') page = <Sets {...ctx} />;
+  else if (screen === 'requests') page = <Requests />;
   else page = <Home {...ctx} />;
 
   return (

@@ -380,6 +380,7 @@
 - בדיקה: `cd meltacha/api && npm test` · `cd meltacha/web && npm test && npm run build`. מסכים: `node api/dev.mjs` (AI מדומה). טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
 - **בלי סיסמה** (המשתמש ביקש; הגנה רק לפי כתובת האתר). תקרה יומית `DAILY_FIX` / `DAILY_AI`. המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeItem` / `safeOutfit`.
 - **המאגר ציבורי – אין תמונות אמיתיות של המשתמש בקוד, בבדיקות או בלוגים** (ה-probe מצייר דמות בדויה).
+- בקשות שינוי מתוך האפליקציה (`#/requests`): `api/requests.js` + `meltacha-fix.yml` + `meltacha/fixbot/` (כמו ביס; ענפים `meltacha-fix/*`, מאשרים מהאפליקציה). בלי סיסמה (המשתמש בחר), עד 5 ביום.
 
 ### טוטו (`toto_predictor/`)
 - תיאור: `toto_predictor/README.md`. רץ בהפעלה ידנית (`toto-weekly.yml`), האתר ב-GitHub Pages (`pages-deploy.yml`).
@@ -402,7 +403,7 @@
 
 ### Fable כיועץ – בכל מקום (`.claude/skills/fable-advisor`)
 - המבצע עושה את העבודה (Sonnet 5.5), Fable 5.2 מייעץ ברגעים החשובים. בשיחות כאן: `.claude/settings.json`. בבוטים שמתקנים אפליקציות
-  (`bis-fix`, `budget-fix`, `mat-kon-fix`, `tsevet-dev`, `tsevet-smartedit`, `seder-requests`): `--model` Sonnet + `--advisor claude-fable-5-2`;
+  (`bis-fix`, `budget-fix`, `mat-kon-fix`, `tsevet-dev`, `tsevet-smartedit`, `seder-requests`, `meltacha-fix`): `--model` Sonnet + `--advisor claude-fable-5-2`;
   לשינוי בלי קוד – משתני GitHub `<APP>_MODEL` / `<APP>_ADVISOR` (`off` לכיבוי). בוט או workflow חדש עם Claude – באותה שיטה.
 
 ### שיווק וקריאייטיב לעסק (`.claude/skills/marketing-*` ועוד)

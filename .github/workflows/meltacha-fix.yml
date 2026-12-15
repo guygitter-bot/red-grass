@@ -1,0 +1,138 @@
+name: Meltacha change requests
+
+# "בקשת שינוי" באפליקציית מלתחה פותחת issue עם התווית meltacha-fix (דרך השרת meltacha-api, בשם בעל המאגר).
+# Claude Code קורא את הבקשה (וצילום המסך), משנה בתוך meltacha/ ומריץ בדיקות,
+# ופותח PR ל-main מהענף meltacha-fix/<מספר>. המצב וההסבר של Claude מופיעים באפליקציה, ושם מאשרים
+# ("לאשר ולהעלות" ממזג את ה-PR והשינוי עולה) או דוחים. בקשה לא ברורה -> שאלה, ותשובה מהאפליקציה
+# (תגובה בשם בעל המאגר) מריצה שוב עם כל השיחה. "לנסות שוב" באפליקציה מוסיף את התווית meltacha-retry.
+# הבוט (meltacha/fixbot) מועתק לפני ש-Claude רץ, והטוקנים ניתנים רק לשלבים שצריכים אותם – לא לקוד ש-Claude כתב.
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: meltacha-fix-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    # רק issues שבעל המאגר פתח (השרת פותח אותם בשמו), ורק תגובות של בעל המאגר
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'meltacha-fix') &&
+       github.event.issue.state == 'open' &&
+       github.event.issue.user.login == github.repository_owner &&
+       !github.event.issue.pull_request &&
+       ((github.event_name == 'issues' && (github.event.label.name == 'meltacha-fix' || github.event.label.name == 'meltacha-retry')) ||
+        (github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+    steps:
+      - name: Check secrets
+        env:
+          PAT: ${{ secrets.POINTS_GITHUB_TOKEN }}
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -n "$PAT" ] || { echo "::error::Missing secret POINTS_GITHUB_TOKEN (see meltacha/README.md)"; exit 1; }
+          [ -n "$KEY" ] || { echo "::error::Missing secret ANTHROPIC_API_KEY"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          # Claude runs without the push token; only the publish step below gets it
+          persist-credentials: false
+      - name: Keep a copy of the bot (Claude cannot change who checks it)
+        run: cp -r meltacha/fixbot "$RUNNER_TEMP/fixbot"
+      - name: Mark as in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/fixbot/fixbot.py" start
+      - name: Continue an earlier version of this fix
+        run: |
+          if git fetch -q origin "meltacha-fix/${ISSUE}" 2>/dev/null; then
+            git checkout -q -B "meltacha-fix/${ISSUE}" FETCH_HEAD
+            git config user.name "meltacha-fix"
+            git config user.email "meltacha-fix@users.noreply.github.com"
+            git merge -q --no-edit origin/main || { git merge --abort; git checkout -q -B "meltacha-fix/${ISSUE}" origin/main; }
+          else
+            git checkout -q -B "meltacha-fix/${ISSUE}" origin/main
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meltacha/web/package-lock.json
+      - name: Install
+        run: |
+          (cd meltacha/web && npm ci)
+          npm install -g @anthropic-ai/claude-code
+      - name: Read the request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # צילום המסך שמור בשרת של האפליקציה; השרת מזהה את התהליך לפי אותו טוקן
+          SHOT_TOKEN: ${{ secrets.POINTS_GITHUB_TOKEN }}
+        run: python3 "$RUNNER_TEMP/fixbot/fixbot.py" prepare
+      - name: Claude fixes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Sonnet מבצע, Fable 5.2 יועץ (.claude/skills/fable-advisor)
+          MODEL: ${{ vars.MELTACHA_FIX_MODEL || 'claude-sonnet-5-5' }}
+          ADVISOR: ${{ vars.MELTACHA_FIX_ADVISOR || 'claude-fable-5-2' }}
+        run: |
+          claude -p "$(cat .fix/prompt.txt)" \
+            --model "$MODEL" \
+            $([ "$ADVISOR" = off ] && echo '--settings {"advisorModel":""}' || echo "--advisor $ADVISOR") \
+            --max-turns 80 \
+            --permission-mode acceptEdits \
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(cd:*),Bash(ls:*),Bash(npm test:*),Bash(npm run build:*),Bash(npx vitest:*),Bash(node --test:*),Bash(git diff:*),Bash(git status:*)" \
+            --output-format json > .fix/claude.json || echo "::warning::Claude exited with an error"
+          tail -c 2000 .fix/claude.json || true
+      - name: Check the result
+        id: check
+        run: python3 "$RUNNER_TEMP/fixbot/fixbot.py" check
+      - name: Tests
+        id: tests
+        if: steps.check.outputs.status == 'fixed'
+        run: |
+          (cd meltacha/web && npm test && npm run build)
+          (cd meltacha/api && npm test)
+      - name: Prepare the change for approval
+        id: publish
+        if: steps.check.outputs.status == 'fixed'
+        env:
+          # a personal token, so the PR runs the app checks
+          GH_TOKEN: ${{ secrets.POINTS_GITHUB_TOKEN }}
+        run: |
+          branch="meltacha-fix/${ISSUE}"
+          git config user.name "meltacha-fix"
+          git config user.email "meltacha-fix@users.noreply.github.com"
+          git add -A -- meltacha
+          # בלי hooks: שום קוד מהתיקון לא רץ כשיש טוקן
+          git -c core.hooksPath=/dev/null commit -q -F .fix/commit.txt
+          git -c core.hooksPath=/dev/null push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          if gh pr view "$branch" --json number >/dev/null 2>&1; then
+            gh pr edit "$branch" --body-file .fix/pr.md
+          else
+            gh pr create --base main --head "$branch" --title "$(head -n1 .fix/commit.txt)" --body-file .fix/pr.md
+          fi
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.check.outputs.status }}
+          TESTS: ${{ steps.tests.outcome }}
+          PUBLISH: ${{ steps.publish.outcome }}
+        run: python3 "$RUNNER_TEMP/fixbot/fixbot.py" report
