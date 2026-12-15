@@ -23,37 +23,29 @@ beforeEach(() => {
   env.CLOSET = fakeNamespace(env);
 });
 
-const call = async (path, body = {}, token = '', origin = ORIGIN) => {
+// בלי סיסמה: הפרמטר השלישי נשאר רק כדי לא לשנות את הקריאות (מתעלמים ממנו)
+const call = async (path, body = {}, _unused = '', origin = ORIGIN) => {
   const r = await worker.fetch(new Request('https://x/' + path, {
-    method: 'POST', headers: { origin, 'content-type': 'application/json', authorization: token ? `Bearer ${token}` : '' }, body: JSON.stringify(body),
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
   }), env);
   return { status: r.status, data: await r.json() };
 };
-const login = async () => (await call('setup', { password: 'secret1' })).data.token;
+const login = async () => '';
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
 const claude = (name, input) => json({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name, input }] });
 
 test('CORS: רק מכתובת האפליקציה (גם עם סיומת של Pages)', async () => {
-  assert.equal((await call('status', {}, '', 'https://evil.example')).status, 403);
-  assert.equal((await call('status', {}, '', 'https://meltacha-4ab.pages.dev')).status, 200);
-  assert.equal((await call('status', {}, '', 'https://abc123.meltacha.pages.dev')).status, 200);
-  assert.equal((await call('status', {}, '', 'http://localhost:5173')).status, 200);
+  assert.equal((await call('get', {}, '', 'https://evil.example')).status, 403);
+  assert.equal((await call('get', {}, '', '')).status, 403);
+  assert.equal((await call('get', {}, '', 'https://meltacha-4ab.pages.dev')).status, 200);
+  assert.equal((await call('get', {}, '', 'https://abc123.meltacha.pages.dev')).status, 200);
+  assert.equal((await call('get', {}, '', 'http://localhost:5173')).status, 200);
 });
 
-test('סיסמה: נקבעת פעם אחת, כניסה, נעילה של כל השאר', async () => {
-  assert.deepEqual((await call('status')).data, { ready: false, owner: false });
-  assert.equal((await call('setup', { password: '123' })).status, 400);
-  const token = await login();
-  assert.equal((await call('setup', { password: 'other12' })).status, 409);
-  assert.equal((await call('get')).status, 401);
-  assert.equal((await call('get', {}, 'wrong')).status, 401);
-  assert.deepEqual((await call('get', {}, token)).data, { items: [], outfits: [], sets: [] });
-  assert.equal((await call('login', { password: 'nope' })).status, 401);
-  const t2 = (await call('login', { password: 'secret1' })).data.token;
-  assert.equal((await call('status', {}, t2)).data.owner, true);
-  await call('logout', {}, t2);
-  assert.equal((await call('get', {}, t2)).status, 401);
-  assert.equal((await call('get', {}, token)).status, 200);
+test('בלי סיסמה: הארון נפתח ישר, וכתובות הסיסמה הישנות לא קיימות', async () => {
+  assert.deepEqual((await call('get')).data, { items: [], outfits: [], sets: [] });
+  assert.equal((await call('login', { password: 'x' })).status, 404);
+  assert.equal((await call('setup', { password: 'xxxxxx' })).status, 404);
 });
 
 test('שמירת לוק: פריטים חדשים מקבלים את התמונה והמיקום, תמונה נשמרת ומוגשת', async () => {
@@ -74,11 +66,11 @@ test('שמירת לוק: פריטים חדשים מקבלים את התמונה 
   assert.deepEqual(jeans.box, box);
   assert.equal(data.items.find((i) => i.id === 'shirt01').category, 'accessories');
 
-  const img = await worker.fetch(new Request('https://x/img/look001', { headers: { origin: ORIGIN, authorization: `Bearer ${token}` } }), env);
+  const img = await worker.fetch(new Request('https://x/img/look001', { headers: { origin: ORIGIN } }), env);
   assert.equal(img.status, 200);
   assert.equal(img.headers.get('content-type'), 'image/jpeg');
   assert.equal(new TextDecoder().decode(await img.arrayBuffer()), 'ABC');
-  const no = await worker.fetch(new Request('https://x/img/look001', { headers: { origin: ORIGIN } }), env);
+  const no = await worker.fetch(new Request('https://x/img/look001', { headers: { origin: 'https://evil.example' } }), env);
   assert.equal(no.status, 403);
 
   // לוק שני עם אותו ג׳ינס: התמונה של הפריט נשארת מהראשון

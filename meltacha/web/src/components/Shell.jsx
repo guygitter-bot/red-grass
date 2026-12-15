@@ -40,7 +40,7 @@ export function isActive(href, route) {
   return route === base || route.startsWith(`${base}/`) || (base === '/closet' && route.startsWith('/item/')) || (base === '/looks' && route.startsWith('/look/')) || (base === '/stylist' && route.startsWith('/sets'));
 }
 
-export default function Shell({ route, compliments, onLogout, children }) {
+export default function Shell({ route, compliments, children }) {
   return (
     <div className="min-h-dvh bg-page text-ink">
       <Announce compliments={compliments} />
@@ -58,7 +58,6 @@ export default function Shell({ route, compliments, onLogout, children }) {
           <a href="#/" className="display text-[2.4rem] lg:text-[3rem]" aria-label="מלתחה – לדף הבית">מלתחה</a>
           <div className="flex items-center justify-end gap-1">
             <a href="#/sets" className="hidden p-2 hover:opacity-70 lg:block" title="סטים שמורים" aria-label="סטים שמורים"><Icon name="bookmark" /></a>
-            <button type="button" onClick={onLogout} className="hidden p-2 hover:opacity-70 lg:block" title="יציאה" aria-label="יציאה"><Icon name="logout" /></button>
             <a href="#/new" className="btn btn-primary ms-3 hidden min-h-10 px-5 text-sm lg:inline-flex"><Icon name="plus" size={18} />לוק חדש</a>
             <a href="#/sets" className="p-2 lg:hidden" aria-label="סטים שמורים"><Icon name="bookmark" /></a>
           </div>
@@ -69,8 +68,7 @@ export default function Shell({ route, compliments, onLogout, children }) {
 
       <footer className="hidden border-t border-line lg:block">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between px-8 py-6 text-[0.8125rem] text-muted">
-          <span>מלתחה – הארון הפרטי שלך. התמונות נשמרות רק אצלך.</span>
-          <button type="button" onClick={onLogout} className="hover:text-ink">יציאה מהמכשיר</button>
+          <span>מלתחה – הארון שלך.</span>
         </div>
       </footer>
 

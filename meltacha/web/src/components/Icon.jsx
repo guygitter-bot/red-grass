@@ -17,7 +17,6 @@ const PATHS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   merge: 'M7 4v4a5 5 0 0 0 5 5 5 5 0 0 1 5 5v2M17 4v4a5 5 0 0 1-5 5M14 18l3 3 3-3',
-  logout: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
 };
 
 export default function Icon({ name, size = 22, filled = false, className = '', title }) {

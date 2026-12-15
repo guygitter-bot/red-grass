@@ -1,6 +1,5 @@
 // Durable Object אחד לכל הארון ("main"): סיסמה, פריטים, לוקים, סטים שמורים ותמונות.
-// כל הנתונים כאן – כך שהטלפון והמחשב רואים את אותו ארון.
-//   auth          -> { salt, hash, fails, lockUntil, sessions: [sha256(סוד)] } (לא נשלח לאפליקציה)
+// כל הנתונים כאן – כך שהטלפון והמחשב רואים את אותו ארון. בלי סיסמה (המשתמש ביקש) – ההגנה היא רק כתובת האתר (worker.js).
 //   item:<id>     -> פריט      outfit:<id> -> לוק      set:<id> -> סט שמור
 //   img:<id>      -> { type, bytes } התמונה של הלוק (אחרי התיקון)
 //   day:<תאריך>   -> { fix, ai } כמה פעמים פנו היום ל-Google / ל-Claude (תקרה יומית)
@@ -8,10 +7,6 @@ import { safeItem, safeOutfit, safeSet, isId } from './model.js';
 import { analyzeOutfit, suggestSets } from './ai.js';
 import { renderImage, POSES } from './render.js';
 
-const MAX_SESSIONS = 12;
-const MAX_FAILS = 10;
-const LOCK_MS = 15 * 60 * 1000;
-const ITERATIONS = 100000; // PBKDF2 ב-Cloudflare Workers מוגבל ל-100,000 סבבים
 const MAX_ITEMS = 3000;
 const MAX_OUTFITS = 5000;
 const MAX_SETS = 300;
@@ -19,26 +14,6 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_B64 = 2.5 * 1024 * 1024; // בערך 1.9MB – מתחת לגבול של ערך אחד באחסון
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
-const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-export async function sha256(s) {
-  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-}
-
-export async function hashPassword(password, salt) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: ITERATIONS }, key, 256));
-}
-
-const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(24)));
-
-function safeEqual(a, b) {
-  a = String(a);
-  b = String(b);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
-}
 
 // תמונה: סוג מותר ו-base64 בגודל סביר. null = לא תקין
 export function cleanImage(im) {
@@ -94,23 +69,6 @@ export class Closet {
     for (let i = 0; i < entries.length; i += 100) await this.storage.put(Object.fromEntries(entries.slice(i, i + 100)));
   }
 
-  async auth() {
-    return (await this.storage.get('auth')) || null;
-  }
-
-  async isOwner(auth, token) {
-    if (!auth || !token) return false;
-    const h = await sha256(token);
-    return auth.sessions.some((s) => safeEqual(s, h));
-  }
-
-  async newSession(auth) {
-    const token = newSecret();
-    auth.sessions = [...auth.sessions, await sha256(token)].slice(-MAX_SESSIONS);
-    await this.storage.put('auth', auth);
-    return token;
-  }
-
   // תקרה יומית (לפי שעון ישראל בערך – UTC+2 מספיק לספירה)
   async spend(kind, limit) {
     const day = new Date(this.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
@@ -130,14 +88,8 @@ export class Closet {
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname.slice(1);
-    const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    const auth = await this.auth();
-
-    if (path === 'status') return json(200, { ready: !!auth, owner: await this.isOwner(auth, token) });
-
-    // תמונה של לוק (GET, עם הסוד בכותרת)
+    // תמונה של לוק (GET)
     if (path.startsWith('img/')) {
-      if (!(await this.isOwner(auth, token))) return json(403, { error: 'צריך להיכנס' });
       const id = path.slice(4);
       const im = isId(id) ? await this.storage.get(`img:${id}`) : null;
       if (!im) return json(404, { error: 'אין תמונה' });
@@ -151,51 +103,15 @@ export class Closet {
       body = {};
     }
 
-    // פעם ראשונה: מי שקובע את הסיסמה הוא בעל הארון
-    if (path === 'setup') {
-      if (auth) return json(409, { error: 'כבר נקבעה סיסמה – צריך להיכנס איתה' });
-      const password = String(body.password || '');
-      if (password.length < 6) return json(400, { error: 'הסיסמה צריכה להיות לפחות 6 תווים' });
-      const salt = newSecret();
-      const fresh = { salt, hash: await hashPassword(password, salt), fails: 0, lockUntil: 0, sessions: [] };
-      return json(200, { token: await this.newSession(fresh) });
-    }
-
-    if (path === 'login') {
-      if (!auth) return json(409, { error: 'עדיין לא נקבעה סיסמה' });
-      if (auth.lockUntil > this.now()) return json(429, { error: 'יותר מדי ניסיונות. אפשר לנסות שוב בעוד רבע שעה' });
-      if (!safeEqual(await hashPassword(String(body.password || ''), auth.salt), auth.hash)) {
-        auth.fails = (auth.fails || 0) + 1;
-        if (auth.fails >= MAX_FAILS) {
-          auth.fails = 0;
-          auth.lockUntil = this.now() + LOCK_MS;
-        }
-        await this.storage.put('auth', auth);
-        return json(401, { error: 'הסיסמה לא נכונה' });
-      }
-      auth.fails = 0;
-      return json(200, { token: await this.newSession(auth) });
-    }
-
-    // מכאן – רק בעל הארון
-    if (!(await this.isOwner(auth, token))) return json(401, { error: 'צריך להיכנס מחדש', code: 'auth' });
-
     try {
-      return await this.route(path, body, auth, token);
+      return await this.route(path, body);
     } catch (e) {
       return json(502, { error: e?.message || 'משהו השתבש. נסו שוב.', detail: e?.detail || '' });
     }
   }
 
-  async route(path, body, auth, token) {
+  async route(path, body) {
     const env = this.env;
-    if (path === 'logout') {
-      const h = await sha256(token);
-      auth.sessions = auth.sessions.filter((s) => !safeEqual(s, h));
-      await this.storage.put('auth', auth);
-      return json(200, { ok: true });
-    }
-
     if (path === 'get') return json(200, await this.view());
 
     // הורדת הטלפון מהיד (Google)

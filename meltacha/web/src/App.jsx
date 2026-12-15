@@ -1,8 +1,7 @@
-// מלתחה: הארון שלי. כניסה עם סיסמה, ואז כל הנתונים מהשרת (אותו ארון בטלפון ובמחשב).
+// מלתחה: הארון שלי. כל הנתונים מהשרת (אותו ארון בטלפון ובמחשב), בלי סיסמה.
 // ניווט לפי # בכתובת: #/ · #/closet · #/item/:id · #/looks · #/look/:id · #/look/:id/edit · #/new · #/stylist · #/sets
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Shell from './components/Shell';
-import Login from './screens/Login';
 import Home from './screens/Home';
 import Closet from './screens/Closet';
 import Item from './screens/Item';
@@ -11,7 +10,7 @@ import Look from './screens/Look';
 import NewLook from './screens/NewLook';
 import Stylist from './screens/Stylist';
 import Sets from './screens/Sets';
-import { api, getToken, setToken, setAuthLost } from './lib/api';
+import { api } from './lib/api';
 import { itemStats, latestCompliments } from './lib/closet';
 import { safeItem, safeOutfit, safeSet } from './lib/model';
 
@@ -45,7 +44,6 @@ function readCache() {
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(() => !!getToken());
   const [data, setData] = useState(readCache);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -59,17 +57,6 @@ export default function App() {
     window.addEventListener('hashchange', on);
     return () => { window.removeEventListener('hashchange', on); };
   }, []);
-
-  const logout = useCallback(() => {
-    setToken('');
-    localStorage.removeItem(CACHE);
-    setData(EMPTY);
-    setAuthed(false);
-  }, []);
-
-  useEffect(() => {
-    setAuthLost(logout);
-  }, [logout]);
 
   const reload = useCallback(async () => {
     try {
@@ -85,13 +72,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (authed) reload();
-  }, [authed, reload]);
+    reload();
+  }, [reload]);
 
   const stats = useMemo(() => itemStats(data.outfits), [data.outfits]);
   const compliments = useMemo(() => latestCompliments(data.outfits), [data.outfits]);
-
-  if (!authed) return <Login onDone={() => setAuthed(true)} />;
 
   const ctx = { ...data, stats, reload, loaded: loaded || data.items.length > 0 || data.outfits.length > 0, loadError };
   const [, screen, id, sub] = path.split('/');
@@ -112,7 +97,7 @@ export default function App() {
   else page = <Home {...ctx} />;
 
   return (
-    <Shell route={path} compliments={compliments} onLogout={logout}>
+    <Shell route={path} compliments={compliments}>
       {page}
     </Shell>
   );
