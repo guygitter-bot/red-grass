@@ -3,7 +3,8 @@
 // פריט (נכתב על ידי Claude): { id, title, topic, kind, created, order, thumb, summary,
 //   videos: [{ label, key, file }], texts: [{ label, text }], ai }
 // מספרים (נכתבים על ידי המשתמש), בנפרד מהפריט – כדי שעדכון של פריט לא ימחק אותם:
-//   { tiktok: { posted, views, likes, comments, shares, updated }, instagram: {...}, youtube: {...}, notes }
+//   { tiktok: { posted, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
+//   views/likes/... = אחרי שבוע (או המספר האחרון שנרשם); day1 = אחרי 24 שעות. נתונים ישנים בלי day1 – ממשיכים לעבוד.
 
 export const PLATFORMS = [
   ['tiktok', 'טיקטוק'],
@@ -55,14 +56,20 @@ export function safeStats(raw) {
   const out = { notes: String(r.notes ?? '').slice(0, 2000) };
   for (const [p] of PLATFORMS) {
     const s = r[p] && typeof r[p] === 'object' ? r[p] : {};
-    out[p] = { posted: date(s.posted), updated: date(s.updated) };
-    for (const c of COUNTS) out[p][c] = count(s[c]);
+    const d = s.day1 && typeof s.day1 === 'object' ? s.day1 : {};
+    out[p] = { posted: date(s.posted), updated: date(s.updated), day1: {} };
+    for (const c of COUNTS) {
+      out[p][c] = count(s[c]);
+      out[p].day1[c] = count(d[c]);
+    }
   }
   return out;
 }
 
-// סך הצפיות בכל הרשתות
-export const totalViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p]?.views || 0), 0);
+// סך הצפיות בכל הרשתות – אחרי שבוע, ואם עוד לא נרשם – אחרי יום
+export const totalViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p]?.views ?? stats?.[p]?.day1?.views ?? 0), 0);
+// סך הצפיות ב-24 השעות הראשונות
+export const dayViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p]?.day1?.views || 0), 0);
 // עלה לפחות לרשת אחת?
 export const isPosted = (stats) => PLATFORMS.some(([p]) => stats?.[p]?.posted);
 

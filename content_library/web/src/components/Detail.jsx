@@ -4,7 +4,7 @@ import { downloadUrl, fileUrl } from '../lib/api';
 import { heDate, today } from '../lib/format';
 import { COUNTS, PLATFORMS, safeStats } from '../lib/model';
 
-const LABELS = { posted: 'תאריך עלייה', views: 'צפיות', likes: 'לייקים', comments: 'תגובות', shares: 'שיתופים' };
+const LABELS = { views: 'צפיות', likes: 'לייקים', comments: 'תגובות', shares: 'שיתופים' };
 
 function Back() {
   return (
@@ -44,8 +44,11 @@ function CopyBox({ label, text }) {
 const toForm = (s) => {
   const f = { notes: s.notes };
   for (const [p] of PLATFORMS) {
-    f[p] = { posted: s[p].posted };
-    for (const c of COUNTS) f[p][c] = s[p][c] ?? '';
+    f[p] = { posted: s[p].posted, day1: {} };
+    for (const c of COUNTS) {
+      f[p][c] = s[p][c] ?? '';
+      f[p].day1[c] = s[p].day1[c] ?? '';
+    }
   }
   return f;
 };
@@ -72,6 +75,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
     );
 
   const set = (p, f, v) => setForm((x) => ({ ...x, [p]: { ...x[p], [f]: v } }));
+  const setDay = (p, f, v) => setForm((x) => ({ ...x, [p]: { ...x[p], day1: { ...x[p].day1, [f]: v } } }));
 
   const save = async () => {
     setBusy(true);
@@ -79,7 +83,9 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
     const next = { notes: form.notes };
     for (const [p] of PLATFORMS) {
       next[p] = { ...form[p] };
-      const changed = ['posted', ...COUNTS].some((c) => String(form[p][c] ?? '') !== String(base[p][c] ?? ''));
+      const changed =
+        ['posted', ...COUNTS].some((c) => String(form[p][c] ?? '') !== String(base[p][c] ?? '')) ||
+        COUNTS.some((c) => String(form[p].day1[c] ?? '') !== String(base[p].day1[c] ?? ''));
       next[p].updated = changed ? today() : base[p].updated;
     }
     try {
@@ -130,16 +136,27 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
         </div>
       )}
 
-      <h2 className="text-xl font-bold mt-7 mb-2.5">איך זה הלך</h2>
+      <h2 className="text-xl font-bold mt-7 mb-1">איך זה הלך</h2>
+      <p className="text-sm text-muted mb-2.5">לרשום פעמיים: 24 שעות אחרי שעלה, ושוב אחרי שבוע (אז רוב הסרטונים כבר מפסיקים לגדול).</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PLATFORMS.map(([p, name]) => (
           <div key={p} className="bg-card border border-line rounded-2xl p-3.5">
             <h3 className="text-lg font-bold mb-2">{name}</h3>
-            {['posted', ...COUNTS].map((f) => (
-              <label key={f} className="grid grid-cols-[6.5em_1fr] gap-2 items-center my-1.5">
+            <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
+              <span className="text-sm">תאריך עלייה</span>
+              <input type="date" value={form[p].posted ?? ''} onChange={(e) => set(p, 'posted', e.target.value)} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+            </label>
+            <div className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center text-xs text-muted font-semibold">
+              <span />
+              <span>אחרי יום</span>
+              <span>אחרי שבוע</span>
+            </div>
+            {COUNTS.map((f) => (
+              <div key={f} className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center my-1.5">
                 <span className="text-sm">{LABELS[f]}</span>
-                <input type={f === 'posted' ? 'date' : 'number'} inputMode={f === 'posted' ? undefined : 'numeric'} min="0" value={form[p][f] ?? ''} onChange={(e) => set(p, f, e.target.value)} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
-              </label>
+                <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי יום`} value={form[p].day1[f] ?? ''} onChange={(e) => setDay(p, f, e.target.value)} className="w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+                <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי שבוע`} value={form[p][f] ?? ''} onChange={(e) => set(p, f, e.target.value)} className="w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+              </div>
             ))}
             <p className="text-xs text-muted mt-1">{base[p].updated ? `עודכן ב-${heDate(base[p].updated)}` : 'עוד לא נרשם'}</p>
           </div>
