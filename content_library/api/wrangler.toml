@@ -1,0 +1,23 @@
+name = "sifriyat-tochen-api"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# האתרים שמותר להם לפנות לשרת מהדפדפן (* = כל תת-כתובת, למקרה ש-Cloudflare Pages מוסיף סיומת לשם).
+# Claude פונה מחוץ לדפדפן (בלי origin) עם "המפתח ל-Claude" – ראו README.
+ALLOWED_ORIGINS = "https://sifriyat-tochen.pages.dev,https://*.sifriyat-tochen.pages.dev,http://localhost:5173,http://localhost:4173"
+
+# כל הנתונים (סרטונים, טקסטים, מספרים, סיסמה) – Durable Object אחד ("main")
+[[durable_objects.bindings]]
+name = "LIBRARY"
+class_name = "Library"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Library"]
+
+# קובצי הסרטונים והתמונות הממוזערות
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "sifriyat-tochen-files"

@@ -1,0 +1,171 @@
+// Durable Object אחד לכל הספרייה: פריטים (item:<id>), מספרים (stats:<id>), סיסמה, כניסות ו"המפתח ל-Claude".
+// הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
+// Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
+import { ID_RE, safeItem, safeStats } from './model.js';
+
+const MAX_SESSIONS = 10;
+const MAX_FAILS = 10;
+const LOCK_MS = 15 * 60 * 1000;
+// PBKDF2 ב-Cloudflare Workers מוגבל ל-100,000 סבבים
+const ITERATIONS = 100000;
+
+const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export async function sha256(s) {
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+}
+
+async function hashPassword(password, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: ITERATIONS }, k, 256));
+}
+
+export const newSecret = (bytes = 24) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+
+function safeEqual(a, b) {
+  a = String(a);
+  b = String(b);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+// הקבצים שפריט משתמש בהם (סרטונים + תמונה ממוזערת)
+export const itemKeys = (it) => [it.thumb, ...it.videos.map((v) => v.key)].filter(Boolean);
+
+export class Library {
+  constructor(state, env = {}) {
+    this.storage = state.storage;
+    this.now = env.NOW || (() => Date.now());
+  }
+
+  async auth() {
+    return (await this.storage.get('auth')) || null;
+  }
+
+  // מי שולח את הבקשה: 'owner' / 'claude' / null
+  async role(request) {
+    const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (!token) return null;
+    const auth = await this.auth();
+    if (!auth) return null;
+    const h = await sha256(token);
+    if ((auth.sessions || []).some((s) => safeEqual(s, h))) return 'owner';
+    if (auth.claudeKey && safeEqual(auth.claudeKey, h)) return 'claude';
+    return null;
+  }
+
+  async startSession(auth) {
+    const token = newSecret();
+    auth.sessions = [...(auth.sessions || []), await sha256(token)].slice(-MAX_SESSIONS);
+    await this.storage.put('auth', auth);
+    return token;
+  }
+
+  async all() {
+    const items = [...(await this.storage.list({ prefix: 'item:' })).values()].map(safeItem).sort((a, b) => b.order - a.order);
+    const stats = {};
+    for (const [k, v] of await this.storage.list({ prefix: 'stats:' })) stats[k.slice(6)] = safeStats(v);
+    return { items, stats };
+  }
+
+  async fetch(request) {
+    const path = new URL(request.url).pathname;
+    const body = await request.json().catch(() => ({}));
+
+    if (path === '/status') return json(200, { setup: !(await this.auth()) });
+
+    if (path === '/setup') {
+      if (await this.auth()) return json(409, { error: 'כבר נקבעה סיסמה' });
+      const password = String(body.password ?? '');
+      if (password.length < 4 || password.length > 100) return json(400, { error: 'סיסמה של 4 תווים לפחות' });
+      const salt = newSecret(16);
+      const auth = { salt, hash: await hashPassword(password, salt), sessions: [], fails: 0, lockedUntil: 0 };
+      return json(200, { token: await this.startSession(auth) });
+    }
+
+    if (path === '/login') {
+      const auth = await this.auth();
+      if (!auth) return json(409, { error: 'עוד לא נקבעה סיסמה' });
+      if (auth.lockedUntil > this.now()) return json(429, { error: 'יותר מדי ניסיונות. לנסות שוב בעוד רבע שעה' });
+      if (!safeEqual(await hashPassword(String(body.password ?? ''), auth.salt), auth.hash)) {
+        auth.fails = (auth.fails || 0) + 1;
+        if (auth.fails >= MAX_FAILS) {
+          auth.fails = 0;
+          auth.lockedUntil = this.now() + LOCK_MS;
+        }
+        await this.storage.put('auth', auth);
+        return json(401, { error: 'סיסמה לא נכונה' });
+      }
+      auth.fails = 0;
+      return json(200, { token: await this.startSession(auth) });
+    }
+
+    // מכאן רק מי שמחובר
+    const role = await this.role(request);
+    if (!role) return json(401, { error: 'צריך להיכנס' });
+
+    if (path === '/whoami') return json(200, { role });
+    if (path === '/get') return json(200, { role, ...(await this.all()) });
+
+    if (path === '/logout') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const auth = await this.auth();
+      const h = await sha256((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim());
+      auth.sessions = auth.sessions.filter((s) => !safeEqual(s, h));
+      await this.storage.put('auth', auth);
+      return json(200, { ok: true });
+    }
+
+    // פריט חדש או עדכון של פריט (התוכן בלבד – המספרים נשמרים בנפרד ולא נוגעים בהם).
+    // מחזיר את הקבצים שהפריט כבר לא משתמש בהם, כדי למחוק אותם מהדלי.
+    if (path === '/item') {
+      const item = safeItem(body.item);
+      if (!item.id) return json(400, { error: 'חסר מזהה (id) תקין' });
+      if (!item.title) return json(400, { error: 'חסרה כותרת' });
+      const old = await this.storage.get(`item:${item.id}`);
+      await this.storage.put(`item:${item.id}`, item);
+      const keep = new Set(itemKeys(item));
+      const removed = old ? itemKeys(safeItem(old)).filter((k) => !keep.has(k)) : [];
+      return json(200, { item, removed });
+    }
+
+    if (path === '/stats') {
+      const id = String(body.id ?? '');
+      if (!ID_RE.test(id) || !(await this.storage.get(`item:${id}`))) return json(404, { error: 'הסרטון לא נמצא' });
+      const stats = safeStats(body.stats);
+      await this.storage.put(`stats:${id}`, stats);
+      return json(200, { id, stats });
+    }
+
+    // מחיקה – רק הבעלים
+    if (path === '/delete') {
+      if (role !== 'owner') return json(403, { error: 'רק הבעלים מוחק' });
+      const id = String(body.id ?? '');
+      const old = ID_RE.test(id) ? await this.storage.get(`item:${id}`) : null;
+      if (!old) return json(404, { error: 'הסרטון לא נמצא' });
+      await this.storage.delete(`item:${id}`);
+      await this.storage.delete(`stats:${id}`);
+      return json(200, { removed: itemKeys(safeItem(old)) });
+    }
+
+    // המפתח ל-Claude: נוצר מחדש בכל בקשה (המפתח הקודם מפסיק לעבוד). נשמר רק כ-hash – לכן אי אפשר "להציג שוב"
+    if (path === '/claude-key') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const auth = await this.auth();
+      const key = `cl_${newSecret()}`;
+      auth.claudeKey = await sha256(key);
+      auth.claudeKeyAt = this.now();
+      await this.storage.put('auth', auth);
+      return json(200, { key });
+    }
+
+    if (path === '/claude-key-info') {
+      const auth = await this.auth();
+      return json(200, { has: !!auth.claudeKey, at: auth.claudeKeyAt || 0 });
+    }
+
+    return json(404, { error: 'לא נמצא' });
+  }
+}

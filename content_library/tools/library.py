@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""ספריית תוכן – הכלי של Claude: מעלה סרטון לספרייה, וקורא את הנתונים.
+
+  python3 library.py add item.json     # מעלה את הקבצים ושומר את הפריט
+  python3 library.py get               # כל הפריטים והמספרים (JSON) – כדי ללמוד מה עובד
+  python3 library.py check             # האם יש חיבור ומפתח
+
+item.json – כמו פריט באפליקציה, אבל במקום מזהי קבצים נותנים נתיבים מקומיים:
+  {"id": "2026-12-15-bruno", "title": "...", "topic": "ברונו", "kind": "...", "created": "2026-12-14",
+   "order": 2, "summary": "...", "thumb_path": "/abs/thumb.jpg",
+   "videos": [{"label": "קצר לאורך", "path": "/abs/bruno_en_v.mp4", "file": "bruno_en_v.mp4"}],
+   "texts": [{"label": "תיאור לטיקטוק", "text": "..."}], "ai": "..."}
+בלי thumb_path – נלקח פריים מהשנייה 2 של הסרטון הראשון (ffmpeg).
+order חסר – אחרי הפריט האחרון. פריט עם אותו id מתעדכן (המספרים שהמשתמש רשם נשמרים).
+
+המפתח: נשמר כ"network secret" בסביבה, והפרוקסי מוסיף אותו לבקשות לשרת. לכן כאן נשלח ערך דמה
+(או SIFRIYA_KEY אם הוגדר – רק לבדיקה מקומית). לעולם לא להדפיס את המפתח.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+
+API = os.environ.get('SIFRIYA_API', 'https://sifriyat-tochen-api.guygitter.workers.dev')
+KEY = os.environ.get('SIFRIYA_KEY', 'proxy-injects-the-real-key')
+
+
+def request(method, path, data=None, ctype='application/json'):
+    body = data if isinstance(data, (bytes, type(None))) else json.dumps(data).encode()
+    req = urllib.request.Request(f'{API}{path}', data=body, method=method,
+                                 headers={'authorization': f'Bearer {KEY}', 'content-type': ctype})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.loads(r.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode('utf-8', 'replace')[:300]
+        sys.exit(f'שגיאה {e.code} מהשרת ({path}): {msg}')
+    except urllib.error.URLError as e:
+        sys.exit(f'אין חיבור לשרת ({e.reason}). אולי הכתובת לא מותרת ברשת של הסביבה, או שאין מפתח.')
+
+
+def upload(path):
+    with open(path, 'rb') as f:
+        data = f.read()
+    if len(data) > 95 * 1024 * 1024:
+        sys.exit(f'{path}: גדול מ-95MB')
+    return request('PUT', '/upload', data, 'application/octet-stream')['key']
+
+
+def thumb_from(video):
+    out = os.path.join(tempfile.mkdtemp(), 'thumb.jpg')
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', '2', '-i', video, '-frames:v', '1',
+                    '-vf', 'scale=540:-2', '-q:v', '4', out], check=True)
+    return out
+
+
+def add(spec_path):
+    with open(spec_path, encoding='utf-8') as f:
+        item = json.load(f)
+    videos = item.get('videos') or []
+    if not videos:
+        sys.exit('אין סרטונים בפריט')
+    thumb = item.pop('thumb_path', None) or thumb_from(videos[0]['path'])
+    item['thumb'] = upload(thumb)
+    for v in videos:
+        v['key'] = upload(v.pop('path'))
+        v.setdefault('file', os.path.basename(v['key']))
+    if 'order' not in item:
+        lib = request('POST', '/get', {})
+        item['order'] = max([i['order'] for i in lib['items']] + [0]) + 1
+    r = request('POST', '/item', {'item': item})
+    print(f"נשמר: {r['item']['id']} ({len(r['item']['videos'])} סרטונים)")
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ''
+    if cmd == 'add' and len(sys.argv) == 3:
+        add(sys.argv[2])
+    elif cmd == 'get':
+        print(json.dumps(request('POST', '/get', {}), ensure_ascii=False, indent=1))
+    elif cmd == 'check':
+        r = request('POST', '/get', {})
+        print(f"מחובר ({r['role']}), {len(r['items'])} סרטונים בספרייה")
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == '__main__':
+    main()

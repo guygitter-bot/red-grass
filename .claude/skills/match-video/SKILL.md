@@ -66,14 +66,14 @@ $SK/scripts/render.sh en
 - לצרף טקסט לפוסט: שורה ראשונה שתופסת, 2–3 משפטים, השאלה לתגובות, 3–5 תגיות (#MUFC #PremierLeague...).
 
 ### 7. לשמור בספריית התוכן (כל סרטון, גם לא של משחק)
-כל סרטון שמסיימים נכנס ל"ספריית תוכן – We Love United": Artifact פרטי ב-claude.ai,
-slug `3688598c-5013-4d18-8df8-2f1a54b0d209` (https://claude.ai/artifact/7jZubGJaFJZenwUByn5YQ8). המשתמש רושם שם צפיות ולייקים.
-- `upload_asset` (כלי claude-artifacts): כל קובץ mp4 + תמונה ממוזערת (`ffmpeg -ss 2 -i X -frames:v 1 -vf scale=540:-2 thumb.jpg`).
-- `db_write` (op `set`) ל-`items/<YYYY-MM-DD>-<נושא>` עם: `title`, `topic` (נושא בעברית: "ניתוח משחק", "ברונו", "פוצ׳טינו"... –
-  אותו נושא = אותה מילה בדיוק), `kind`, `created`, `order` (גדול מהקודם), `thumb` (מזהה), `summary`,
-  `videos: [{label, asset, file}]`, `texts: [{label, text}]` (תיאור לטיקטוק / אינסטגרם, תגובה ראשונה, כותרת ותיאור ליוטיוב), `ai` (מה לסמן ב-AI).
-- **לא לגעת ב-`stats/*`** – שם הנתונים שהמשתמש רושם. לפני רעיון לסרטון חדש: `db_query` על `stats` ו-`items` כדי לראות איזה נושא הביא יותר צפיות.
-- אם אין גישה לכלי claude-artifacts (למשל במשימה המתוזמנת) – לכתוב בסוף הדיווח שהסרטון עוד לא בספרייה.
+כל סרטון שמסיימים נכנס ל**ספריית תוכן** (`content_library/`, https://sifriyat-tochen.pages.dev). המשתמש רושם שם צפיות ולייקים.
+- לכתוב `item.json` ב-scratchpad: `id` (`<YYYY-MM-DD>-<נושא באנגלית>`), `title`, `topic` (בעברית: "ניתוח משחק", "ברונו", "פוצ׳טינו"...
+  – אותו נושא = אותה מילה בדיוק), `kind`, `created`, `summary`, `videos: [{label, path, file}]` (נתיב מלא לכל mp4),
+  `texts: [{label, text}]` (תיאור לטיקטוק / אינסטגרם, תגובה ראשונה, כותרת ותיאור ליוטיוב), `ai` (מה לסמן ב-AI).
+- `python3 content_library/tools/library.py add item.json` (התמונה הממוזערת נלקחת מהסרטון לבד).
+- לפני רעיון לסרטון חדש: `library.py get` – איזה נושא הביא יותר צפיות.
+- אם הכלי מחזיר "אין חיבור" / 401 (אין מפתח או הכתובת חסומה) – לכתוב למשתמש שהסרטון עוד לא בספרייה, ושיש ליצור מפתח
+  בהגדרות של האפליקציה ולשמור אותו דרך `request_credential` (לא בצ'אט).
 
 ## מבנה match.json
 שדות ראשיים: `focus` (home/away – הקבוצה שלנו, צבע ההדגשה), `home` / `away` (`name`, `short` 3 אותיות, `color`, `crest`),

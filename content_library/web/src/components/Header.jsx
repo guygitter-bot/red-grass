@@ -1,0 +1,36 @@
+// הכותרת האדומה עם המספרים הגדולים
+import { fmt } from '../lib/format';
+import { isPosted, totalViews } from '../lib/model';
+
+export default function Header({ lib }) {
+  const posted = lib.items.filter((i) => isPosted(lib.stats[i.id])).length;
+  const views = lib.items.reduce((a, i) => a + totalViews(lib.stats[i.id]), 0);
+  const kpi = [
+    [lib.items.length, 'סרטונים'],
+    [posted, 'עלו לרשתות'],
+    [fmt(views), 'צפיות בסך הכול'],
+  ];
+  return (
+    <header className="bg-red text-white" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
+      <div className="max-w-5xl mx-auto px-4 pb-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-4xl font-extrabold leading-tight">ספריית תוכן</h1>
+            <p className="opacity-85 text-sm mt-1">כל הסרטונים, התיאורים והנתונים במקום אחד</p>
+          </div>
+          <a href="#/settings" aria-label="הגדרות" className="shrink-0 w-11 h-11 grid place-items-center rounded-full bg-black/15">
+            <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+          </a>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5 mt-4">
+          {kpi.map(([n, l]) => (
+            <div key={l} className="bg-black/20 rounded-xl px-3 py-2.5">
+              <b className="block text-2xl leading-tight">{n}</b>
+              <span className="text-xs opacity-90">{l}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </header>
+  );
+}
