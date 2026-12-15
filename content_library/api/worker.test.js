@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
-import { safeItem, safeStats, topicAverages } from './model.js';
+import { dayViews, safeItem, safeStats, topicAverages, totalViews } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
 function fakeEnv() {
@@ -173,4 +173,15 @@ test('מה עובד: ממוצע צפיות לנושא, רק סרטונים שע�
 
 test('המבנה זהה בשרת ובאפליקציה', () => {
   assert.equal(readFileSync(new URL('./model.js', import.meta.url), 'utf8'), readFileSync(new URL('../web/src/lib/model.js', import.meta.url), 'utf8'));
+});
+
+test('אחרי יום ואחרי שבוע: נשמרים בנפרד, וסרטון בלי "שבוע" נספר לפי "יום"', () => {
+  const s = safeStats({ tiktok: { views: 900, day1: { views: '300', likes: 20 } }, youtube: { day1: { views: 50 } } });
+  assert.equal(s.tiktok.day1.views, 300);
+  assert.equal(s.tiktok.day1.likes, 20);
+  assert.equal(s.instagram.day1.views, null);
+  assert.equal(totalViews(s), 950);
+  assert.equal(dayViews(s), 350);
+  // נתון ישן בלי day1
+  assert.equal(safeStats({ tiktok: { views: 5 } }).tiktok.day1.views, null);
 });
