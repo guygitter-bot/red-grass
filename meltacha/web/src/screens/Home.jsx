@@ -8,12 +8,12 @@ import { categoryCounts, sortOutfits, sortItems, shortDate, itemPhoto, statOf } 
 function Empty() {
   return (
     <section className="grid min-h-[70dvh] lg:grid-cols-2">
-      <div className="flex flex-col justify-center bg-primary px-6 py-16 text-primary-ink lg:px-16">
+      <div className="bg-spectrum flex flex-col justify-center px-6 py-16 lg:px-16">
         <h1 className="display text-[4.5rem] sm:text-[6rem]">הארון מתחיל בתמונה אחת</h1>
         <p className="mt-5 max-w-md text-lg font-light opacity-80">
           מצלמים את מה שלבשת היום, כותבים מה זה, והאפליקציה מורידה את הטלפון מהיד, מזהה כל פריט ומכניסה אותו לקטלוג.
         </p>
-        <a href="#/new" className="btn mt-10 self-start border-primary-ink bg-primary-ink text-primary hover:opacity-85">
+        <a href="#/new" className="btn mt-10 self-start border-snow bg-snow text-violet hover:opacity-90">
           <Icon name="camera" size={20} />להוסיף את הלוק הראשון
         </a>
       </div>
@@ -24,7 +24,7 @@ function Empty() {
           ['קטלוג', 'כל בגד נכנס לארון כמו מוצר בחנות.'],
           ['סטים', 'מבקשים לוק לערב, לעבודה או לגשם – והסטייליסט מרכיב מהארון.'],
         ].map(([t, d]) => (
-          <li key={t} className="border-t border-line pt-4">
+          <li key={t} className="border-t-2 border-line pt-4 first:border-magenta">
             <p className="text-lg font-medium">{t}</p>
             <p className="mt-1 text-muted">{d}</p>
           </li>
@@ -38,7 +38,10 @@ function Rail({ title, href, linkText, children }) {
   return (
     <section className="mt-16 lg:mt-24">
       <Wrap className="mb-6 flex items-end justify-between gap-4">
-        <h2 className="display text-[2.75rem] lg:text-[3.75rem]">{title}</h2>
+        <div>
+          <h2 className="display text-[2.75rem] lg:text-[3.75rem]">{title}</h2>
+          <span className="rule-spectrum mt-1 block w-12" aria-hidden="true" />
+        </div>
         {href && <a href={href} className="pb-2 text-[0.9375rem] underline underline-offset-[6px] decoration-1 hover:opacity-70">{linkText}</a>}
       </Wrap>
       <Wrap>{children}</Wrap>
@@ -72,6 +75,7 @@ export default function Home({ items, outfits, stats, loaded, loadError }) {
         </a>
         <div className="flex flex-col justify-end px-4 py-8 lg:px-14 lg:py-16">
           <h1 className="display text-[4.25rem] lg:text-[7rem]">הלוק האחרון</h1>
+          <span className="rule-spectrum mt-3 block w-24" aria-hidden="true" />
           <p className="mt-3 text-muted num">{shortDate(latest.date)}{latest.occasion ? ` · ${latest.occasion}` : ''}</p>
           {latest.compliments[0]?.text && (
             <p className="mt-4 max-w-md text-xl font-light">״{latest.compliments[0].text}״</p>

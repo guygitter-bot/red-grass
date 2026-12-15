@@ -1,21 +1,27 @@
 @import "tailwindcss";
 
-/* מלתחה – בהשראת חנויות אופנה: לבן נקי, דיו שחור, קווים דקים, תמונות גדולות בפורמט 3:4.
+/* מלתחה – מבנה של חנות אופנה (תמונות 3:4, קווים דקים, כפתורים חדים) בצבעים חיים:
+   ספקטרום זוהר – סגול חשמלי, מג'נטה-ורוד, כתום וזהב (כמו אור שעובר דרך בד).
    כל הצבעים כאן; במצב לילה (לפי המכשיר) מחליפים רק אותם.
    page = רקע, card = משטחים, ink = טקסט, muted = טקסט משני, line = קווים דקים,
-   stone = רקע לתמונה שעוד נטענת, primary = כפתור ראשי (שחור / לבן בלילה), tag = מחמאות (אדום של תווית מבצע) */
+   stone = רקע לתמונה שעוד נטענת, primary = כפתור ראשי (סגול), tag = מחמאות (ורוד חם),
+   snow = לבן קבוע לטקסט / כפתור על הספקטרום (גם בלילה) */
 @theme {
-  --color-page: #ffffff;
+  --color-page: #fffaf6;
   --color-card: #ffffff;
-  --color-ink: #111111;
-  --color-muted: #6b6966;
-  --color-line: #e6e3df;
-  --color-stone: #f2f0ed;
-  --color-primary: #111111;
+  --color-ink: #1a1033;
+  --color-muted: #6a6183;
+  --color-line: #ece3ef;
+  --color-stone: #f4edf8;
+  --color-primary: #5a2be0;
   --color-primary-ink: #ffffff;
-  --color-tag: #b3261e;
+  --color-tag: #e8246f;
   --color-tag-ink: #ffffff;
-  --color-bad: #b3261e;
+  --color-bad: #c81e4b;
+  --color-snow: #ffffff;
+  --color-violet: #5a2be0;
+  --color-magenta: #e8246f;
+  --color-sunset: #ff6a1f;
   --font-sans: "Heebo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --font-display: "Karantina", "Heebo", system-ui, sans-serif;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -24,18 +30,32 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --color-page: #0e0e0e;
-    --color-card: #161616;
-    --color-ink: #f3f1ee;
-    --color-muted: #a29f9a;
-    --color-line: #2a2928;
-    --color-stone: #1c1b1a;
-    --color-primary: #f3f1ee;
-    --color-primary-ink: #0e0e0e;
-    --color-tag: #ff6b5e;
-    --color-tag-ink: #0e0e0e;
-    --color-bad: #ff8a7f;
+    --color-page: #0d0a1a;
+    --color-card: #161129;
+    --color-ink: #f6f1ff;
+    --color-muted: #aaa1c9;
+    --color-line: #2b2449;
+    --color-stone: #1c1636;
+    --color-primary: #a98bff;
+    --color-primary-ink: #0d0a1a;
+    --color-tag: #ff5c96;
+    --color-tag-ink: #0d0a1a;
+    --color-bad: #ff7d9c;
   }
+}
+
+/* הספקטרום: מתחיל בסגול בצד ימין-למעלה (שם הטקסט בעברית), ונגמר בכתום-זהב משמאל-למטה,
+   עם זוהר זהב עדין בפינה – כמו ההשראה שהמשתמש שלח */
+.bg-spectrum {
+  background:
+    radial-gradient(120% 90% at 8% 100%, rgb(255 196 61 / 0.55), transparent 55%),
+    linear-gradient(245deg, #2a1a9e 0%, #5a2be0 28%, #b02aa8 50%, #e8246f 68%, #ff5a2a 88%, #ff7a1f 100%);
+  color: var(--color-snow);
+}
+/* קו ספקטרום דק (מתחת לכותרות ולתפריט הפעיל) */
+.rule-spectrum {
+  height: 3px;
+  background: linear-gradient(270deg, #5a2be0, #e8246f 55%, #ff7a1f);
 }
 
 html {
@@ -53,12 +73,12 @@ body {
 }
 
 ::selection {
-  background: var(--color-ink);
-  color: var(--color-page);
+  background: var(--color-tag);
+  color: var(--color-tag-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -137,7 +157,7 @@ body {
 }
 .field:focus {
   outline: none;
-  border-bottom-color: var(--color-ink);
+  border-bottom-color: var(--color-primary);
 }
 .field::placeholder {
   color: var(--color-muted);
