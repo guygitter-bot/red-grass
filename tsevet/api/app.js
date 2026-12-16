@@ -26,6 +26,7 @@ import { approveRender, cancelRender, renderView } from './render.js';
 import { approveSkill, declineSkill } from './maagar.js';
 import { BUDGETS, MAX_SCHEDULES, cleanSchedule, nextRun } from './schedule.js';
 import { pushAll, subscribe, unsubscribe, vapidKeys } from './notify.js';
+import { doorStatus, newDoorKey, removeDoorKey } from './door.js';
 
 const { fail } = auth;
 export const APP_PREFIX = 'h:app:';
@@ -476,6 +477,13 @@ export async function handleApp(t, path, body, headers, origin) {
       return saveMetaApp(t, body);
     case '/app/meta/start':
       return startMeta(t, origin);
+    // הדלת ל-Claude: מפתח שיכול רק ליצור כרטיס פוסט שמחכה לאישור (door.js)
+    case '/app/door/status':
+      return doorStatus(storage);
+    case '/app/door/new':
+      return newDoorKey(storage);
+    case '/app/door/remove':
+      return removeDoorKey(storage);
     case '/app/meta/disconnect':
       return disconnectMeta(t);
     // קריינות / מוזיקה (ElevenLabs): רק אחרי אישור (audio.js)

@@ -1877,3 +1877,71 @@ test('social: pages chosen one by one (empty /me/accounts) are found from the to
   assert.deepEqual(status.pages, [{ id: '111', name: 'mat-kon', ig: { username: 'matkon' } }]);
   assert.equal(meta.find((c) => c.path === '/debug_token').query.access_token, `12345678|${'a'.repeat(32)}`);
 });
+
+test('door: an outside key only uploads and proposes a card; it can never approve, and posting waits for the owner', async () => {
+  const meta = [];
+  const { env } = setupEnv({ replies: [] }, { FETCH: fakeMeta(meta) });
+  const token = await signIn(env);
+  await call(env, '/app/meta/app', { appId: '12345678', secret: 'a'.repeat(32) }, token);
+  const { url } = (await call(env, '/app/meta/start', {}, token)).data;
+  await worker.fetch(new Request(`${API}/meta/callback?code=c&state=${new URL(url).searchParams.get('state')}`), env);
+
+  const door = (path, { method = 'POST', key, body, type, bytes } = {}) => worker.fetch(new Request(`${API}${path}${type ? `?type=${encodeURIComponent(type)}&name=v.mp4` : ''}`, {
+    method,
+    headers: { authorization: `Bearer ${key}`, ...(bytes ? { 'content-length': String(bytes.length) } : { 'content-type': 'application/json' }) },
+    body: bytes || JSON.stringify(body || {}),
+    ...(bytes ? { duplex: 'half' } : {}),
+  }), env).then(async (r) => ({ status: r.status, data: await r.json() }));
+
+  // בלי מפתח / מפתח שגוי – נדחה
+  assert.equal((await door('/door/post', { key: '' })).status, 401);
+  assert.equal((await door('/door/post', { key: 'door_x' })).status, 401);
+  assert.deepEqual((await call(env, '/app/door/status', {}, token)).data, { exists: false, at: 0 });
+  const old = (await call(env, '/app/door/new', {}, token)).data.key;
+  const { key } = (await call(env, '/app/door/new', {}, token)).data;
+  assert.match(key, /^door_[0-9a-f]{48}$/);
+  const status = (await call(env, '/app/door/status', {}, token)).data;
+  assert.equal(status.exists, true);
+  assert.equal(JSON.stringify(status).includes(key), false);
+  // מפתח שהוחלף מפסיק לעבוד
+  assert.equal((await door('/door/post', { key: old })).status, 401);
+  // מפתח הדלת לא נכנס לאפליקציה – גם לא עם כתובת מותרת
+  assert.equal((await call(env, '/app/auth', {}, key)).status, 401);
+  assert.equal((await call(env, '/app/social/approve', { id: 'x' }, key)).status, 401);
+  assert.equal((await call(env, '/app/door/new', {}, key)).status, 401);
+
+  // העלאה: רק תמונה / סרטון
+  const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal((await door('/door/upload', { method: 'PUT', key, type: 'audio/mpeg', bytes })).status, 415);
+  const up = await door('/door/upload', { method: 'PUT', key, type: 'video/mp4', bytes });
+  assert.equal(up.status, 200);
+  // כרטיס לא תקין – הודעה ברורה, בלי שיחה חדשה
+  const bad = await door('/door/post', { key, body: { file: up.data.id, text: 'x', kind: 'post' } });
+  assert.equal(bad.status, 400);
+  assert.equal((await call(env, '/app/team', {}, token)).data.convs?.some?.((c) => c.title === '📱 העלאות') || false, false);
+
+  const ok = await door('/door/post', { key, body: { file: up.data.id, text: 'Time or sack?', kind: 'reel', key: 'door_fake' } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.status, 'proposed');
+  // כרטיס בשיחה "📱 העלאות", ושום דבר לא פורסם
+  const { data } = await call(env, '/app/conv', { id: ok.data.conv }, token);
+  const card = data.messages.at(-1).posts[0];
+  assert.equal(card.status, 'proposed');
+  assert.deepEqual(card.targets, ['instagram', 'facebook']);
+  assert.equal(meta.some((c) => c.method === 'POST' && /\/(111|999)\//.test(c.path)), false);
+  // כרטיס שני נכנס לאותה שיחה
+  const again = await door('/door/post', { key, body: { file: up.data.id, text: 'two', kind: 'reel', targets: ['facebook'] } });
+  assert.equal(again.data.conv, ok.data.conv);
+
+  // רק הבעלים מאשר – ואז מתפרסם
+  assert.equal((await call(env, '/app/social/approve', { id: card.id }, token)).status, 200);
+  for (let i = 0; i < 4; i++) await env.team.alarm();
+  assert.equal(meta.some((c) => c.path === '/999/media_publish'), true);
+
+  // תקרה יומית
+  env.DAILY_DOOR = '2';
+  assert.equal((await door('/door/post', { key, body: { file: up.data.id, text: 'three', kind: 'reel' } })).status, 429);
+  // הסרת המפתח
+  await call(env, '/app/door/remove', {}, token);
+  assert.equal((await door('/door/post', { key })).status, 401);
+});

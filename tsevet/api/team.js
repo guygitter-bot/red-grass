@@ -34,6 +34,7 @@ import { designSkills } from './design.js';
 import { FIND_SKILLS } from './findskills.js';
 import { DEFAULT_BUDGET, isDue, nextOf } from './schedule.js';
 import { notifyOwner } from './notify.js';
+import { checkDoor, doorPost } from './door.js';
 import { renderDone, renderFail, renderInput, renderJob, startRender } from './render.js';
 import { botIdOf, downloadImage, send, tokenOf, typing } from './telegram.js';
 
@@ -143,6 +144,11 @@ export class Team {
       // חיבור לפייסבוק ואינסטגרם: Meta חוזרת עם קוד (meta.js)
       case '/internal/meta-finish':
         return finishMeta(this, body);
+      // הדלת: Claude שולח כרטיס פוסט שמחכה לאישור (door.js)
+      case '/internal/door-check':
+        return checkDoor(storage, body.key);
+      case '/internal/door-post':
+        return doorPost(this, body);
       case '/internal/site-job':
         return siteJob(storage, body.id);
       case '/internal/site-input':
