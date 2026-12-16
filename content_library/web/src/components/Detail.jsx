@@ -44,7 +44,7 @@ function CopyBox({ label, text }) {
 const toForm = (s) => {
   const f = { notes: s.notes };
   for (const [p] of PLATFORMS) {
-    f[p] = { posted: s[p].posted, day1: {} };
+    f[p] = { posted: s[p].posted, time: s[p].time, day1: {} };
     for (const c of COUNTS) {
       f[p][c] = s[p][c] ?? '';
       f[p].day1[c] = s[p].day1[c] ?? '';
@@ -84,7 +84,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
     for (const [p] of PLATFORMS) {
       next[p] = { ...form[p] };
       const changed =
-        ['posted', ...COUNTS].some((c) => String(form[p][c] ?? '') !== String(base[p][c] ?? '')) ||
+        ['posted', 'time', ...COUNTS].some((c) => String(form[p][c] ?? '') !== String(base[p][c] ?? '')) ||
         COUNTS.some((c) => String(form[p].day1[c] ?? '') !== String(base[p].day1[c] ?? ''));
       next[p].updated = changed ? today() : base[p].updated;
     }
@@ -137,7 +137,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
       )}
 
       <h2 className="text-xl font-bold mt-7 mb-1">איך זה הלך</h2>
-      <p className="text-sm text-muted mb-2.5">לרשום פעמיים: 24 שעות אחרי שעלה, ושוב אחרי שבוע (אז רוב הסרטונים כבר מפסיקים לגדול).</p>
+      <p className="text-sm text-muted mb-2.5">לרשום פעמיים: 24 שעות אחרי שעלה, ושוב אחרי שבוע (אז רוב הסרטונים כבר מפסיקים לגדול). שעת העלייה – לפי שעון ישראל.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PLATFORMS.map(([p, name]) => (
           <div key={p} className="bg-card border border-line rounded-2xl p-3.5">
@@ -145,6 +145,10 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
             <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
               <span className="text-sm">תאריך עלייה</span>
               <input type="date" value={form[p].posted ?? ''} onChange={(e) => set(p, 'posted', e.target.value)} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+            </label>
+            <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
+              <span className="text-sm">שעת עלייה</span>
+              <input type="time" value={form[p].time ?? ''} onChange={(e) => set(p, 'time', e.target.value)} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
             </label>
             <div className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center text-xs text-muted font-semibold">
               <span />

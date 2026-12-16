@@ -185,3 +185,9 @@ test('אחרי יום ואחרי שבוע: נשמרים בנפרד, וסרטון
   // נתון ישן בלי day1
   assert.equal(safeStats({ tiktok: { views: 5 } }).tiktok.day1.views, null);
 });
+
+test('שעת עלייה: רק HH:MM תקינה, ישן בלי שעה עובד', () => {
+  assert.equal(safeStats({ tiktok: { time: '20:30' } }).tiktok.time, '20:30');
+  assert.equal(safeStats({ tiktok: { time: '25:00' } }).tiktok.time, '');
+  assert.equal(safeStats({ tiktok: { posted: '2026-12-15' } }).tiktok.time, '');
+});
