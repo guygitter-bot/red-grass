@@ -3,7 +3,7 @@
 // פריט (נכתב על ידי Claude): { id, title, topic, kind, created, order, thumb, summary,
 //   videos: [{ label, key, file }], texts: [{ label, text }], ai }
 // מספרים (נכתבים על ידי המשתמש), בנפרד מהפריט – כדי שעדכון של פריט לא ימחק אותם:
-//   { tiktok: { posted, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
+//   { tiktok: { posted, time, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
 //   views/likes/... = אחרי שבוע (או המספר האחרון שנרשם); day1 = אחרי 24 שעות. נתונים ישנים בלי day1 – ממשיכים לעבוד.
 
 export const PLATFORMS = [
@@ -19,6 +19,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
 const date = (v) => (DATE_RE.test(String(v ?? '')) ? String(v) : '');
+// שעת עלייה (שעון ישראל), למשל 20:30 – או ריק
+const hhmm = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v ?? '')) ? String(v) : '');
 const key = (v) => (KEY_RE.test(String(v ?? '')) ? String(v) : '');
 const count = (v) => {
   if (v === null || v === undefined || v === '') return null;
@@ -57,7 +59,7 @@ export function safeStats(raw) {
   for (const [p] of PLATFORMS) {
     const s = r[p] && typeof r[p] === 'object' ? r[p] : {};
     const d = s.day1 && typeof s.day1 === 'object' ? s.day1 : {};
-    out[p] = { posted: date(s.posted), updated: date(s.updated), day1: {} };
+    out[p] = { posted: date(s.posted), time: hhmm(s.time), updated: date(s.updated), day1: {} };
     for (const c of COUNTS) {
       out[p][c] = count(s[c]);
       out[p].day1[c] = count(d[c]);
