@@ -159,10 +159,15 @@ async function upload(request, env, url, reply) {
   if (!env.FILES) return reply(503, { error: 'אחסון הקבצים לא מוגדר' });
   const auth = await call(env, '/app/auth', {}, request);
   if (auth.status !== 200) return reply(auth.status, auth.data);
+  return store(request, env, url, reply);
+}
+
+// שמירת הקובץ ב-R2 + רישום (אחרי שמי שמעלה כבר נבדק). kinds = אילו סוגים מותר
+async function store(request, env, url, reply, kinds = null) {
   const q = url.searchParams;
   const type = String(q.get('type') || '').toLowerCase().slice(0, 80);
   const kind = kindOf(type);
-  if (!kind) return reply(415, { error: 'אפשר להעלות תמונה, סרטון, שיר או מסמך' });
+  if (!kind || (kinds && !kinds.includes(kind))) return reply(415, { error: kinds ? 'אפשר להעלות רק תמונה או סרטון' : 'אפשר להעלות תמונה, סרטון, שיר או מסמך' });
   const max = MAX_BYTES[kind];
   const mb = Math.round(max / 1024 / 1024);
   const declared = Number(request.headers.get('content-length'));
@@ -183,6 +188,32 @@ async function upload(request, env, url, reply) {
   }
   const f = saved.data;
   return reply(200, { id: f.id, kind: f.kind, name: f.name, size: f.size, dur: f.dur, w: f.w, h: f.h });
+}
+
+// 🚪 הדלת (door.js): Claude מעלה סרטון / תמונה ויוצר כרטיס פוסט שמחכה לאישור הבעלים. מזדהה במפתח הדלת
+// (נוצר בהגדרות). המפתח לא עובר בדיקה של /app – הוא לא יכול לאשר, לבטל או לקרוא שום דבר אחר
+async function door(request, env, url) {
+  const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const check = await call(env, '/internal/door-check', { key });
+  if (check.status !== 200) return json(401, { error: 'מפתח לא תקין' });
+  const route = `${request.method} ${url.pathname}`;
+  if (route === 'PUT /door/upload') {
+    if (!env.FILES) return json(503, { error: 'אחסון הקבצים לא מוגדר' });
+    return store(request, env, url, json, ['image', 'video']);
+  }
+  if (route === 'POST /door/post') {
+    const text = await request.text();
+    if (text.length > MAX_BODY) return json(413, { error: 'גדול מדי' });
+    let body = {};
+    try {
+      body = JSON.parse(text || '{}');
+    } catch {
+      return json(400, { error: 'בקשה לא תקינה' });
+    }
+    const r = await call(env, '/internal/door-post', { ...body, key });
+    return json(r.status, r.data);
+  }
+  return json(404, { error: 'not found' });
 }
 
 // ה-workflow של עריכת הווידאו (tsevet-render.yml). מזדהה עם הטוקן של GitHub שיש גם לשרת
@@ -290,6 +321,7 @@ export default {
     if (pathname.startsWith('/site/')) return site(request, env, url);
     if (pathname === '/meta/callback' && request.method === 'GET') return metaCallback(request, env, url);
     if (pathname.startsWith('/render/')) return render(request, env, url);
+    if (pathname.startsWith('/door/')) return door(request, env, url);
     if (pathname.startsWith('/dev/')) return dev(request, env, url);
     if (request.method === 'GET' && pathname === '/') return new Response('צוות 🤖');
     if (request.method !== 'POST') return json(405, { error: 'method' });

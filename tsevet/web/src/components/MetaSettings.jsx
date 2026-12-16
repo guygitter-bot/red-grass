@@ -69,6 +69,7 @@ export default function MetaSettings() {
             ))}
           </ul>
           <p className="text-xs text-muted">📱 סושיאל יכול להציע פוסטים ורילס, וכל אחד עולה רק אחרי שתאשר בכרטיס בשיחה.</p>
+          <DoorKey />
           <div className="flex flex-wrap gap-2">
             <Button kind="ghost" disabled={busy} onClick={connect}>
               לחבר מחדש / עמוד אחר
@@ -125,6 +126,60 @@ export default function MetaSettings() {
         </form>
       )}
       {msg && <p className="text-bad">{msg}</p>}
+    </div>
+  );
+}
+
+// 🚪 מפתח הדלת: Claude (המשימה היומית) שולח איתו כרטיסי פוסט מוכנים לשיחה "📱 העלאות". המפתח רק יוצר כרטיס –
+// שום דבר לא עולה בלי "לאשר". מוצג פעם אחת בלבד, ונשמר בסביבה של Claude (לא בצ'אט)
+function DoorKey() {
+  const [s, setS] = useState(null);
+  const [key, setKey] = useState('');
+  const [copied, setCopied] = useState(false);
+  const load = () => api('/app/door/status', {}).then(setS).catch(() => setS({ exists: false }));
+  useEffect(() => {
+    load();
+  }, []);
+  const create = async () => {
+    if (s?.exists && !confirm('ליצור מפתח חדש? המפתח הקודם יפסיק לעבוד.')) return;
+    const r = await api('/app/door/new', {});
+    setKey(r.key);
+    setCopied(false);
+    load();
+  };
+  const remove = async () => {
+    if (!confirm('למחוק את המפתח? Claude לא יוכל לשלוח כרטיסים עד שתיצור חדש.')) return;
+    await api('/app/door/remove', {}).catch(() => {});
+    setKey('');
+    load();
+  };
+  if (!s) return null;
+  return (
+    <div className="space-y-2 rounded-lg bg-soft p-3">
+      <p className="font-medium">🚪 מפתח ל-Claude (פוסטים מוכנים)</p>
+      <p className="text-xs text-muted">
+        Claude שולח סרטון וכיתוב מוכנים לשיחה "📱 העלאות" ואתה מקבל התראה. שום דבר לא עולה עד שתלחץ "לאשר" בכרטיס.
+      </p>
+      {key ? (
+        <div className="space-y-2">
+          <button type="button" onClick={() => copyText(key).then(() => setCopied(true))} className="flex w-full items-center justify-between gap-2 rounded bg-card px-2 py-1.5 font-mono text-[11px] text-ink" dir="ltr">
+            <span className="truncate">{key}</span> <Copy size={12} />
+          </button>
+          <p className="text-xs text-muted">{copied ? 'הועתק ✓ ' : ''}מוצג פעם אחת בלבד. להדביק רק בחלון המאובטח ש-Claude פותח – לא בצ'אט.</p>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">{s.exists ? `יש מפתח פעיל (נוצר ${new Date(s.at).toLocaleDateString('he-IL')}).` : 'עוד אין מפתח.'}</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button kind="ghost" onClick={create}>
+          {s.exists ? 'מפתח חדש' : 'ליצור מפתח'}
+        </Button>
+        {s.exists && (
+          <Button kind="ghost" onClick={remove}>
+            למחוק
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
