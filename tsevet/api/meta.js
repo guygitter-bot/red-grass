@@ -95,14 +95,36 @@ export async function finishMeta(t, { code, state, origin }) {
   if (!app?.secret) throw fail(400, 'חסרים פרטי האפליקציה של Meta');
   const short = await graph(env, 'GET', '/oauth/access_token', { client_id: app.appId, client_secret: app.secret, redirect_uri: callbackUrl(origin), code });
   const long = await graph(env, 'GET', '/oauth/access_token', { grant_type: 'fb_exchange_token', client_id: app.appId, client_secret: app.secret, fb_exchange_token: short.access_token });
-  const accounts = await graph(env, 'GET', '/me/accounts', { fields: 'id,name,access_token,instagram_business_account{id,username}', limit: 50, access_token: long.access_token });
-  const pages = (accounts.data || []).map((p) => ({
+  const fields = 'id,name,access_token,instagram_business_account{id,username}';
+  const accounts = await graph(env, 'GET', '/me/accounts', { fields, limit: 50, access_token: long.access_token });
+  let list = accounts.data || [];
+  // כשמסמנים רק עמודים מסוימים ("current Pages only"), /me/accounts חוזר לפעמים ריק –
+  // אז קוראים את העמודים שאושרו מתוך ההרשאות של הטוקן (granular_scopes) ומבקשים כל עמוד ישירות
+  if (!list.length) list = await grantedPages(env, app, long.access_token, fields);
+  const pages = list.map((p) => ({
     id: String(p.id), name: String(p.name || ''), token: p.access_token,
     ig: p.instagram_business_account ? { id: String(p.instagram_business_account.id), username: String(p.instagram_business_account.username || '') } : null,
   }));
   if (!pages.length) throw fail(400, 'לא נבחר אף עמוד פייסבוק. אפשר לנסות שוב ולסמן את העמוד.');
   await storage.put('meta:conn', { pages, at: Date.now() });
   return { ok: true, pages: pages.length };
+}
+
+// העמודים שאושרו לטוקן, לפי ההרשאות לעמודים (pages_*) – גיבוי ל-/me/accounts
+const PAGE_SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement'];
+async function grantedPages(env, app, userToken, fields) {
+  const dbg = await graph(env, 'GET', '/debug_token', { input_token: userToken, access_token: `${app.appId}|${app.secret}` });
+  const ids = new Set();
+  for (const g of dbg.data?.granular_scopes || []) {
+    if (PAGE_SCOPES.includes(g.scope)) for (const id of g.target_ids || []) ids.add(String(id));
+  }
+  const out = [];
+  for (const id of [...ids].slice(0, 50)) {
+    if (!/^\d{3,30}$/.test(id)) continue;
+    const p = await graph(env, 'GET', `/${id}`, { fields, access_token: userToken }).catch(() => null);
+    if (p?.access_token) out.push(p);
+  }
+  return out;
 }
 
 export async function disconnectMeta(t) {

@@ -1580,7 +1580,7 @@ test('creative publishes a landing page to its own pages.dev site, only after ap
 });
 
 // ---------- סושיאל: חיבור לפייסבוק ואינסטגרם ופרסום באישור ----------
-function fakeMeta(calls, { reelStatus = ['IN_PROGRESS', 'FINISHED'] } = {}) {
+function fakeMeta(calls, { reelStatus = ['IN_PROGRESS', 'FINISHED'], emptyAccounts = false } = {}) {
   const statuses = [...reelStatus];
   return async (url, init = {}) => {
     const u = new URL(url);
@@ -1588,6 +1588,9 @@ function fakeMeta(calls, { reelStatus = ['IN_PROGRESS', 'FINISHED'] } = {}) {
     calls.push({ path: u.pathname, method: init.method || 'GET', query: Object.fromEntries(u.searchParams), body });
     const ok = (x) => new Response(JSON.stringify(x));
     if (u.pathname === '/oauth/access_token') return ok({ access_token: u.searchParams.get('grant_type') ? 'LONG' : 'SHORT' });
+    if (u.pathname === '/me/accounts' && emptyAccounts) return ok({ data: [] });
+    if (u.pathname === '/debug_token') return ok({ data: { granular_scopes: [{ scope: 'pages_show_list', target_ids: ['111'] }, { scope: 'instagram_basic', target_ids: ['999'] }] } });
+    if (u.pathname === '/111' && u.searchParams.get('fields')) return ok({ id: '111', name: 'mat-kon', access_token: 'PAGE', instagram_business_account: { id: '999', username: 'matkon' } });
     if (u.pathname === '/me/accounts') return ok({ data: [{ id: '111', name: 'mat-kon', access_token: 'PAGE', instagram_business_account: { id: '999', username: 'matkon' } }] });
     if (u.pathname === '/111/feed') return ok({ id: '111_5' });
     if (u.pathname === '/111/photos') return ok({ id: '7', post_id: '111_7' });
@@ -1860,4 +1863,17 @@ test('office: a bot that handed work over shows as visiting the busy bot', async
   assert.equal(by.travel.busy, true);
   assert.equal(by.travel.from, undefined);
   assert.equal(by.creative.from, undefined);
+});
+
+test('social: pages chosen one by one (empty /me/accounts) are found from the token grants', async () => {
+  const meta = [];
+  const { env } = setupEnv({ replies: [] }, { FETCH: fakeMeta(meta, { emptyAccounts: true }) });
+  const token = await signIn(env);
+  await call(env, '/app/meta/app', { appId: '12345678', secret: 'a'.repeat(32) }, token);
+  const { url } = (await call(env, '/app/meta/start', {}, token)).data;
+  const back = await worker.fetch(new Request(`${API}/meta/callback?code=c&state=${new URL(url).searchParams.get('state')}`), env);
+  assert.equal(back.status, 302);
+  const status = (await call(env, '/app/meta/status', {}, token)).data;
+  assert.deepEqual(status.pages, [{ id: '111', name: 'mat-kon', ig: { username: 'matkon' } }]);
+  assert.equal(meta.find((c) => c.path === '/debug_token').query.access_token, `12345678|${'a'.repeat(32)}`);
 });
