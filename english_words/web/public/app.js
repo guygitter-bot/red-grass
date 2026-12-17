@@ -2,7 +2,8 @@ import { WORDS } from './words.js';
 import { SENTENCES } from './sentences.js';
 import { report, flush, kidName, setKidName } from './report.js';
 import { saidWord, percent, passed, PASS } from './match.js';
-import { build, SECTIONS, MODE_TITLES } from './exam.js';
+import { build, SECTIONS, MODE_TITLES, LINKS } from './exam.js';
+import { buildJ2, J2_WORDS, J2_SECTIONS, J2_TITLES, J2_LINKS, J2_ME, J2_MODES } from './jet2.js';
 
 const $ = (id) => document.getElementById(id);
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -15,8 +16,25 @@ function save(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* מצב פרטי */ }
 }
 
-let learned = load('ew-learned', {});
-let stars = load('ew-stars', 0);
+// כל מבחן – עולם נפרד: מילים, תרגולים, כוכבים ומה שנלמד. סוגי התרגול של מבחן 2 מתחילים ב-"j2-"
+const TESTS = [
+  {
+    id: 't2', name: '📗 מבחן 26.12', sub: 'יחידה 1 (JET 2) – בית ספר, משפחה ופרטים עליי', isNew: true,
+    words: J2_WORDS, wordsMode: 'j2-words', wordsTitle: 'פירוש מילים', sentMode: null, sections: J2_SECTIONS, examMode: 'j2-exam',
+    links: J2_LINKS, me: true, starsKey: 'ew2-stars', learnedKey: 'ew2-learned', modes: J2_MODES,
+  },
+  {
+    id: 't1', name: '📘 מבחן 2.11', sub: 'אותיות, 35 מילים ומשפטים קצרים',
+    words: WORDS, wordsMode: 'words', wordsTitle: 'שלב 1 – מילים', sentMode: 'sentences', sections: SECTIONS, examMode: 'exam',
+    links: LINKS, me: false, starsKey: 'ew-stars', learnedKey: 'ew-learned',
+    modes: ['words', 'sentences', ...SECTIONS.map((x) => x.mode), 'exam'],
+  },
+];
+const TITLES = { ...MODE_TITLES, ...J2_TITLES };
+const buildFor = (m, opts) => (m.startsWith('j2-') ? buildJ2(m, opts) : build(m, opts));
+let test = TESTS[0];
+let learned = load(test.learnedKey, {});
+let stars = load(test.starsKey, 0);
 // שלב 2 נפתח אחרי 80% במילים; התוצאה הכי טובה נשמרת לכל סוג תרגול
 let best = load('ew-best', {});
 let mode = 'words';
@@ -55,14 +73,9 @@ function setPic(el, pic) {
   else el.textContent = pic || '';
 }
 
-// ---- מסך הבית ----
-function showHome() {
+// ---- בחירת מבחן ----
+function showTests() {
   stopListening();
-  const n = WORDS.filter((w) => learned[w.en]).length;
-  $('count').textContent = `למדתי ${n} מתוך ${WORDS.length} מילים`;
-  $('homeStars').textContent = `⭐ ${stars}`;
-  $('homeBar').style.width = `${(n / WORDS.length) * 100}%`;
-  $('start').textContent = resumeText('words') ? `▶ ממשיכים מאיפה שעצרנו (${resumeText('words')})` : best.words >= PASS ? '🎤 עוד סיבוב מילים' : '🎤 מתחילים!';
   // שם הילד – כדי שבניהול יראו של מי התוצאות
   const name = kidName();
   $('nameCard').classList.toggle('hidden', !!name);
@@ -75,7 +88,41 @@ function showHome() {
     change.onclick = () => { $('nameInput').value = name; $('nameCard').classList.remove('hidden'); $('hello').classList.add('hidden'); };
     $('hello').append(change);
   }
-  $('wordsBest').textContent = best.words ? `התוצאה הכי טובה: ${best.words}%` : `צריך לצדוק ב-${PASS}% מהמילים כדי לעבור לשלב 2`;
+  $('testList').innerHTML = '';
+  for (const t of TESTS) {
+    const b = document.createElement('button');
+    b.className = `test-card${t.isNew ? ' new' : ''}`;
+    const score = best[t.examMode] ? `<em>מבחן לדוגמה: ${best[t.examMode]}%${best[t.examMode] >= PASS ? ' 🎓' : ''}</em>` : '';
+    b.innerHTML = `<b>${t.name}</b><small>${t.sub}</small>${score}`;
+    b.onclick = () => openTest(t);
+    $('testList').appendChild(b);
+  }
+  show('tests');
+}
+
+function openTest(t) {
+  test = t;
+  learned = load(test.learnedKey, {});
+  stars = load(test.starsKey, 0);
+  save('ew-test', t.id);
+  showHome();
+}
+
+// ---- מסך הבית של מבחן ----
+function showHome() {
+  stopListening();
+  const W = test.words;
+  const wm = test.wordsMode;
+  $('testTitle').textContent = test.name;
+  $('testSub').textContent = test.sub;
+  $('wordsTitle').textContent = test.wordsTitle;
+  const n = W.filter((w) => learned[w.en]).length;
+  $('count').textContent = `למדתי ${n} מתוך ${W.length} מילים`;
+  $('homeStars').textContent = `⭐ ${stars}`;
+  $('homeBar').style.width = `${(n / W.length) * 100}%`;
+  $('start').textContent = resumeText(wm) ? `▶ ממשיכים מאיפה שעצרנו (${resumeText(wm)})` : best[wm] >= PASS ? '🎤 עוד סיבוב מילים' : '🎤 מתחילים!';
+  $('wordsBest').textContent = best[wm] ? `התוצאה הכי טובה: ${best[wm]}%` : test.sentMode ? `צריך לצדוק ב-${PASS}% מהמילים כדי לעבור לשלב 2` : `קוראים כל מילה בקול ובוחרים את הפירוש. צריך ${PASS}%`;
+  $('sentCard').classList.toggle('hidden', !test.sentMode);
   const open = best.words >= PASS;
   $('startSent').disabled = !open;
   $('startSent').className = open ? 'big' : 'big btn-lock';
@@ -85,7 +132,7 @@ function showHome() {
     : best.sentences ? `התוצאה הכי טובה: ${best.sentences}%${best.sentences >= PASS ? ' 🏆' : ''}` : `${SENTENCES.length} משפטים קצרים – בוחרים את התרגום הנכון`;
   // תרגול לפי סעיפי המבחן
   $('sections').innerHTML = '';
-  for (const s of SECTIONS) {
+  for (const s of test.sections) {
     const b = document.createElement('button');
     b.className = 'section';
     const score = best[s.mode] ? `<em class="${best[s.mode] >= PASS ? 'ok' : ''}">${best[s.mode]}%${best[s.mode] >= PASS ? ' ✓' : ''}</em>` : '';
@@ -94,16 +141,28 @@ function showHome() {
     b.onclick = () => startPlay(s.mode);
     $('sections').appendChild(b);
   }
-  $('startExam').textContent = resumeText('exam') ? `▶ ממשיכים במבחן (${resumeText('exam')})` : '🎓 למבחן לדוגמה';
-  $('examBest').textContent = best.exam ? `התוצאה הכי טובה: ${best.exam}%${best.exam >= PASS ? ' 🎓' : ''}` : 'שאלות מכל הסעיפים, כמו במבחן האמיתי';
-  $('list').innerHTML = WORDS.map((w) =>
+  $('startMe').classList.toggle('hidden', !test.me);
+  const em = test.examMode;
+  $('startExam').textContent = resumeText(em) ? `▶ ממשיכים במבחן (${resumeText(em)})` : '🎓 למבחן לדוגמה';
+  $('examBest').textContent = best[em] ? `התוצאה הכי טובה: ${best[em]}%${best[em] >= PASS ? ' 🎓' : ''}` : 'שאלות מכל הסעיפים, כמו במבחן האמיתי';
+  // קישורים למשחקים מהמורה – באתר אחר, בלשונית חדשה
+  $('links').innerHTML = '';
+  test.links.forEach((url, i) => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = `🎮 משחק ${i + 1} – ${new URL(url).hostname.replace('www.', '')}`;
+    $('links').appendChild(a);
+  });
+  $('list').innerHTML = W.map((w) =>
     `<div class="item ${learned[w.en] ? 'done' : ''}"><b class="en">${w.en}</b><span>${learned[w.en] ? '✓ ' + w.he : ''}</span></div>`
   ).join('');
   show('home');
 }
 
 function show(id) {
-  for (const s of ['home', 'play', 'result']) $(s).classList.toggle('hidden', s !== id);
+  for (const s of ['tests', 'home', 'play', 'result', 'me']) $(s).classList.toggle('hidden', s !== id);
   window.scrollTo(0, 0);
 }
 
@@ -117,7 +176,7 @@ function startPlay(m, fresh = false) {
     wrong = saved.wrong || [];
     bySection = saved.bySection || {};
   } else {
-    order = build(mode, { learned });
+    order = buildFor(mode, { learned });
     index = 0;
     correct = 0;
     wrong = [];
@@ -135,7 +194,7 @@ function showQuestion(keepGuess = true) {
   tries = 0;
   firstGuess = keepGuess;
   $('pos').textContent = `${index + 1} / ${order.length}`;
-  $('section').textContent = q.section ? MODE_TITLES[q.section] : '';
+  $('section').textContent = q.section ? TITLES[q.section] : '';
   $('stars').textContent = `⭐ ${stars}`;
   $('word').textContent = q.text || '';
   $('word').className = `word en ${q.textClass || ''}`;
@@ -238,6 +297,7 @@ function showChoices() {
   $('sayStep').classList.add('hidden');
   $('chooseStep').classList.remove('hidden');
   $('ask').textContent = q.ask;
+  $('ask').className = q.askEn ? 'msg en' : 'msg';
   $('chooseMsg').textContent = '';
   $('chooseMsg').className = 'msg';
   $('next').classList.add('hidden');
@@ -269,8 +329,8 @@ function choose(button, option) {
       bySection[sec].correct += 1;
       stars += 1;
       if (q.mic) learned[q.key] = true;
-      save('ew-stars', stars);
-      save('ew-learned', learned);
+      save(test.starsKey, stars);
+      save(test.learnedKey, learned);
       $('stars').textContent = `⭐ ${stars}`;
     }
     bySection[sec].total += 1;
@@ -309,8 +369,8 @@ function showResult() {
   report({ mode, correct, total, wrong, at: Date.now() });
   $('resScore').textContent = `צדקת ב-${correct} מתוך ${total} (${p}%)`;
   // במבחן לדוגמה: איך הלך בכל סעיף
-  $('resList').innerHTML = mode !== 'exam' ? '' : Object.entries(bySection).map(([m, s]) =>
-    `<div class="item ${passed(s.correct, s.total) ? 'done' : 'weak'}"><span>${MODE_TITLES[m]}</span><b>${s.correct}/${s.total}</b></div>`
+  $('resList').innerHTML = mode !== test.examMode ? '' : Object.entries(bySection).map(([m, s]) =>
+    `<div class="item ${passed(s.correct, s.total) ? 'done' : 'weak'}"><span>${TITLES[m]}</span><b>${s.correct}/${s.total}</b></div>`
   ).join('');
   $('resGo').onclick = () => startPlay(mode, true);
   if (ok && mode === 'words') {
@@ -318,13 +378,13 @@ function showResult() {
     $('resMsg').textContent = 'כל הכבוד! עברת לשלב 2 – משפטים';
     $('resGo').textContent = '📖 לשלב המשפטים';
     $('resGo').onclick = () => startPlay('sentences', true);
-  } else if (ok && mode === 'exam') {
+  } else if (ok && mode === test.examMode) {
     $('resPic').textContent = '🎓';
     $('resMsg').textContent = 'מעולה! אתה מוכן למבחן';
     $('resGo').textContent = '🔁 עוד מבחן לדוגמה';
   } else if (ok) {
     $('resPic').textContent = '🏆';
-    $('resMsg').textContent = `כל הכבוד! עברת את "${MODE_TITLES[mode]}"`;
+    $('resMsg').textContent = `כל הכבוד! עברת את "${TITLES[mode]}"`;
     $('resGo').textContent = '🔁 עוד סיבוב';
   } else {
     $('resPic').textContent = '💪';
@@ -339,12 +399,17 @@ $('nameSave').onclick = () => {
   const name = $('nameInput').value.trim();
   if (!name) { $('nameInput').focus(); return; }
   setKidName(name);
-  showHome();
+  showTests();
 };
 $('nameInput').onkeydown = (e) => { if (e.key === 'Enter') $('nameSave').click(); };
-$('start').onclick = () => startPlay('words');
+$('start').onclick = () => startPlay(test.wordsMode);
 $('startSent').onclick = () => startPlay('sentences');
-$('startExam').onclick = () => startPlay('exam');
+$('startExam').onclick = () => startPlay(test.examMode);
+$('toTests').onclick = showTests;
+$('startMe').onclick = showMe;
+$('meBack').onclick = showHome;
+$('meCheck').onclick = checkMe;
+$('meHear').onclick = () => speak($('meDone').textContent);
 $('resHome').onclick = showHome;
 $('hearSent').onclick = () => speak(order[index].hear);
 $('back').onclick = showHome;
@@ -352,18 +417,62 @@ $('mic').onclick = listen;
 $('hear').onclick = () => speak(order[index].text);
 $('skipSay').onclick = showChoices;
 $('next').onclick = next;
+// מאפס רק את המבחן הזה
 $('reset').onclick = () => {
-  if (!confirm('למחוק את ההתקדמות ולהתחיל מההתחלה?')) return;
+  if (!confirm('למחוק את ההתקדמות במבחן הזה ולהתחיל מההתחלה?')) return;
   learned = {};
   stars = 0;
-  best = {};
-  progress = {};
+  for (const m of test.modes) { delete best[m]; delete progress[m]; }
   save('ew-progress', progress);
   save('ew-best', best);
-  save('ew-learned', learned);
-  save('ew-stars', stars);
+  save(test.learnedKey, learned);
+  save(test.starsKey, stars);
   showHome();
 };
 
-showHome();
+// ---- להשלים על עצמי (סעיף 8): נשמר רק בטלפון ולא נשלח לשרת, בלי ציון ----
+function showMe() {
+  const saved = load('ew2-me', {});
+  $('meForm').innerHTML = '';
+  for (const f of J2_ME) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.id = `me-${f.id}`;
+    input.value = saved[f.id] || '';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    if (f.id === 'grade' || f.id === 'brothers' || f.id === 'sisters') input.className = 'num';
+    label.append(f.before, input, f.after);
+    $('meForm').appendChild(label);
+  }
+  $('meMsg').textContent = '';
+  $('meDone').classList.add('hidden');
+  $('meHear').classList.add('hidden');
+  show('me');
+}
+
+function checkMe() {
+  const values = {};
+  let missing = 0;
+  for (const f of J2_ME) {
+    const input = $(`me-${f.id}`);
+    values[f.id] = input.value.trim();
+    input.classList.toggle('missing', !values[f.id]);
+    if (!values[f.id]) missing += 1;
+  }
+  save('ew2-me', values);
+  if (missing) {
+    $('meMsg').textContent = 'חסר עוד מקום להשלים 🙂';
+    $('meMsg').className = 'msg bad';
+    return;
+  }
+  const v = values;
+  $('meDone').textContent = `My name is ${v.name}.\nI live in ${v.live}.\nI go to ${v.school} School.\nI am in grade ${v.grade}.\nI have ${v.brothers} brother(s) and ${v.sisters} sister(s).`;
+  $('meDone').classList.remove('hidden');
+  $('meHear').classList.remove('hidden');
+  $('meMsg').textContent = 'כל הכבוד! ⭐ עכשיו תקרא את זה בקול';
+  $('meMsg').className = 'msg good';
+}
+
+showTests();
 flush();

@@ -104,3 +104,12 @@ test('סיכום: עד שעבר 80%', () => {
   assert.equal(cleanRound({ mode: 'exam', correct: 30, total: 32 }, 5).mode, 'exam');
   assert.equal(cleanRound({ mode: 'hack', correct: 1, total: 2 }, 5), null);
 });
+
+import { J2_MODES } from '../web/public/jet2.js';
+import { SECTIONS } from '../web/public/exam.js';
+import { MODES } from './stats.js';
+
+test('השרת מכיר כל סוג תרגול באפליקציה (אחרת הסיבוב נמחק בשקט)', () => {
+  const appModes = ['words', 'sentences', ...SECTIONS.map((s) => s.mode), 'exam', ...J2_MODES];
+  for (const m of appModes) assert.ok(MODES.includes(m), m);
+});

@@ -260,7 +260,7 @@
 - התוכן ב-`web/src/data/`; שירים: רק טקסטים מסורתיים או בנחלת הכלל (בלי מילים של שירים מודרניים). תאריכי החג ב-`web/src/lib/dates.js` – להוסיף שנים.
 
 ### מילים באנגלית (`english_words/`)
-- תיאור: `english_words/README.md`. תרגול 35 מילים לילדים: קוראים בקול (מיקרופון) ובוחרים תרגום מ-4; 80% כדי לעבור לשלב משפטים; כל 7 סעיפי המבחן + מבחן לדוגמה (`web/public/exam.js`). סוג תרגול חדש – להוסיף גם ל-`MODES` ב-`api/stats.js` ול-`STAGES` ב-`admin/public/view.js`.
+- תיאור: `english_words/README.md`. בפתיחה בוחרים מבחן (2.11 / 26.12, נפרדים לגמרי; מבחן 26.12 ב-`web/public/jet2.js`, סוגי התרגול שלו מתחילים ב-`j2-`). מבחן 2.11: תרגול 35 מילים לילדים: קוראים בקול (מיקרופון) ובוחרים תרגום מ-4; 80% כדי לעבור לשלב משפטים; כל 7 סעיפי המבחן + מבחן לדוגמה (`web/public/exam.js`). סוג תרגול חדש – להוסיף גם ל-`MODES` ב-`api/stats.js` ול-`TESTS` ב-`admin/public/view.js` (בדיקה מוודאת).
 - `english_words/web/public` (HTML+JS בלי בנייה) → https://milim-beanglit.pages.dev · ניהול להורים `admin/public` → Pages `milim-admin`
   · שרת `api` → Worker `milim-api` (תוצאות סיבובים, סיסמת ניהול שנקבעת בכניסה הראשונה). עלייה: `english-words.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd english_words/api && npm test` · `cd english_words/web && npm test` · `cd english_words/admin && npm test`. טלפון + מחשב + מצב לילה.

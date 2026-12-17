@@ -118,3 +118,14 @@ export const MODE_TITLES = {
   words: 'מילים', sentences: 'משפטים – תרגום', exam: 'מבחן לדוגמה',
   ...Object.fromEntries(SECTIONS.map((s) => [s.mode, s.title])),
 };
+
+// קישורים למשחקי תרגול מהדף של המורה
+export const LINKS = [
+  'https://wordwall.net/he/resource/2997673/click-1-letters',
+  'https://wordwall.net/resource/23941788/opening-letter-a-z',
+  'https://www.digipuzzle.net/digipuzzle/kids/puzzles/linkpuzzle_alphabet.htm?language=english&linkback=../../../education/alphabet/index.htm',
+  'https://wordwall.net/he/resource/9541989/jet-1-unit-2-part-2',
+  'https://wordwall.net/he/resource/35635320/jet-1-unit-1',
+  'https://wordwall.net/he/resource/55864327/jet-1-unit-4',
+  'https://wordwall.net/he/resource/9567809/jet-1-read-it',
+];

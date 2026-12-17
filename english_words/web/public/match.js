@@ -7,7 +7,8 @@ function wordsOf(text) {
 
 // האם אחד מהדברים שהמיקרופון שמע הוא המילה (או משהו שנשמע כמעט אותו דבר)
 export function saidWord(heard, word) {
-  const ok = [word.en, ...(word.alt || [])].map((w) => w.toLowerCase());
+  // אותו ניקוי כמו למה ששמענו – כדי ש-"How old are you?" יתאים גם עם סימן השאלה
+  const ok = [word.en, ...(word.alt || [])].map((w) => wordsOf(w).join(' '));
   return heard.some((h) => {
     const text = wordsOf(h).join(' ');
     if (ok.includes(text)) return true;

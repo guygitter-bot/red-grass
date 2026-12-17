@@ -1,7 +1,12 @@
 // סיכום התוצאות של ילד אחד לכל שלב (פונקציה טהורה – נבדקת בלי שרת)
 export const PASS = 80;
 // כל סוגי התרגול באפליקציה (מילים, משפטים, סעיפי המבחן ומבחן לדוגמה)
-export const MODES = ['words', 'sentences', 'listen', 'letters', 'opening', 'picture', 'bank', 'picsent', 'exam'];
+export const MODES = [
+  // מבחן 2.11
+  'words', 'sentences', 'listen', 'letters', 'opening', 'picture', 'bank', 'picsent', 'exam',
+  // מבחן 26.12 (יחידה 1, JET 2) – כל סוג תרגול חדש חייב להופיע כאן, אחרת הסיבובים שלו לא נשמרים (יש בדיקה)
+  'j2-words', 'j2-digraph', 'j2-bank', 'j2-picsent', 'j2-qa', 'j2-translate', 'j2-reading', 'j2-exam',
+];
 
 export function summarize(rounds) {
   const out = {};

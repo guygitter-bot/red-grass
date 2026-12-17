@@ -40,3 +40,21 @@ test('כרטיס הילד סגור, והשם הוא הכפתור שפותח', ()
   assert.ok(!html.startsWith('<details class="card kid" open'));
   assert.ok(html.indexOf('<summary class="head">') < html.indexOf('<h2>'));
 });
+
+import { TESTS } from '../public/view.js';
+import { MODES } from '../../api/stats.js';
+
+test('הניהול מציג כל סוג תרגול שהשרת שומר', () => {
+  const shown = TESTS.flatMap((t) => t.stages.map(([m]) => m));
+  assert.deepEqual([...shown].sort(), [...MODES].sort());
+});
+
+test('מבחן 26.12 מופיע רק אחרי ששיחק בו', () => {
+  const k = { ...kid, summary: { ...kid.summary } };
+  assert.ok(!kidHtml(k).includes('מבחן 26.12'));
+  k.summary['j2-qa'] = { attempts: 1, passed: true, attemptsToPass: 1, best: 90, average: 90, last: 90, missed: [] };
+  k.rounds = [{ mode: 'j2-qa', correct: 9, total: 10, percent: 90, at: 1 }];
+  const html = kidHtml(k);
+  assert.ok(html.includes('מבחן 26.12'));
+  assert.ok(html.includes('שאלה ותשובה'));
+});
