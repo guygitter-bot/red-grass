@@ -5,6 +5,7 @@ import Icon from '../components/Icon';
 import { ProductCard } from '../components/Cards';
 import { Wrap, ErrorNote, ConfirmButton } from '../components/ui';
 import { api } from '../lib/api';
+import { SEASONS } from '../lib/model';
 import { shortDate } from '../lib/closet';
 
 export default function Look({ id, items, outfits, stats, reload, loaded }) {
@@ -32,7 +33,7 @@ export default function Look({ id, items, outfits, stats, reload, loaded }) {
       </div>
       <div className="min-w-0">
         <h1 className="display text-[3.5rem] lg:text-[5rem]">{look.occasion || 'הלוק'}</h1>
-        <p className="mt-2 text-muted num">{shortDate(look.date)}</p>
+        <p className="mt-2 text-muted num">{shortDate(look.date)}{look.season ? ` · ${SEASONS.find(([k]) => k === look.season)?.[1] || ''}` : ''}</p>
         {look.wore && <p className="mt-4 whitespace-pre-line text-lg font-light leading-relaxed">{look.wore}</p>}
 
         {look.compliments.length > 0 && (
