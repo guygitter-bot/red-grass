@@ -237,3 +237,29 @@ export const Brand: React.FC = () =>
       {iso(DATA.brand)}
     </div>
   ) : null;
+
+// סדרה בהמשכים: תגית "PART 2/5" קבועה (מתחת לחתימה בלאורך, בפינה העליונה ברוחב)
+export const PartBadge: React.FC = () =>
+  DATA.part ? (
+    <div
+      style={{
+        position: 'absolute',
+        ...(V ? {top: 150, left: 0, right: 0, display: 'flex', justifyContent: 'center'} : {top: 70, [DIR === 'rtl' ? 'left' : 'right']: 90}),
+      }}
+    >
+      <div
+        style={{
+          background: ACCENT,
+          color: '#fff',
+          fontFamily: FONT,
+          fontWeight: 900,
+          fontSize: sz(30, 40),
+          letterSpacing: 3,
+          padding: V ? '8px 24px' : '6px 18px',
+          boxShadow: '0 6px 20px rgba(0,0,0,0.45)',
+        }}
+      >
+        {iso(DATA.part)}
+      </div>
+    </div>
+  ) : null;

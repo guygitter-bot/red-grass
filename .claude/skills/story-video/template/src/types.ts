@@ -36,6 +36,7 @@ export type VideoData = {
   audio: string | null;
   accent: string; // צבע ההדגשה (תגיות, פס פרקים)
   brand: string; // חתימה קטנה בפינה
+  part?: string; // סדרה בהמשכים: "PART 2/5" – תגית קבועה לאורך כל החלק
   scenes: Scene[];
   subs: Sub[];
   chapters: Chapter[];
