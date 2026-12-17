@@ -5,7 +5,7 @@ import worker from './worker.js';
 import { fakeNamespace } from './fake.js';
 import { itemStats, historyLines, cleanImage } from './closet.js';
 import { readItems, readSets, ITEMS_TOOL, SETS_TOOL, MODEL } from './ai.js';
-import { editPrompt, forgetModel } from './render.js';
+import { editPrompt, backgroundPrompt, forgetModel } from './render.js';
 import { safeBox, safeItem, safeOutfit, CATEGORIES } from './model.js';
 
 const ORIGIN = 'https://meltacha.pages.dev';
@@ -126,7 +126,8 @@ test('תיקון תמונה: שולח ל-Google את התמונה וההוראה
   assert.equal(r.status, 200);
   assert.deepEqual(r.data.image, { media_type: 'image/png', data: 'UE5H' });
   assert.match(sent.contents[0].parts[1].text, /pockets/);
-  assert.equal((await call('fix', { image: IMG }, token)).status, 200);
+  assert.equal((await call('fix', { image: IMG, pose: 'background' }, token)).status, 200);
+  assert.match(sent.contents[0].parts[1].text, /uniform light-gray/);
   assert.equal((await call('fix', { image: IMG }, token)).status, 429);
   assert.equal((await call('fix', {}, token)).status, 400);
 });
@@ -195,6 +196,7 @@ test('פונקציות טהורות', () => {
   assert.ok(SETS_TOOL.strict);
   assert.match(editPrompt('sides'), /sides of the body/);
   assert.match(editPrompt('x'), /sides of the body/);
+  assert.match(backgroundPrompt(), /uniform light-gray/);
 });
 
 test('המבנה זהה בשרת ובאפליקציה', () => {

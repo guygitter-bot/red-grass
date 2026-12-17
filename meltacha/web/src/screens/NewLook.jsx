@@ -79,11 +79,13 @@ function EditPhoto({ original, onDone, onBack }) {
     return () => { alive = false; };
   }, [original, view]);
 
-  async function fix() {
+  // what: pose (הורדת הטלפון, מהתמונה המקורית) או 'background' (הורדת רקע, מהתמונה המוצגת כרגע)
+  async function fix(what = pose) {
     setBusy(true);
     setError(null);
     try {
-      const { image } = await api('fix', { image: { media_type: base.media_type, data: base.data }, pose });
+      const src = what === 'background' && fixed ? fixed : base;
+      const { image } = await api('fix', { image: { media_type: src.media_type, data: src.data }, pose: what });
       setFixed(await normalize(image));
       setShowBefore(false);
     } catch (err) {
@@ -101,7 +103,7 @@ function EditPhoto({ original, onDone, onBack }) {
           <Photo key={fixed && !showBefore ? 'after' : 'before'} src={dataUrl(shown)} alt="התמונה" className={fixed && !showBefore ? 'reveal' : ''} eager />
           {busy && (
             <div className="loading-sheen absolute inset-0 grid place-items-end opacity-90">
-              <p className="w-full bg-page/90 px-4 py-3 text-center text-[0.9375rem]">מורידים את הטלפון מהיד… עד דקה</p>
+              <p className="w-full bg-page/90 px-4 py-3 text-center text-[0.9375rem]">מכינים את התמונה… עד דקה</p>
             </div>
           )}
         </div>
@@ -130,10 +132,18 @@ function EditPhoto({ original, onDone, onBack }) {
               <button key={k} type="button" role="radio" aria-checked={pose === k} className="chip py-3 text-center aria-checked:border-ink aria-checked:bg-primary aria-checked:text-primary-ink" onClick={() => setPose(k)}>{l}</button>
             ))}
           </div>
-          <button type="button" className="btn btn-primary mt-4 w-full" onClick={fix} disabled={busy}>
+          <button type="button" className="btn btn-primary mt-4 w-full" onClick={() => fix(pose)} disabled={busy}>
             <Icon name="sparkle" size={18} />{fixed ? 'לנסות שוב' : 'לתקן את התמונה'}
           </button>
           <ErrorNote error={error} className="mt-4" />
+        </section>
+
+        <section className="mt-8 border-t border-line pt-6">
+          <h2 className="text-lg font-medium">להוריד רקע</h2>
+          <p className="mt-1 text-[0.9375rem] text-muted">הרקע מוחלף ברקע אחיד בהיר. האדם והבגדים נשארים בדיוק כמו שהם.</p>
+          <button type="button" className="btn btn-ghost mt-4 w-full" onClick={() => fix('background')} disabled={busy}>
+            <Icon name="sparkle" size={18} />להוריד רקע
+          </button>
         </section>
 
         <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6">

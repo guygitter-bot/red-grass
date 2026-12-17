@@ -32,6 +32,22 @@ Do not add, remove or restyle any clothing item. This photo is used to catalog t
 Photorealistic, the same aspect ratio. No text, no watermark, no split-screen.`;
 }
 
+// הוראה נפרדת: הורדת רקע – האדם והבגדים נשארים בדיוק, והרקע הופך לאחיד בהיר (Google מחזיר תמונה רגילה, לא שקופה)
+export function backgroundPrompt() {
+  return `Edit this photo of a real person showing what they are wearing.
+
+Replace only the background: remove the room, mirror, furniture and everything behind the person, \
+and put a clean, plain, uniform light-gray (almost white) studio background instead, with a soft natural contact shadow under the feet.
+
+Must stay exactly as in the photo:
+- Every garment, shoe and accessory: the same items, colors, fabric, fit, length, prints, logos, buttons and folds. \
+Do not add, remove or restyle any clothing item. This photo is used to catalog the wardrobe.
+- The person: face and identity, hair, body shape, skin tone, stance, pose and hands. Do not beautify, slim or retouch.
+- The framing and the same aspect ratio. Keep clean, accurate edges around the hair and the clothes.
+
+Photorealistic. No text, no watermark, no split-screen.`;
+}
+
 // מתוך רשימת המודלים של Google: מודל שמייצר תמונות (לא וידאו), עדיף לא "lite" ולא "pro" (היקר)
 export function pickModel(models) {
   const names = (models || [])
@@ -74,13 +90,14 @@ async function listModels(env) {
 }
 
 function generate(env, model, image, pose) {
+  const text = pose === 'background' ? backgroundPrompt() : editPrompt(pose);
   return fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [{
         role: 'user',
-        parts: [{ inlineData: { mimeType: image.media_type, data: image.data } }, { text: editPrompt(pose) }],
+        parts: [{ inlineData: { mimeType: image.media_type, data: image.data } }, { text }],
       }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
     }),
