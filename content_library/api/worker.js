@@ -7,6 +7,7 @@
 //   POST /get                       -> {role, items, stats}
 //   POST /item {item}               -> שמירת פריט (התוכן בלבד)
 //   POST /stats {id, stats}         -> שמירת המספרים של סרטון
+//   POST /plan {id, plan}            -> לוח תכנון: מתי מעלים (רשימת מועדים לסרטון)
 //   POST /delete {id}               -> מחיקת סרטון וקבציו (רק הבעלים)
 //   POST /claude-key                -> מפתח חדש ל-Claude (רק הבעלים)   POST /claude-key-info -> {has, at}
 //   POST /team/stats {id, platform, phase, counts, posted, time}  -> מ"צוות" בלבד: כותרת x-team-link = TEAM_LINK (סוד)
@@ -23,7 +24,7 @@ export { Library };
 const MAX_BODY_BYTES = 64 * 1024;
 // מגבלת Workers היא 100MB לבקשה
 export const MAX_FILE_BYTES = 95 * 1024 * 1024;
-const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/claude-key', '/claude-key-info'];
+const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info'];
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 // כתובת מותרת? (* בהגדרה = כל רצף אותיות)

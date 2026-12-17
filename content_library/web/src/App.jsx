@@ -1,15 +1,17 @@
-// ספריית תוכן: רשימה לפי נושאים (#/), סרטון אחד (#/v/<id>), הגדרות (#/settings). בלי כניסה – מסך סיסמה.
+// ספריית תוכן: רשימה לפי נושאים (#/), לוח תכנון (#/plan), סרטון אחד (#/v/<id>), הגדרות (#/settings). בלי כניסה – מסך סיסמה.
 import { useCallback, useEffect, useState } from 'react';
 import { AuthError, cached, call, hasToken, safeLibrary } from './lib/api';
 import Login from './components/Login';
 import Library from './components/Library';
 import Detail from './components/Detail';
 import Settings from './components/Settings';
+import Plan from './components/Plan';
 
 const route = () => {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('v/')) return { view: 'detail', id: decodeURIComponent(h.slice(2)) };
   if (h === 'settings') return { view: 'settings' };
+  if (h === 'plan') return { view: 'plan' };
   return { view: 'list' };
 };
 
@@ -65,9 +67,13 @@ export default function App() {
     const r = await call('stats', { id, stats });
     setLib((l) => ({ ...l, stats: { ...l.stats, [id]: safeLibrary({ stats: { [id]: r.stats } }).stats[id] } }));
   };
+  const savePlan = async (id, plan) => {
+    const r = await call('plan', { id, plan });
+    setLib((l) => ({ ...l, plans: { ...l.plans, [id]: safeLibrary({ plans: { [id]: r.plan } }).plans[id] } }));
+  };
   const remove = async (id) => {
     await call('delete', { id });
-    setLib((l) => ({ items: l.items.filter((i) => i.id !== id), stats: { ...l.stats, [id]: undefined } }));
+    setLib((l) => ({ ...l, items: l.items.filter((i) => i.id !== id), stats: { ...l.stats, [id]: undefined }, plans: { ...l.plans, [id]: undefined } }));
     location.hash = '';
   };
 
@@ -76,5 +82,6 @@ export default function App() {
     const item = lib.items.find((i) => i.id === where.id);
     return <Detail item={item} stats={lib.stats[where.id]} loading={loading} onSave={saveStats} onDelete={remove} />;
   }
+  if (where.view === 'plan') return <Plan lib={lib} error={error} onRetry={load} onSavePlan={savePlan} />;
   return <Library lib={lib} loading={loading} error={error} onRetry={load} />;
 }
