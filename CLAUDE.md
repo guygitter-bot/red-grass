@@ -448,6 +448,11 @@
 - סצנה חדשה: רכיב ב-`template/src/scenes/` + `SCENES` ב-`Film.tsx` + `types.ts` + טבלה ב-`SKILL.md`.
 - כל סרטון מוכן (גם לא של משחק) נשמר ב**ספריית תוכן** (`content_library/`, שלב 7 ב-`SKILL.md`). ללמוד משם איזה תוכן עובד.
 
+### סרטון סיפור תיעודי – יוטיוב ארוך + קצר לאורך (`.claude/skills/story-video`)
+- **הסקיל שלנו** (בסיס טכני מ-`match-video`): `story.json` אחד → סרטון של 5–8 דק׳ ליוטיוב (`story_en.mp4`) + 45–75 שנ׳ לאורך (`story_en_v.mp4`) + 3 תמונות שער לבחירה (`scripts/thumb.py`). מפעילים: `/story-video`.
+- השיטה: מחקר (כל עובדה משני מקורות) → תסריט עם הוק ב-10 השניות הראשונות ולולאה פתוחה כל דקה → **אישור המשתמש על התסריט והקרדיטים** → איורי AI (בלי לוגואים / פנים אמיתיות) מונפשים בקוד → קריינות (fenrir) + מוזיקה קבועה (נערבבת ב-`build.py`).
+- אסון / מוות: טון מכבד, בלי תיאורים ותמונות קשים. הכול ב-scratchpad; הסרטונים נכנסים לספריית התוכן (`topic`: "סיפור").
+
 ### ספריית תוכן – הסרטונים של עמוד התוכן (`content_library/`)
 - תיאור: `content_library/README.md`. כל סרטון ש-Claude מכין נכנס לכאן לפי נושא: הסרטונים, הטקסטים לפוסט, סימון AI; המשתמש רושם מתי עלה וצפיות / לייקים / תגובות / שיתופים בכל רשת, ו"מה עובד" מראה ממוצע לנושא.
 - `content_library/web` → https://sifriyat-tochen.pages.dev · `content_library/api` → Worker `sifriyat-tochen-api` (Durable Object `Library` + R2 `sifriyat-tochen-files`). עלייה: `sifriyat-tochen.yml` אחרי מיזוג ל-main.
