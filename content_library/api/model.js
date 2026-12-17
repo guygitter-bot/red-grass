@@ -10,6 +10,7 @@ export const PLATFORMS = [
   ['tiktok', 'טיקטוק'],
   ['instagram', 'אינסטגרם'],
   ['youtube', 'יוטיוב שורטס'],
+  ['facebook', 'פייסבוק'],
 ];
 export const COUNTS = ['views', 'likes', 'comments', 'shares'];
 
@@ -74,6 +75,39 @@ export const totalViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p
 export const dayViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p]?.day1?.views || 0), 0);
 // עלה לפחות לרשת אחת?
 export const isPosted = (stats) => PLATFORMS.some(([p]) => stats?.[p]?.posted);
+
+// שמירה מהטופס: שדה ריק לא מוחק מספר שכבר נשמר (למשל מספר שצוות מילא לבד בזמן שהטופס היה פתוח)
+export function keepFilled(incoming, existing) {
+  const a = safeStats(incoming);
+  const b = safeStats(existing);
+  for (const [p] of PLATFORMS) {
+    for (const k of ['posted', 'time', 'updated']) if (!a[p][k] && b[p][k]) a[p][k] = b[p][k];
+    for (const c of COUNTS) {
+      if (a[p][c] === null && b[p][c] !== null) a[p][c] = b[p][c];
+      if (a[p].day1[c] === null && b[p].day1[c] !== null) a[p].day1[c] = b[p].day1[c];
+    }
+  }
+  if (!a.notes && b.notes) a.notes = b.notes;
+  return a;
+}
+
+// עדכון אוטומטי מ"צוות" לרשת אחת: phase = day1 (אחרי יום) או week (אחרי שבוע). רק המספרים שהגיעו משתנים
+export function patchStats(existing, { platform, phase, counts, posted, time }) {
+  const out = safeStats(existing);
+  if (!PLATFORMS.some(([p]) => p === platform)) return null;
+  const s = out[platform];
+  if (!s.posted && date(posted)) s.posted = date(posted);
+  if (!s.time && hhmm(time)) s.time = hhmm(time);
+  const c = counts && typeof counts === 'object' ? counts : {};
+  for (const k of COUNTS) {
+    const n = count(c[k]);
+    if (n === null) continue;
+    if (phase === 'day1') s.day1[k] = n;
+    else s[k] = n;
+  }
+  if (phase !== 'day1') s.updated = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  return out;
+}
 
 // "מה עובד": ממוצע צפיות לסרטון לכל נושא – רק סרטונים שעלו. מהגבוה לנמוך
 export function topicAverages(items, statsById) {

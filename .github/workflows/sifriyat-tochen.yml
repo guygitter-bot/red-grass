@@ -71,6 +71,17 @@ jobs:
           workingDirectory: content_library/api
           wranglerVersion: "4.146.0"
           command: r2 bucket create sifriyat-tochen-files
+      # הסוד המשותף עם "צוות" (tsevet/api/stats.js): נגזר מהמפתח של Claude שכבר יש לשני השרתים – בלי סוד חדש,
+      # והמפתח עצמו לא נשמר כאן
+      - name: Team link
+        env:
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$API_KEY" ]; then
+            link=$(printf 'sifriya-link:%s' "$API_KEY" | sha256sum | cut -d' ' -f1)
+            echo "::add-mask::$link"
+            echo "TEAM_LINK=$link" >> "$GITHUB_ENV"
+          fi
       - name: Deploy worker
         id: deploy
         uses: cloudflare/wrangler-action@v3
@@ -78,6 +89,8 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: content_library/api
+          secrets: |
+            TEAM_LINK
           wranglerVersion: "4.146.0"
       - name: Summary
         env:

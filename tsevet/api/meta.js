@@ -15,10 +15,12 @@
 //   social:q   -> [מזהים של פוסטים מתוזמנים / בפרסום]
 import { fail } from './auth.js';
 import { fileUrl } from './app.js';
+import { queueStats } from './stats.js';
 
 const GRAPH = 'https://graph.facebook.com';
 const DIALOG = 'https://www.facebook.com/dialog/oauth';
-export const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'instagram_basic', 'instagram_content_publish', 'business_management'];
+// read_insights + instagram_manage_insights: קריאת צפיות / שיתופים לספריית התוכן (stats.js)
+export const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'instagram_basic', 'instagram_content_publish', 'business_management', 'read_insights', 'instagram_manage_insights'];
 const MAX_TEXT = 2200; // תקרת הכיתוב באינסטגרם
 const IG_POLL_MS = 30_000;
 const IG_TIMEOUT_MS = 30 * 60 * 1000;
@@ -28,7 +30,7 @@ const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export const callbackUrl = (origin) => `${origin}/meta/callback`;
 
 // ---------- Graph ----------
-async function graph(env, method, path, params = {}) {
+export async function graph(env, method, path, params = {}) {
   const url = new URL(`${GRAPH}${path}`);
   const init = { method };
   if (method === 'GET') {
@@ -221,6 +223,8 @@ export async function postView(t, id, origin, fileView) {
     file: f ? await fileView(t.storage, origin, f) : null,
     jpeg: !f || f.kind !== 'image' || f.type === 'image/jpeg',
     results: Object.fromEntries(Object.entries(p.results || {}).map(([k, r]) => [k, { url: r.url || '', error: r.error || '', done: Boolean(r.done) }])),
+    ...(p.item ? { item: p.item } : {}),
+    ...(p.stats ? { stats: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, { at: v.at, ok: Boolean(v.ok), note: v.note || '', error: v.error || '', missing: v.missing || '' }])) } : {}),
   };
 }
 
@@ -276,7 +280,9 @@ export async function runSocial(t) {
       next = Math.min(next ?? Infinity, p.when);
       continue;
     }
-    const after = await publishStep(t, { ...p, status: 'publishing' });
+    let after = await publishStep(t, { ...p, status: 'publishing' });
+    // עלה ומקושר לסרטון בספרייה – בדיקת מספרים אחרי יום ושבוע (stats.js). תקלה כאן לא עוצרת את הפרסום
+    if (after.status !== 'publishing') after = await queueStats(storage, after).catch(() => after);
     await storage.put(`sp:${id}`, after);
     if (after.status === 'publishing') {
       keep.push(id);

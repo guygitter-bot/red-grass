@@ -191,3 +191,40 @@ test('שעת עלייה: רק HH:MM תקינה, ישן בלי שעה עובד', 
   assert.equal(safeStats({ tiktok: { time: '25:00' } }).tiktok.time, '');
   assert.equal(safeStats({ tiktok: { posted: '2026-12-15' } }).tiktok.time, '');
 });
+
+test('צוות ממלא אינסטגרם ופייסבוק לבד: רק עם הסוד, בלי למחוק מספרים אחרים, והטופס לא דורס', async () => {
+  const env = await ownerEnv();
+  env.TEAM_LINK = 'L'.repeat(64);
+  const item = { id: '2026-12-17-maguire', title: 'מגוואיר', topic: 'מגוואיר', videos: [], texts: [] };
+  await call(env, '/item', { item });
+  await call(env, '/stats', { id: item.id, stats: { tiktok: { views: 500, posted: '2026-12-17' }, notes: 'הערה' } });
+  const team = (body, link = env.TEAM_LINK) => worker.fetch(new Request('https://api/team/stats', { method: 'POST', headers: { 'content-type': 'application/json', 'x-team-link': link }, body: JSON.stringify(body) }), env).then(async (r) => ({ status: r.status, data: await r.json() }));
+  // בלי הסוד / סוד שגוי / בלי TEAM_LINK בשרת – נדחה
+  assert.equal((await team({ id: item.id, platform: 'instagram', phase: 'day1', counts: { views: 1 } }, 'bad')).status, 403);
+  assert.equal((await team({ id: item.id, platform: 'instagram', phase: 'day1', counts: { views: 1 } }, '')).status, 403);
+  // /team-stats לא נגיש ישירות
+  assert.equal((await call(env, '/team-stats', { id: item.id, platform: 'instagram', counts: { views: 9 } })).status, 404);
+  // אחרי יום: רק המספרים שהגיעו; תאריך ושעה מהפרסום
+  let r = await team({ id: item.id, platform: 'instagram', phase: 'day1', counts: { views: 1500, likes: 80 }, posted: '2026-12-17', time: '20:00' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.stats.instagram.day1.views, 1500);
+  assert.equal(r.data.stats.instagram.day1.shares, null);
+  assert.equal(r.data.stats.instagram.posted, '2026-12-17');
+  assert.equal(r.data.stats.instagram.time, '20:00');
+  assert.equal(r.data.stats.tiktok.views, 500);
+  assert.equal(r.data.stats.notes, 'הערה');
+  r = await team({ id: item.id, platform: 'facebook', phase: 'week', counts: { views: 300, comments: 4 }, posted: '2026-12-17', time: '20:00' });
+  assert.equal(r.data.stats.facebook.views, 300);
+  assert.equal((await team({ id: item.id, platform: 'myspace', phase: 'week', counts: {} })).status, 400);
+  assert.equal((await team({ id: 'nope', platform: 'instagram', phase: 'week', counts: {} })).status, 404);
+  // הטופס פתוח מלפני העדכון (שדות ריקים) – לא מוחק את מה שצוות מילא
+  await call(env, '/stats', { id: item.id, stats: { tiktok: { views: 700, posted: '2026-12-17' } } });
+  const s = (await call(env, '/get')).data.stats[item.id];
+  assert.equal(s.tiktok.views, 700);
+  assert.equal(s.instagram.day1.views, 1500);
+  assert.equal(s.facebook.views, 300);
+  // פייסבוק נספר בסך הצפיות
+  assert.equal(totalViews(s), 700 + 1500 + 300);
+  delete env.TEAM_LINK;
+  assert.equal((await team({ id: item.id, platform: 'instagram', phase: 'day1', counts: { views: 1 } }, 'x')).status, 403);
+});

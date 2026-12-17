@@ -9,13 +9,14 @@
 //   POST /stats {id, stats}         -> שמירת המספרים של סרטון
 //   POST /delete {id}               -> מחיקת סרטון וקבציו (רק הבעלים)
 //   POST /claude-key                -> מפתח חדש ל-Claude (רק הבעלים)   POST /claude-key-info -> {has, at}
+//   POST /team/stats {id, platform, phase, counts, posted, time}  -> מ"צוות" בלבד: כותרת x-team-link = TEAM_LINK (סוד)
 //   POST /logout
 //   PUT  /upload?type=mp4|jpg|png|webp  (גוף = הקובץ) -> {key}
 //   GET  /file/<key>[?dl=<שם>]      -> הקובץ (עם Range לנגן). המפתח אקראי וארוך – מי שאין לו אותו לא יכול לנחש.
 // מהדפדפן מקבלים רק מהאתר של האפליקציה; בלי origin (Claude) – רק עם מפתח.
 import { Library } from './library.js';
 import { KEY_RE } from './model.js';
-import { newSecret } from './library.js';
+import { newSecret, safeEqual } from './library.js';
 
 export { Library };
 
@@ -122,6 +123,22 @@ export default {
       const key = `${ext === 'mp4' ? 'v' : 't'}/${newSecret(16)}.${ext}`;
       await env.FILES.put(key, bytes, { httpMetadata: { contentType: TYPES[ext] } });
       return reply(200, { key, size: bytes.byteLength });
+    }
+
+    // "צוות" ממלא את המספרים של אינסטגרם ופייסבוק לבד (tsevet/api/stats.js). הסוד נגזר במשותף ב-workflow
+    if (request.method === 'POST' && pathname === '/team/stats') {
+      const link = request.headers.get('x-team-link') || '';
+      if (!env.TEAM_LINK || !link || !safeEqual(link, env.TEAM_LINK)) return reply(403, { error: 'אסור' });
+      const text = await request.text();
+      if (text.length > MAX_BODY_BYTES) return reply(413, { error: 'גדול מדי' });
+      let body = {};
+      try {
+        body = JSON.parse(text || '{}');
+      } catch {
+        return reply(400, { error: 'בקשה לא תקינה' });
+      }
+      const res = await ask(env, '/team-stats', body);
+      return reply(res.status, res.data);
     }
 
     if (request.method !== 'POST' || !ROUTES.includes(pathname)) return reply(404, { error: 'לא נמצא' });

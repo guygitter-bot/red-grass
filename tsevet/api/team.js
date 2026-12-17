@@ -34,7 +34,8 @@ import { designSkills } from './design.js';
 import { FIND_SKILLS } from './findskills.js';
 import { DEFAULT_BUDGET, isDue, nextOf } from './schedule.js';
 import { notifyOwner } from './notify.js';
-import { checkDoor, doorPost } from './door.js';
+import { checkDoor, doorItem, doorPost } from './door.js';
+import { runStats } from './stats.js';
 import { renderDone, renderFail, renderInput, renderJob, startRender } from './render.js';
 import { botIdOf, downloadImage, send, tokenOf, typing } from './telegram.js';
 
@@ -149,6 +150,8 @@ export class Team {
         return checkDoor(storage, body.key);
       case '/internal/door-post':
         return doorPost(this, body);
+      case '/internal/door-item':
+        return doorItem(this, body);
       case '/internal/site-job':
         return siteJob(storage, body.id);
       case '/internal/site-input':
@@ -218,7 +221,7 @@ export class Team {
 
   // ההשכמה הבאה: המשימה הקבועה הקרובה (אם אין עבודה בתור)
   async armSchedules() {
-    const times = [nextOf((await this.storage.get('schedules')) || [], Date.now()), await this.storage.get('social:next')].filter(Boolean);
+    const times = [nextOf((await this.storage.get('schedules')) || [], Date.now()), await this.storage.get('social:next'), await this.storage.get('stats:next')].filter(Boolean);
     if (!times.length) return;
     const next = Math.min(...times);
     const current = await this.storage.getAlarm();
@@ -419,6 +422,11 @@ export class Team {
     await this.storage.put('social:next', await runSocial(this).catch((e) => {
       console.error('social', e);
       return Date.now() + 60_000;
+    }));
+    // מספרים לספריית התוכן, יום ושבוע אחרי פרסום (stats.js) – בנפרד, כדי שתקלה כאן לא תעצור פרסום
+    await this.storage.put('stats:next', await runStats(this).catch((e) => {
+      console.error('stats', e);
+      return Date.now() + 3600e3;
     }));
     const started = Date.now();
     while (Date.now() - started < ALARM_BUDGET_MS) {

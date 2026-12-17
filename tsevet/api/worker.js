@@ -201,7 +201,7 @@ async function door(request, env, url) {
     if (!env.FILES) return json(503, { error: 'אחסון הקבצים לא מוגדר' });
     return store(request, env, url, json, ['image', 'video']);
   }
-  if (route === 'POST /door/post') {
+  if (route === 'POST /door/post' || route === 'POST /door/item') {
     const text = await request.text();
     if (text.length > MAX_BODY) return json(413, { error: 'גדול מדי' });
     let body = {};
@@ -210,7 +210,7 @@ async function door(request, env, url) {
     } catch {
       return json(400, { error: 'בקשה לא תקינה' });
     }
-    const r = await call(env, '/internal/door-post', { ...body, key });
+    const r = await call(env, route === 'POST /door/item' ? '/internal/door-item' : '/internal/door-post', { ...body, key });
     return json(r.status, r.data);
   }
   return json(404, { error: 'not found' });

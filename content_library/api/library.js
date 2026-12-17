@@ -1,7 +1,7 @@
 // Durable Object אחד לכל הספרייה: פריטים (item:<id>), מספרים (stats:<id>), סיסמה, כניסות ו"המפתח ל-Claude".
 // הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
-import { ID_RE, safeItem, safeStats } from './model.js';
+import { ID_RE, keepFilled, patchStats, safeItem, safeStats } from './model.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -23,7 +23,7 @@ async function hashPassword(password, salt) {
 
 export const newSecret = (bytes = 24) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
-function safeEqual(a, b) {
+export function safeEqual(a, b) {
   a = String(a);
   b = String(b);
   let diff = a.length ^ b.length;
@@ -102,6 +102,16 @@ export class Library {
       return json(200, { token: await this.startSession(auth) });
     }
 
+    // עדכון אוטומטי מ"צוות" (אחרי יום / שבוע). מגיע רק דרך worker.js, אחרי בדיקת x-team-link – לא מהאינטרנט
+    if (path === '/team-stats') {
+      const id = String(body.id ?? '');
+      if (!ID_RE.test(id) || !(await this.storage.get(`item:${id}`))) return json(404, { error: 'הסרטון לא נמצא' });
+      const stats = patchStats(await this.storage.get(`stats:${id}`), body);
+      if (!stats) return json(400, { error: 'רשת לא מוכרת' });
+      await this.storage.put(`stats:${id}`, stats);
+      return json(200, { id, stats });
+    }
+
     // מכאן רק מי שמחובר
     const role = await this.role(request);
     if (!role) return json(401, { error: 'צריך להיכנס' });
@@ -134,7 +144,8 @@ export class Library {
     if (path === '/stats') {
       const id = String(body.id ?? '');
       if (!ID_RE.test(id) || !(await this.storage.get(`item:${id}`))) return json(404, { error: 'הסרטון לא נמצא' });
-      const stats = safeStats(body.stats);
+      // שדה ריק בטופס לא מוחק מספר שכבר נשמר (צוות ממלא אינסטגרם ופייסבוק לבד)
+      const stats = keepFilled(body.stats, await this.storage.get(`stats:${id}`));
       await this.storage.put(`stats:${id}`, stats);
       return json(200, { id, stats });
     }

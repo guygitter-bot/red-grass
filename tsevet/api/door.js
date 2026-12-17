@@ -9,6 +9,7 @@ import { fail, randomHex, safeEqual, sha } from './auth.js';
 import { APP_PREFIX, newId } from './app.js';
 import { proposePost } from './meta.js';
 import { pushAll } from './notify.js';
+import { ITEM_RE, queueStats } from './stats.js';
 
 const CONV_TITLE = '📱 העלאות';
 const dailyCap = (env) => Number(env.DAILY_DOOR) || 10;
@@ -62,6 +63,8 @@ export async function doorPost(t, body) {
   const count = (await storage.get('door:day')) || {};
   const n = count.day === day ? count.n : 0;
   if (n >= dailyCap(env)) throw fail(429, 'הגעת לתקרת הכרטיסים להיום');
+  const item = body.item ? String(body.item) : null;
+  if (item && !ITEM_RE.test(item)) throw fail(400, 'item לא תקין');
   const input = {
     file: body.file,
     text: body.text,
@@ -76,7 +79,7 @@ export async function doorPost(t, body) {
   const conv = await uploadsConv(storage);
   const key = `${APP_PREFIX}${conv.id}`;
   const sp = await storage.get(`sp:${started[0]}`);
-  await storage.put(`sp:${sp.id}`, { ...sp, key });
+  await storage.put(`sp:${sp.id}`, { ...sp, key, ...(item ? { item } : {}) });
   const at = Date.now();
   await t.pushHistory(key, { who: 'social', text: 'פוסט מוכן מ-Claude – מחכה לאישור שלך 👇', posts: [sp.id], at });
   await storage.put('door:day', { day, n: n + 1 });
@@ -88,4 +91,20 @@ export async function doorPost(t, body) {
     tag: `tsevet-door-${sp.id}`,
   }).catch(() => 0);
   return { id: sp.id, conv: conv.id, status: sp.status, when: sp.when };
+}
+
+// קישור כרטיס שכבר נשלח מהדלת לסרטון בספרייה (בשביל המספרים האוטומטיים). משנה רק את item – לא מאשר ולא מפרסם
+export async function doorItem(t, body) {
+  const { storage } = t;
+  await checkDoor(storage, body.key);
+  const item = String(body.item || '');
+  if (!ITEM_RE.test(item)) throw fail(400, 'item לא תקין');
+  const p = await storage.get(`sp:${String(body.post || '')}`);
+  const conv = await storage.get('door:conv');
+  if (!p || !conv || p.key !== `${APP_PREFIX}${conv}`) throw fail(404, 'הכרטיס לא נמצא');
+  if (p.status === 'cancelled') throw fail(409, 'הכרטיס בוטל');
+  let next = { ...p, item };
+  if (['done', 'failed'].includes(p.status)) next = await queueStats(storage, next);
+  await storage.put(`sp:${p.id}`, next);
+  return { id: p.id, item, status: p.status };
 }
