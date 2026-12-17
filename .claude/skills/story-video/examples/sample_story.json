@@ -1,0 +1,34 @@
+{
+  "title": "The Last Train Home",
+  "accent": "#DA291C",
+  "brand": "STORY CHANNEL",
+  "images": {
+    "station": {"ask": null, "ai": "editorial painted illustration, empty railway platform at night in heavy snow, 1950s, warm lamp light, cinematic, no text, no logos"},
+    "map": {"ask": null, "ai": "dark minimal vintage map of Europe, muted blue and sepia, no text, no labels"}
+  },
+  "scenes": [
+    {"type": "hook", "chapter": "The night", "kicker": "A true story", "title": "Nobody on that platform knew what was coming", "sub": "Winter, 1950s", "bg": "img:station", "tone": "archive",
+     "say": "Nobody on that platform knew what was coming. | By morning, everything had changed."},
+    {"type": "date", "date": "12 January 1955", "time": "23:40", "place": "Central Station", "say": "Twelfth of January. | Twenty to midnight."},
+    {"type": "shot", "photos": ["img:station", "img:station"], "move": "in", "tone": "archive", "tag": "Last call", "stamp": "PLATFORM 4 · 23:41",
+     "title": "The last train", "text": "Snow had been falling for six hours",
+     "say": "The last train was already late. | Snow had been falling for six hours."},
+    {"type": "map", "chapter": "The route", "title": "Three cities, one night", "bg": "img:map",
+     "points": [{"label": "North", "x": 0.3, "y": 0.3}, {"label": "Middle", "x": 0.5, "y": 0.55}, {"label": "South", "x": 0.68, "y": 0.72}],
+     "say": "Three cities. | One night. | And a decision that could not be undone."},
+    {"type": "count", "value": 23, "label": "passengers", "sub": "on the last train", "say": "Twenty three passengers were on board."},
+    {"type": "names", "chapter": "Remembered", "title": "They were on board", "names": [{"name": "A. Example", "role": "driver"}, {"name": "B. Example", "role": "guard"}, {"name": "C. Example"}], "note": "Names in this sample are placeholders",
+     "say": "We remember them."},
+    {"type": "quote", "text": "Only verbatim quotes from a reported source.", "who": "Rule of this skill", "say": "Only real quotes. | Word for word."},
+    {"type": "years", "title": "What came after", "items": [{"year": "1955", "text": "The night"}, {"year": "1958", "text": "The inquiry"}, {"year": "1965", "text": "The memorial"}],
+     "say": "Three years later, an inquiry. | Ten years later, a memorial."},
+    {"type": "question", "title": "Would you have boarded that train?", "sub": "Tell us in the comments", "say": "Would you have boarded that train? | Tell us in the comments."}
+  ],
+  "short": {
+    "scenes": [
+      {"type": "hook", "kicker": "A true story", "title": "Nobody knew what was coming", "bg": "img:station", "tone": "archive", "say": "Nobody on that platform knew what was coming."},
+      {"type": "count", "value": 23, "label": "passengers", "say": "Twenty three passengers."},
+      {"type": "question", "title": "Would you have boarded?", "say": "Would you have boarded that train?"}
+    ]
+  }
+}
