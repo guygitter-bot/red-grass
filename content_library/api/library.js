@@ -1,7 +1,7 @@
 // Durable Object אחד לכל הספרייה: פריטים (item:<id>), מספרים (stats:<id>), סיסמה, כניסות ו"המפתח ל-Claude".
 // הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
-import { ID_RE, keepFilled, patchStats, safeItem, safeStats } from './model.js';
+import { ID_RE, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -67,7 +67,9 @@ export class Library {
     const items = [...(await this.storage.list({ prefix: 'item:' })).values()].map(safeItem).sort((a, b) => b.order - a.order);
     const stats = {};
     for (const [k, v] of await this.storage.list({ prefix: 'stats:' })) stats[k.slice(6)] = safeStats(v);
-    return { items, stats };
+    const plans = {};
+    for (const [k, v] of await this.storage.list({ prefix: 'plan:' })) plans[k.slice(5)] = safePlan(v);
+    return { items, stats, plans };
   }
 
   async fetch(request) {
@@ -150,6 +152,15 @@ export class Library {
       return json(200, { id, stats });
     }
 
+    // לוח תכנון: כל רשימת המועדים של סרטון אחד (גם Claude עם המפתח – הוא מתכנן סרטון שהכין)
+    if (path === '/plan') {
+      const id = String(body.id ?? '');
+      if (!ID_RE.test(id) || !(await this.storage.get(`item:${id}`))) return json(404, { error: 'הסרטון לא נמצא' });
+      const plan = safePlan(body.plan);
+      await this.storage.put(`plan:${id}`, plan);
+      return json(200, { id, plan });
+    }
+
     // מחיקה – רק הבעלים
     if (path === '/delete') {
       if (role !== 'owner') return json(403, { error: 'רק הבעלים מוחק' });
@@ -158,6 +169,7 @@ export class Library {
       if (!old) return json(404, { error: 'הסרטון לא נמצא' });
       await this.storage.delete(`item:${id}`);
       await this.storage.delete(`stats:${id}`);
+      await this.storage.delete(`plan:${id}`);
       return json(200, { removed: itemKeys(safeItem(old)) });
     }
 

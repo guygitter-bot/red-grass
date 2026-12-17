@@ -5,10 +5,15 @@
 ליד כל סרטון המשתמש רושם מתי עלה ואת הצפיות, הלייקים, התגובות והשיתופים בכל רשת – ו-Claude קורא את זה כדי ללמוד איזה תוכן עובד
 (גם המסך "מה עובד": ממוצע צפיות לסרטון לכל נושא).
 
-- `web` → https://sifriyat-tochen.pages.dev (React + Vite + Tailwind). מסכים: רשימה (`#/`), סרטון (`#/v/<id>`), הגדרות (`#/settings`).
+- `web` → https://sifriyat-tochen.pages.dev (React + Vite + Tailwind). מסכים: רשימה (`#/`), לוח תכנון (`#/plan`), סרטון (`#/v/<id>`), הגדרות (`#/settings`).
 - `api` → Worker `sifriyat-tochen-api`: Durable Object `Library` אחד (פריטים `item:<id>`, מספרים `stats:<id>`, סיסמה) + דלי R2 `sifriyat-tochen-files` (סרטונים `v/…`, תמונות `t/…`).
 - עלייה: `.github/workflows/sifriyat-tochen.yml` אחרי מיזוג ל-main (יוצר את הדלי בפעם הראשונה).
 - בדיקה: `cd content_library/api && npm test` · `cd content_library/web && npm test && npm run build`.
+
+## לוח תכנון
+מתי מעלים כל סרטון: לכל פריט רשימת מועדים (`plan:<id>`, נפרד מהפריט ומהמספרים) – סרטון מהפריט (לפי התווית), רשתות, תאריך, שעה, "עלה", הערה.
+בטלפון יום בכל שורה, במחשב שבוע בשורה. משנים ומוסיפים מתוך הלוח; Claude ממלא עם `library.py plan <id> plan.json` כשהוא מכין סרטון.
+מועד נחשב "עלה" כשמסומן, או כשכל הרשתות שלו רשומות כ"עלה" באותו יום (גם מ"צוות"). החישובים: `web/src/lib/plan.js`.
 
 ## כניסה
 - הכול נעול. בפעם הראשונה קובעים סיסמה באפליקציה; השרת בודק.

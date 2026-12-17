@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
-import { dayViews, safeItem, safeStats, topicAverages, totalViews } from './model.js';
+import { dayViews, safePlan, safeItem, safeStats, topicAverages, totalViews } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
 function fakeEnv() {
@@ -234,4 +234,24 @@ test('קטגוריה: ברירת מחדל לפי נושא, וערך מפורש �
   assert.equal(safeItem({ id: 'b', topic: 'ניתוח משחק' }).category, 'now');
   assert.equal(safeItem({ id: 'c', topic: 'ברונו', category: 'story' }).category, 'story');
   assert.equal(safeItem({ id: 'd', category: 'bogus' }).category, 'now');
+});
+
+test('לוח תכנון: נשמר בנפרד, מסונן, ונמחק עם הסרטון', async () => {
+  const env = await ownerEnv();
+  await call(env, '/item', { item: { id: 'p', title: 'P' } });
+  const plan = [
+    { key: 'abcd1', video: 'חלק 1', platforms: ['tiktok', 'bogus'], date: '2026-12-18', time: '21:00' },
+    { video: 'בלי רשת', platforms: [], date: '2026-12-19' },
+    { video: 'בלי תאריך', platforms: ['youtube'] },
+  ];
+  const r = await call(env, '/plan', { id: 'p', plan });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.plan, [{ key: 'abcd1', video: 'חלק 1', platforms: ['tiktok'], date: '2026-12-18', time: '21:00', done: false, note: '' }]);
+  assert.equal((await call(env, '/plan', { id: 'nope', plan })).status, 404);
+  // עדכון הפריט לא נוגע בתכנון
+  await call(env, '/item', { item: { id: 'p', title: 'P2' } });
+  assert.equal((await call(env, '/get')).data.plans.p.length, 1);
+  await call(env, '/delete', { id: 'p' });
+  assert.equal((await call(env, '/get')).data.plans.p, undefined);
+  assert.equal(safePlan('x').length, 0);
 });

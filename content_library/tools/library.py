@@ -4,6 +4,11 @@
   python3 library.py add item.json     # מעלה את הקבצים ושומר את הפריט
   python3 library.py get               # כל הפריטים והמספרים (JSON) – כדי ללמוד מה עובד
   python3 library.py check             # האם יש חיבור ומפתח
+  python3 library.py plan <id> plan.json   # לוח תכנון: מתי מעלים (מחליף את כל המועדים של הסרטון)
+  python3 library.py plan <id>             # המועדים הנוכחיים של הסרטון
+
+plan.json – רשימת מועדים: [{"video": "חלק 1", "platforms": ["tiktok"], "date": "2026-12-18", "time": "21:00", "note": "..."}]
+  (platforms: tiktok / instagram / youtube / facebook. המשתמש משנה מהלוח – לקרוא לפני שמחליפים, כדי לא לדרוס שינוי שלו)
 
 item.json – כמו פריט באפליקציה, אבל במקום מזהי קבצים נותנים נתיבים מקומיים:
   {"id": "2026-12-15-bruno", "title": "...", "category": "now", "topic": "ברונו", "kind": "...", "created": "2026-12-14",
@@ -77,10 +82,22 @@ def add(spec_path):
     print(f"נשמר: {r['item']['id']} ({len(r['item']['videos'])} סרטונים)")
 
 
+def plan(item_id, path=None):
+    if not path:
+        print(json.dumps(request('POST', '/get', {}).get('plans', {}).get(item_id, []), ensure_ascii=False, indent=1))
+        return
+    with open(path, encoding='utf-8') as f:
+        entries = json.load(f)
+    r = request('POST', '/plan', {'id': item_id, 'plan': entries})
+    print(f"לוח תכנון: {item_id} – {len(r['plan'])} מועדים")
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'add' and len(sys.argv) == 3:
         add(sys.argv[2])
+    elif cmd == 'plan' and len(sys.argv) in (3, 4):
+        plan(*sys.argv[2:])
     elif cmd == 'get':
         print(json.dumps(request('POST', '/get', {}), ensure_ascii=False, indent=1))
     elif cmd == 'check':

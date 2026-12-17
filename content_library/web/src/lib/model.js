@@ -139,3 +139,23 @@ export function categoryAverages(items, statsById) {
     return { category: c, label, count: v.length, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0 };
   }).filter((b) => b.count);
 }
+
+// לוח תכנון: מתי מעלים כל סרטון. לכל פריט רשימת מועדים, כל מועד – סרטון אחד מהפריט (לפי התווית) לרשת אחת או יותר.
+//   [{ key, video, platforms: ['tiktok', ...], date, time, done, note }]
+// נשמר בנפרד (plan:<id>) – עדכון של פריט או של המספרים לא נוגע בו.
+export function safePlan(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .map((e) => (e && typeof e === 'object' ? e : {}))
+    .map((r) => ({
+      key: /^[a-z0-9]{4,24}$/.test(String(r.key ?? '')) ? String(r.key) : '',
+      video: str(r.video, 80),
+      platforms: [...new Set((Array.isArray(r.platforms) ? r.platforms : []).filter((p) => PLATFORMS.some(([q]) => q === p)))],
+      date: date(r.date),
+      time: hhmm(r.time),
+      done: r.done === true,
+      note: str(r.note, 200),
+    }))
+    .filter((e) => e.date && e.platforms.length)
+    .map((e, i) => ({ ...e, key: e.key || `e${i}${e.date.replace(/-/g, '')}` }))
+    .slice(0, 40);
+}

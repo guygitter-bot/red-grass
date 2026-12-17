@@ -1,6 +1,6 @@
 // הקשר לשרת. אחרי כניסה עם הסיסמה מתקבל סוד (token) שנשמר במכשיר ונשלח עם כל בקשה. השרת הוא זה שבודק.
 // עותק אחרון של הספרייה נשמר במכשיר, כדי שהמסך ייפתח מיד.
-import { safeItem, safeStats } from './model';
+import { safeItem, safePlan, safeStats } from './model';
 
 export const API = import.meta.env.VITE_API_URL || 'https://sifriyat-tochen-api.guygitter.workers.dev';
 const CACHE_KEY = 'st_cache';
@@ -31,7 +31,9 @@ export function safeLibrary(raw) {
   const items = (Array.isArray(raw?.items) ? raw.items : []).map(safeItem).filter((i) => i.id);
   const stats = {};
   for (const [id, s] of Object.entries(raw?.stats || {})) stats[id] = safeStats(s);
-  return { items, stats };
+  const plans = {};
+  for (const [id, p] of Object.entries(raw?.plans || {})) plans[id] = safePlan(p);
+  return { items, stats, plans };
 }
 
 export function cached() {

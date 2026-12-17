@@ -8,7 +8,7 @@ test('תאריך בפורמט ישראלי', () => {
 });
 
 test('ספרייה מעותק ישן או שבור', () => {
-  expect(safeLibrary(null)).toEqual({ items: [], stats: {} });
+  expect(safeLibrary(null)).toEqual({ items: [], stats: {}, plans: {} });
   const lib = safeLibrary({ items: [{ id: 'a', title: 'A', order: 1 }, { title: 'בלי מזהה' }], stats: { a: { tiktok: { views: '5' } } } });
   expect(lib.items.length).toBe(1);
   expect(lib.stats.a.tiktok.views).toBe(5);
