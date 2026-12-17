@@ -181,7 +181,7 @@ def main():
 
     data = {
         'lang': lang, 'fps': FPS, 'width': width, 'height': height, 'total': t, 'audio': audio,
-        'accent': m.get('accent', '#DA291C'), 'brand': pick(m.get('brand', ''), lang),
+        'accent': m.get('accent', '#DA291C'), 'brand': pick(m.get('brand', ''), lang), 'part': m.get('part'),
         'scenes': scenes, 'subs': subs, 'chapters': chapters,
     }
     dest = os.path.join(project, 'src', 'data', 'video.json')

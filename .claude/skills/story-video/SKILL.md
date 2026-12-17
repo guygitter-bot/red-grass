@@ -80,6 +80,15 @@ $SK/scripts/render.sh en --vertical         # → out/story_en_v.mp4
 - הקצר לאינסטגרם/פייסבוק – דרך הדלת של צוות (`tsevet/tools/post.py send ... --item <id>`), רק אחרי אישור בכרטיס.
 - הספרייה: `content_library/tools/library.py add item.json` (כמו בשלב 7 של `match-video`), `topic`: "סיפור".
 
+### 8. סדרה בהמשכים לטיקטוק (PART 1/5, 2/5...)
+- מחלקים את הסצנות של הגרסה הארוכה ל-4–6 חלקים של 60–90 שניות, לפי הפרקים. כל חלק נגמר רגע לפני התשובה (שאלה / משפט מותח).
+- לכל חלק: משפט פתיחה קצר ("Part two. ...") ומשפט סיום ("Part three, tomorrow. Follow, so you don't miss it.") – **להציג למשתמש ולקבל אישור** לפני הקריינות.
+- `story_pN.json` = עותק של story.json עם `short.scenes` = [פתיחה] + סצנות החלק + [סיום] ו-`"part": "PART N/5"` (תגית קבועה בראש המסך).
+  הקריינות: `audio/en_pN/NN.wav` (קישורים לקבצים של הגרסה הארוכה + המשפטים החדשים), ולפני כל בנייה `ln -sfn en_pN audio/en_v`, ואז
+  `build.py story_pN.json --lang en --project . --vertical` + `npx remotion render` (כמו ב-`render.sh`).
+- **מפה בלאורך:** תמונת 16:9 נחתכת וערים נופלות מחוץ למסך – לייצר מפה 9:16 נפרדת ולמקם את הנקודות מחדש (לבדוק בפריים).
+- מעלים חלק ביום, באותה שעה. בכיתוב: "Part N/5" + "Follow for part N+1". לענות לתגובות לפני החלק הבא.
+
 ## מבנה story.json
 שדות ראשיים: `title`, `accent` (צבע הדגשה), `brand` (חתימה בפינה), `images`, `scenes`, `short.scenes`.
 

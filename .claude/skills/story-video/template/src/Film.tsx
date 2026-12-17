@@ -3,7 +3,7 @@ import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Sequence, staticFile, delayRender, continueRender, useCurrentFrame} from 'remotion';
 import {DATA} from './theme';
 import type {Scene} from './types';
-import {Backdrop, Photo, Grain, Tag, Stamp, ChapterRail, Captions, Brand} from './parts/frame';
+import {Backdrop, Photo, Grain, Tag, Stamp, ChapterRail, Captions, Brand, PartBadge} from './parts/frame';
 import {Hook, Shot, DateCard, MapScene, Count, Names, Quote, Years, Question} from './scenes/story';
 
 // טעינת הגופן לפני הפריים הראשון
@@ -65,6 +65,7 @@ export const Film: React.FC = () => {
       <ChapterRail />
       <Captions />
       <Brand />
+      <PartBadge />
       {DATA.audio ? <Audio src={staticFile(DATA.audio)} /> : null}
     </AbsoluteFill>
   );
