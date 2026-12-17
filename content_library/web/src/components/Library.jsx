@@ -3,17 +3,23 @@ import { useState } from 'react';
 import Header from './Header';
 import { fileUrl } from '../lib/api';
 import { fmt, heDate } from '../lib/format';
-import { isPosted, topicAverages, totalViews } from '../lib/model';
+import { CATEGORIES, categoryAverages, isPosted, topicAverages, totalViews } from '../lib/model';
 
 const ALL = 'הכול';
 
 export default function Library({ lib, loading, error, onRetry }) {
+  const [cat, setCat] = useState('all');
   const [topic, setTopic] = useState(ALL);
-  const topics = [ALL, ...new Set(lib.items.map((i) => i.topic))];
+  // קודם קטגוריה (עכשיו / סיפורים והיסטוריה), ובתוכה נושאים
+  const inCat = lib.items.filter((i) => cat === 'all' || i.category === cat);
+  const topics = [ALL, ...new Set(inCat.map((i) => i.topic))];
   const current = topics.includes(topic) ? topic : ALL;
-  const shown = lib.items.filter((i) => current === ALL || i.topic === current);
-  const bars = topicAverages(lib.items, lib.stats);
+  const shown = inCat.filter((i) => current === ALL || i.topic === current);
+  const bars = topicAverages(inCat, lib.stats);
   const max = Math.max(1, ...bars.map((b) => b.avg));
+  const cats = categoryAverages(lib.items, lib.stats);
+  const catMax = Math.max(1, ...cats.map((b) => b.avg));
+  const tabs = [['all', 'הכול'], ...CATEGORIES];
 
   return (
     <>
@@ -27,7 +33,24 @@ export default function Library({ lib, loading, error, onRetry }) {
             </button>
           </p>
         )}
-        <h2 className="text-xl font-bold mt-2 mb-2.5">נושאים</h2>
+        <div role="tablist" className="grid grid-cols-3 gap-1 bg-card border border-line rounded-2xl p-1 mt-2">
+          {tabs.map(([c, label]) => (
+            <button
+              key={c}
+              role="tab"
+              aria-selected={c === cat}
+              onClick={() => {
+                setCat(c);
+                setTopic(ALL);
+              }}
+              className={`min-h-11 rounded-xl px-2 text-sm sm:text-base font-semibold ${c === cat ? 'bg-red text-white' : ''}`}
+            >
+              {label} <span className={c === cat ? 'opacity-80' : 'text-muted'}>({c === 'all' ? lib.items.length : lib.items.filter((i) => i.category === c).length})</span>
+            </button>
+          ))}
+        </div>
+
+        <h2 className="text-xl font-bold mt-5 mb-2.5">נושאים</h2>
         <div className="flex gap-2 overflow-x-auto pb-1.5">
           {topics.map((t) => (
             <button key={t} aria-pressed={t === current} onClick={() => setTopic(t)} className={`shrink-0 min-h-11 px-4 rounded-full border ${t === current ? 'bg-ink text-page border-ink' : 'bg-card border-line'}`}>
@@ -60,6 +83,23 @@ export default function Library({ lib, loading, error, onRetry }) {
             );
           })}
         </div>
+
+        {cats.length > 1 && (
+          <>
+            <h2 className="text-xl font-bold mt-8 mb-2.5">מה עובד – עכשיו מול סיפורים</h2>
+            <div className="bg-card border border-line rounded-2xl p-4">
+              {cats.map((b) => (
+                <div key={b.category} className="grid grid-cols-[9em_1fr_4.5em] gap-2.5 items-center py-1.5 text-sm">
+                  <span>
+                    {b.label} <span className="text-muted">({b.count})</span>
+                  </span>
+                  <i className="block h-3 rounded-md bg-red" style={{ width: `${Math.max(2, (b.avg / catMax) * 100)}%` }} />
+                  <b className="text-end">{fmt(Math.round(b.avg))}</b>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         <h2 className="text-xl font-bold mt-8 mb-2.5">מה עובד – ממוצע צפיות לסרטון, לפי נושא</h2>
         <div className="bg-card border border-line rounded-2xl p-4">
