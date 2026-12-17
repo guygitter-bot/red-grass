@@ -5,6 +5,8 @@
 //   door:key  -> { hash, at }          (sha256 של המפתח; המפתח עצמו מוצג לבעלים פעם אחת בלבד)
 //   door:conv -> מזהה השיחה "📱 העלאות" (נוצרת מחדש אם נמחקה)
 //   door:day  -> { day, n }            (כמה כרטיסים היום – תקרה DAILY_DOOR)
+//   door:item:<item> -> מזהה הכרטיס האחרון של הסרטון הזה. גרסה חדשה של אותו סרטון (אותו item) **דורסת** את הכרטיס
+//                       כל עוד הוא מחכה לאישור – כדי שלא יצטברו גרסאות. אחרי "לאשר" נוצר כרטיס חדש
 import { fail, randomHex, safeEqual, sha } from './auth.js';
 import { APP_PREFIX, newId } from './app.js';
 import { proposePost } from './meta.js';
@@ -78,19 +80,29 @@ export async function doorPost(t, body) {
   if (started.length !== 1) throw fail(400, probe);
   const conv = await uploadsConv(storage);
   const key = `${APP_PREFIX}${conv.id}`;
-  const sp = await storage.get(`sp:${started[0]}`);
-  await storage.put(`sp:${sp.id}`, { ...sp, key, ...(item ? { item } : {}) });
-  const at = Date.now();
-  await t.pushHistory(key, { who: 'social', text: 'פוסט מוכן מ-Claude – מחכה לאישור שלך 👇', posts: [sp.id], at });
+  const fresh = await storage.get(`sp:${started[0]}`);
+  const prev = item ? await storage.get(`sp:${(await storage.get(`door:item:${item}`)) || ''}`) : null;
+  let sp;
+  if (prev && prev.key === key && prev.status === 'proposed') {
+    // גרסה חדשה של אותו סרטון: מחליפים את התוכן באותו כרטיס (אותו מזהה, אותו מקום בשיחה)
+    await storage.delete(`sp:${fresh.id}`);
+    sp = { ...prev, text: fresh.text, kind: fresh.kind, file: fresh.file, targets: fresh.targets, page: fresh.page, when: fresh.when, at: Date.now(), version: (prev.version || 1) + 1 };
+    await storage.put(`sp:${sp.id}`, sp);
+  } else {
+    sp = { ...fresh, key, ...(item ? { item } : {}) };
+    await storage.put(`sp:${sp.id}`, sp);
+    await t.pushHistory(key, { who: 'social', text: 'פוסט מוכן מ-Claude – מחכה לאישור שלך 👇', posts: [sp.id], at: Date.now() });
+  }
+  if (item) await storage.put(`door:item:${item}`, sp.id);
   await storage.put('door:day', { day, n: n + 1 });
   const app = (env.APP_URL || 'https://tsevet-ai.pages.dev/').replace(/\/?$/, '/');
   await pushAll(t, {
-    title: '📱 פוסט מוכן לאישור',
+    title: sp.version > 1 ? '📱 גרסה חדשה לפוסט – מחכה לאישור' : '📱 פוסט מוכן לאישור',
     body: String(sp.text || '').split('\n').find(Boolean)?.slice(0, 140) || 'יש כרטיס חדש בשיחת ההעלאות',
     url: `${app}#/c/${conv.id}`,
     tag: `tsevet-door-${sp.id}`,
   }).catch(() => 0);
-  return { id: sp.id, conv: conv.id, status: sp.status, when: sp.when };
+  return { id: sp.id, conv: conv.id, status: sp.status, when: sp.when, replaced: (sp.version || 1) > 1 };
 }
 
 // קישור כרטיס שכבר נשלח מהדלת לסרטון בספרייה (בשביל המספרים האוטומטיים). משנה רק את item – לא מאשר ולא מפרסם

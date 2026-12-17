@@ -2037,3 +2037,40 @@ test('stats: a door post linked to a library item sends its numbers a day and a 
   // הכרטיס השני קושר לפני הפרסום – גם הוא בתור
   assert.equal((await storage.get('stats:q')).filter((j) => j.id === b.id).length, 2);
 });
+
+test('door: a new version of the same library item replaces the waiting card instead of piling up; after approval a new card is made', async () => {
+  const meta = [];
+  const { env } = setupEnv({ replies: [] }, { FETCH: fakeMeta(meta) });
+  const token = await signIn(env);
+  await call(env, '/app/meta/app', { appId: '12345678', secret: 'a'.repeat(32) }, token);
+  const { url } = (await call(env, '/app/meta/start', {}, token)).data;
+  await worker.fetch(new Request(`${API}/meta/callback?code=c&state=${new URL(url).searchParams.get('state')}`), env);
+  const { key } = (await call(env, '/app/door/new', {}, token)).data;
+  const door = (body) => worker.fetch(new Request(`${API}/door/post`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env).then((r) => r.json());
+  const upload = () => worker.fetch(new Request(`${API}/door/upload?type=video%2Fmp4&name=v.mp4`, { method: 'PUT', headers: { authorization: `Bearer ${key}`, 'content-length': '8' }, body: new Uint8Array(8), duplex: 'half' }), env).then((r) => r.json());
+  const storage = env.team.storage;
+  const v1 = await upload();
+  const a = await door({ file: v1.id, text: 'v1', kind: 'reel', item: '2026-12-20-arsenal' });
+  assert.equal(a.replaced, false);
+  const v2 = await upload();
+  const b = await door({ file: v2.id, text: 'v2', kind: 'reel', item: '2026-12-20-arsenal', when: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) + ' 16:30' });
+  // אותו כרטיס, התוכן החדש, ובשיחה נשאר כרטיס אחד בלבד
+  assert.equal(b.id, a.id);
+  assert.equal(b.replaced, true);
+  const p = await storage.get(`sp:${a.id}`);
+  assert.equal(p.text, 'v2');
+  assert.equal(p.file, v2.id);
+  assert.equal(p.status, 'proposed');
+  const cards = (await storage.list({ prefix: 'sp:' }));
+  assert.equal([...cards.values()].filter((x) => x.item === '2026-12-20-arsenal').length, 1);
+  const view = JSON.stringify((await call(env, '/app/conv', { id: a.conv }, token)).data);
+  assert.equal((view.match(/פוסט מוכן מ-Claude/g) || []).length, 1);
+  // סרטון אחר לא נוגע בכרטיס
+  const c = await door({ file: v2.id, text: 'other', kind: 'reel', item: '2026-12-21-other' });
+  assert.notEqual(c.id, a.id);
+  // אחרי אישור – גרסה חדשה פותחת כרטיס חדש ולא משנה את מה שאושר
+  await call(env, '/app/social/approve', { id: a.id }, token);
+  const d = await door({ file: v1.id, text: 'v3', kind: 'reel', item: '2026-12-20-arsenal' });
+  assert.notEqual(d.id, a.id);
+  assert.equal((await storage.get(`sp:${a.id}`)).text, 'v2');
+});
