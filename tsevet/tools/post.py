@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """הדלת של "צוות" – הכלי של Claude: שולח סרטון / תמונה + כיתוב ככרטיס פוסט שמחכה לאישור הבעלים.
 
-  python3 post.py send video.mp4 caption.txt [--when "2026-12-19 20:30"] [--targets instagram,facebook]
+  python3 post.py send video.mp4 caption.txt [--when "2026-12-19 20:30"] [--targets instagram,facebook] [--item <id>]
+  python3 post.py link <card-id> <item-id>   # קישור כרטיס שכבר נשלח לסרטון בספריית התוכן
   python3 post.py check            # האם יש חיבור ומפתח
+
+--item = מזהה הסרטון בספריית התוכן (כמו ב-item.json). עם קישור, צוות שולח לספרייה לבד את המספרים של אינסטגרם
+ופייסבוק – יום ושבוע אחרי הפרסום.
 
 הכרטיס נכנס לשיחה "📱 העלאות" באפליקציה, והבעלים מקבל התראה. **שום דבר לא עולה לרשתות עד שהוא לוחץ "לאשר".**
 --when = שעון ישראל (ריק = מיד אחרי האישור). סרטון = ריל, תמונה = פוסט.
@@ -51,7 +55,7 @@ def probe(path):
         return {}
 
 
-def send(media, caption_path, when=None, targets=None):
+def send(media, caption_path, when=None, targets=None, item=None):
     ctype = mimetypes.guess_type(media)[0] or ''
     if not (ctype.startswith('video/') or ctype.startswith('image/')):
         sys.exit('צריך סרטון או תמונה')
@@ -68,6 +72,8 @@ def send(media, caption_path, when=None, targets=None):
         body['when'] = when
     if targets:
         body['targets'] = targets
+    if item:
+        body['item'] = item
     r = request('POST', '/door/post', body)
     print(f"נשלח כרטיס {r['id']} לשיחה \"📱 העלאות\"" + (' (מתוזמן)' if r.get('when') else '') + ' – מחכה לאישור הבעלים.')
 
@@ -86,13 +92,19 @@ def main():
         except urllib.error.HTTPError as e:
             print('אין מפתח תקין (401)' if e.code == 401 else 'יש חיבור ומפתח')
         return
+    if cmd == 'link' and len(args) == 2:
+        r = request('POST', '/door/item', {'post': args[0], 'item': args[1]})
+        print(f"הכרטיס {r['id']} מקושר ל-{r['item']}")
+        return
     if cmd == 'send' and len(args) >= 2:
-        when = targets = None
+        when = targets = item = None
+        if '--item' in args:
+            item = args[args.index('--item') + 1]
         if '--when' in args:
             when = args[args.index('--when') + 1]
         if '--targets' in args:
             targets = args[args.index('--targets') + 1].split(',')
-        return send(args[0], args[1], when, targets)
+        return send(args[0], args[1], when, targets, item)
     print(__doc__)
 
 

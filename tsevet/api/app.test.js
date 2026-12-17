@@ -1945,3 +1945,95 @@ test('door: an outside key only uploads and proposes a card; it can never approv
   await call(env, '/app/door/remove', {}, token);
   assert.equal((await door('/door/post', { key })).status, 401);
 });
+
+test('stats: a door post linked to a library item sends its numbers a day and a week later; errors never block publishing', async () => {
+  const meta = [];
+  const lib = [];
+  const base = fakeMeta(meta);
+  let insightsDown = false;
+  const FETCH = async (url, init = {}) => {
+    const u = new URL(url);
+    if (u.hostname === 'lib.test') {
+      lib.push({ path: u.pathname, link: init.headers['x-team-link'], body: JSON.parse(init.body) });
+      return new Response(JSON.stringify({ ok: true }));
+    }
+    const ok = (x) => new Response(JSON.stringify(x));
+    if (u.pathname === '/M1' && u.searchParams.get('fields') === 'like_count,comments_count') return insightsDown ? new Response(JSON.stringify({ error: { message: 'down' } }), { status: 400 }) : ok({ like_count: 40, comments_count: 6 });
+    if (u.pathname === '/M1/insights') {
+      if (insightsDown) return new Response(JSON.stringify({ error: { message: 'down' } }), { status: 400 });
+      return u.searchParams.get('metric') === 'views' ? ok({ data: [{ name: 'views', total_value: { value: 1234 } }] }) : new Response(JSON.stringify({ error: { message: '(#100) metric shares not supported' } }), { status: 400 });
+    }
+    // Meta "נופלת" רק לבדיקת המספרים (לא לפרסום): הסרטון / הפוסט של פייסבוק, וה-insights
+    const statsRead = (u.pathname === '/8' && u.searchParams.get('fields')) || u.pathname === '/8/video_insights' || u.pathname === '/111_77';
+    if (insightsDown && statsRead) return new Response(JSON.stringify({ error: { message: 'down' } }), { status: 400 });
+    if (u.pathname === '/8' && u.searchParams.get('fields')) return ok({ likes: { summary: { total_count: 9 } }, comments: { summary: { total_count: 2 } }, post_id: '77' });
+    if (u.pathname === '/8/video_insights') return ok({ data: [{ name: 'total_video_views', values: [{ value: 321 }] }] });
+    if (u.pathname === '/111_77') return ok({ shares: { count: 3 } });
+    return base(url, init);
+  };
+  const { env } = setupEnv({ replies: [] }, { FETCH, ANTHROPIC_API_KEY: 'sk-test', LIBRARY_API: 'https://lib.test' });
+  const token = await signIn(env);
+  await call(env, '/app/meta/app', { appId: '12345678', secret: 'a'.repeat(32) }, token);
+  const { url } = (await call(env, '/app/meta/start', {}, token)).data;
+  assert.match(url, /instagram_manage_insights/);
+  assert.match(url, /read_insights/);
+  await worker.fetch(new Request(`${API}/meta/callback?code=c&state=${new URL(url).searchParams.get('state')}`), env);
+  const { key } = (await call(env, '/app/door/new', {}, token)).data;
+  const door = (path, body, extra = {}) => worker.fetch(new Request(`${API}${path}`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(body), ...extra }), env).then(async (r) => ({ status: r.status, data: await r.json() }));
+  const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const up = await worker.fetch(new Request(`${API}/door/upload?type=video%2Fmp4&name=v.mp4`, { method: 'PUT', headers: { authorization: `Bearer ${key}`, 'content-length': '8' }, body: bytes, duplex: 'half' }), env).then((r) => r.json());
+
+  assert.equal((await door('/door/post', { file: up.id, text: 'x', kind: 'reel', item: 'Bad Item!' })).status, 400);
+  const a = (await door('/door/post', { file: up.id, text: 'one', kind: 'reel', item: '2026-12-17-maguire' })).data;
+  const b = (await door('/door/post', { file: up.id, text: 'two', kind: 'reel' })).data;
+  // קישור כרטיס קיים: רק כרטיס מהדלת, רק מזהה תקין
+  assert.equal((await door('/door/item', { post: b.id, item: 'NO' })).status, 400);
+  assert.equal((await door('/door/item', { post: 'nope', item: '2026-12-18-arsenal' })).status, 404);
+  assert.equal((await door('/door/item', { post: b.id, item: '2026-12-18-arsenal' })).status, 200);
+  assert.equal((await worker.fetch(new Request(`${API}/door/item`, { method: 'POST', headers: { authorization: 'Bearer door_x' }, body: '{}' }), env)).status, 401);
+
+  // פרסום הראשון; התור של המספרים מתמלא
+  await call(env, '/app/social/approve', { id: a.id }, token);
+  for (let i = 0; i < 4; i++) await env.team.alarm();
+  const storage = env.team.storage;
+  let q = await storage.get('stats:q');
+  assert.deepEqual(q.map((j) => j.phase), ['day1', 'week']);
+  assert.equal(q.length, 2);
+  assert.equal(q[0].at - (await storage.get(`sp:${a.id}`)).doneAt, 24 * 3600e3);
+
+  // עוד לא הגיע הזמן – כלום לא נשלח
+  await env.team.alarm();
+  assert.equal(lib.length, 0);
+  // אחרי יום
+  await storage.put('stats:q', q.map((j) => (j.phase === 'day1' ? { ...j, at: Date.now() - 1 } : j)));
+  await env.team.alarm();
+  assert.equal(lib.length, 2);
+  const ig = lib.find((x) => x.body.platform === 'instagram');
+  const fb = lib.find((x) => x.body.platform === 'facebook');
+  assert.equal(ig.path, '/team/stats');
+  assert.equal(ig.body.id, '2026-12-17-maguire');
+  assert.equal(ig.body.phase, 'day1');
+  assert.deepEqual(ig.body.counts, { likes: 40, comments: 6, views: 1234 });
+  assert.deepEqual(fb.body.counts, { likes: 9, comments: 2, views: 321, shares: 3 });
+  assert.match(ig.body.posted, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(ig.body.time, /^\d{2}:\d{2}$/);
+  assert.equal(ig.link.length, 64);
+  assert.notEqual(ig.link, 'sk-test');
+  const card = async (id, conv) => (await call(env, '/app/conv', { id: conv }, token)).data.messages.flatMap((m) => m.posts || []).find((p) => p.id === id);
+  let c = await card(a.id, a.conv);
+  assert.equal(c.stats.day1.ok, true);
+  assert.match(c.stats.day1.missing, /shares/);
+  assert.equal((await storage.get('stats:q')).length, 1);
+
+  // Meta נופלת: נשמרת שגיאה, מנסים שוב, ופרסום של כרטיס אחר לא נעצר
+  insightsDown = true;
+  await storage.put('stats:q', (await storage.get('stats:q')).map((j) => ({ ...j, at: Date.now() - 1 })));
+  await call(env, '/app/social/approve', { id: b.id }, token);
+  for (let i = 0; i < 4; i++) await env.team.alarm();
+  assert.equal((await card(b.id, b.conv)).status, 'done');
+  c = await card(a.id, a.conv);
+  assert.ok(c.stats.week.error);
+  assert.equal((await storage.get('stats:q')).some((j) => j.id === a.id && j.tries === 1), true);
+  // הכרטיס השני קושר לפני הפרסום – גם הוא בתור
+  assert.equal((await storage.get('stats:q')).filter((j) => j.id === b.id).length, 2);
+});

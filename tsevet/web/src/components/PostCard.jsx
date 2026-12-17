@@ -95,6 +95,19 @@ export function PostCard({ post }) {
         </ul>
       )}
 
+      {/* 📊 מספרים אוטומטיים לספריית התוכן (יום ושבוע אחרי הפרסום) */}
+      {post.item && (
+        <div className="mt-2 space-y-0.5 text-xs text-muted">
+          <p>📊 המספרים נשלחים לספריית התוכן יום ושבוע אחרי הפרסום.</p>
+          {Object.entries(post.stats || {}).map(([phase, s]) => (
+            <p key={phase} className={s.ok ? 'text-ok' : 'text-bad'} dir="auto">
+              {phase === 'day1' ? 'אחרי יום' : 'אחרי שבוע'}: {s.ok ? s.note : s.error}
+              {s.missing ? ` (חסר: ${s.missing})` : ''}
+            </p>
+          ))}
+        </div>
+      )}
+
       {open && (
         <div className="mt-3">
           <p className="mb-2 text-xs text-muted">{post.when ? 'אחרי האישור זה יעלה לבד בשעה שנקבעה (אפשר לבטל עד אז).' : 'אחרי האישור זה עולה מיד.'} שום דבר לא מתפרסם בלי אישור.</p>
