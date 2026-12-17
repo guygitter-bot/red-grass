@@ -228,3 +228,10 @@ test('צוות ממלא אינסטגרם ופייסבוק לבד: רק עם הס
   delete env.TEAM_LINK;
   assert.equal((await team({ id: item.id, platform: 'instagram', phase: 'day1', counts: { views: 1 } }, 'x')).status, 403);
 });
+
+test('קטגוריה: ברירת מחדל לפי נושא, וערך מפורש נשמר', () => {
+  assert.equal(safeItem({ id: 'a', topic: 'סיפור' }).category, 'story');
+  assert.equal(safeItem({ id: 'b', topic: 'ניתוח משחק' }).category, 'now');
+  assert.equal(safeItem({ id: 'c', topic: 'ברונו', category: 'story' }).category, 'story');
+  assert.equal(safeItem({ id: 'd', category: 'bogus' }).category, 'now');
+});

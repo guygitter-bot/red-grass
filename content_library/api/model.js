@@ -1,6 +1,6 @@
 // המבנה של פריט ושל המספרים – זהה ב-api/model.js וב-web/src/lib/model.js (בדיקה מוודאת). לשנות בשניהם.
 //
-// פריט (נכתב על ידי Claude): { id, title, topic, kind, created, order, thumb, summary,
+// פריט (נכתב על ידי Claude): { id, title, category, topic, kind, created, order, thumb, summary,
 //   videos: [{ label, key, file }], texts: [{ label, text }], ai }
 // מספרים (נכתבים על ידי המשתמש), בנפרד מהפריט – כדי שעדכון של פריט לא ימחק אותם:
 //   { tiktok: { posted, time, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
@@ -12,6 +12,15 @@ export const PLATFORMS = [
   ['youtube', 'יוטיוב שורטס'],
   ['facebook', 'פייסבוק'],
 ];
+// קטגוריה ראשית: מה שרלוונטי עכשיו (משחקים, שחקנים, חדשות) או סיפורים והיסטוריה (תוכן שלא מתיישן)
+export const CATEGORIES = [
+  ['now', 'עכשיו'],
+  ['story', 'סיפורים והיסטוריה'],
+];
+// פריט ישן בלי קטגוריה: לפי הנושא / הסוג
+const category = (r) =>
+  CATEGORIES.some(([c]) => c === r.category) ? r.category : /סיפור|היסטור/.test(`${r.topic ?? ''} ${r.kind ?? ''}`) ? 'story' : 'now';
+
 export const COUNTS = ['views', 'likes', 'comments', 'shares'];
 
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -35,6 +44,7 @@ export function safeItem(raw) {
   return {
     id: ID_RE.test(String(r.id ?? '')) ? String(r.id) : '',
     title: str(r.title, 120),
+    category: category(r),
     topic: str(r.topic, 40) || 'כללי',
     kind: str(r.kind, 40),
     created: date(r.created),
@@ -120,4 +130,12 @@ export function topicAverages(items, statsById) {
   return Object.entries(by)
     .map(([topic, v]) => ({ topic, avg: v.reduce((a, b) => a + b, 0) / v.length, count: v.length }))
     .sort((a, b) => b.avg - a.avg);
+}
+
+// "מה עובד" לפי קטגוריה: ממוצע צפיות לסרטון שעלה
+export function categoryAverages(items, statsById) {
+  return CATEGORIES.map(([c, label]) => {
+    const v = items.filter((it) => it.category === c && isPosted(statsById[it.id])).map((it) => totalViews(statsById[it.id]));
+    return { category: c, label, count: v.length, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0 };
+  }).filter((b) => b.count);
 }
