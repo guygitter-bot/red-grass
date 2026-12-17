@@ -38,6 +38,7 @@
   .stars { font-weight: 700; font-size: 18px; }
   .word { direction: ltr; text-align: center; font-size: 64px; font-weight: 800; letter-spacing: 1px; margin: 8px 0; }
   .pic { text-align: center; font-size: 72px; line-height: 1; min-height: 72px; }
+  .pic:empty { display: none; }
   .row { display: flex; gap: 12px; }
   .row > * { flex: 1; }
   .mic { background: var(--main); color: var(--main-ink); font-size: 22px; font-weight: 700; padding: 18px; }
@@ -77,6 +78,23 @@
   .section em.going { color: var(--soft); }
   .list.one { grid-template-columns: 1fr; }
   .item.weak { background: var(--bad-bg); }
+  .test-card { width: 100%; text-align: right; background: var(--card); color: var(--ink); padding: 18px; margin-top: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 4px; }
+  .test-card b { font-size: 24px; }
+  .test-card small { color: var(--muted); font-size: 15px; }
+  .test-card em { font-style: normal; font-weight: 700; color: var(--good); }
+  .test-card.new { border: 3px solid var(--main); }
+  .section.me { width: 100%; margin-top: 10px; }
+  .links { display: grid; gap: 8px; }
+  .links a { display: block; padding: 12px 14px; border-radius: 12px; background: var(--page); color: var(--soft); font-weight: 600; text-decoration: none; }
+  .word.passage, .passage { font-family: Andika, system-ui, sans-serif; direction: ltr; text-align: left; white-space: pre-line; font-size: 20px; font-weight: 400; line-height: 1.6; background: var(--page); border-radius: 14px; padding: 12px 14px; margin: 0 0 8px; letter-spacing: 0; }
+  #ask.en { direction: ltr; font-family: Andika, system-ui, sans-serif; font-size: 22px; }
+  .choices.small { grid-template-columns: 1fr; }
+  .choice.small { font-size: 20px; padding: 14px 10px; }
+  .me-form { display: grid; gap: 10px; margin: 12px 0; font-family: Andika, system-ui, sans-serif; font-size: 20px; }
+  .me-form label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .me-form input { width: 9em; font-size: 18px; padding: 8px 10px; direction: ltr; }
+  .me-form input.num { width: 3.5em; }
+  .me-form input.missing { border-color: var(--bad); }
   .hidden { display: none !important; }
   .note { font-size: 15px; color: var(--muted); text-align: center; margin: 0; }
   @media (min-width: 1024px) {
@@ -89,8 +107,8 @@
 </head>
 <body>
 <main id="app">
-  <!-- מסך הבית -->
-  <section id="home">
+  <!-- בחירת מבחן -->
+  <section id="tests">
     <h1>🔤 מילים באנגלית</h1>
     <p class="sub">מתכוננים למבחן באנגלית. צריך 80% כדי לעבור כל תרגול</p>
     <div class="card" id="nameCard" style="margin-top:16px">
@@ -101,14 +119,22 @@
       </div>
     </div>
     <p class="sub hidden" id="hello" style="margin-top:12px"></p>
+    <div id="testList"></div>
+  </section>
+
+  <!-- מסך הבית של מבחן אחד -->
+  <section id="home" class="hidden">
+    <div class="top"><button class="ghost" id="toTests">→ כל המבחנים</button></div>
+    <h1 id="testTitle"></h1>
+    <p class="sub" id="testSub"></p>
     <div class="card" style="margin-top:16px">
-      <h2>שלב 1 – מילים</h2>
+      <h2 id="wordsTitle">שלב 1 – מילים</h2>
       <div class="top"><span id="count"></span><span class="stars" id="homeStars"></span></div>
       <div class="bar" style="margin:12px 0 8px"><i id="homeBar"></i></div>
       <p class="note" id="wordsBest" style="margin-bottom:16px"></p>
       <button class="big" id="start">🎤 מתחילים!</button>
     </div>
-    <div class="card" style="margin-top:16px">
+    <div class="card" id="sentCard" style="margin-top:16px">
       <h2>שלב 2 – משפטים</h2>
       <p class="note" id="sentNote" style="margin-bottom:16px"></p>
       <button class="big" id="startSent">📖 למשפטים</button>
@@ -116,14 +142,34 @@
     <div class="card" style="margin-top:16px">
       <h2>📝 תרגול לפי המבחן</h2>
       <div class="sections" id="sections"></div>
+      <button class="section me hidden" id="startMe"><span class="icon">✍️</span><b>להשלים על עצמי</b><small>My name is ___ (בלי ציון)</small></button>
       <h2 style="margin-top:20px">🎓 מבחן לדוגמה</h2>
       <p class="note" id="examBest" style="margin-bottom:16px"></p>
       <button class="big" id="startExam">🎓 למבחן לדוגמה</button>
     </div>
     <div class="card" style="margin-top:16px">
+      <h2>🎮 משחקים לחזרה מהמורה</h2>
+      <p class="note" style="text-align:right">נפתחים באתר אחר</p>
+      <div class="links" id="links"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
       <h2>אוצר המילים</h2>
       <div class="list" id="list"></div>
       <button class="ghost" id="reset" style="width:100%;margin-top:12px">להתחיל את הרשימה מההתחלה</button>
+    </div>
+  </section>
+
+  <!-- להשלים על עצמי (סעיף 8) – נשמר רק בטלפון, לא נשלח לשרת -->
+  <section id="me" class="hidden">
+    <div class="top"><button class="ghost" id="meBack">→ חזרה</button></div>
+    <div class="card">
+      <h2>✍️ להשלים על עצמי</h2>
+      <p class="note" style="text-align:right">כותבים באנגלית. במבחן לא מורידים נקודות על איות.</p>
+      <div id="meForm" class="me-form" dir="ltr"></div>
+      <p class="msg" id="meMsg"></p>
+      <button class="big" id="meCheck">✓ סיימתי</button>
+      <div id="meDone" class="passage hidden" dir="ltr"></div>
+      <button class="hear hidden" id="meHear" style="display:block;margin:12px auto 0;padding:10px 24px">🔊 להקשיב</button>
     </div>
   </section>
 

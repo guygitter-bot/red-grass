@@ -1,13 +1,27 @@
 // בניית כרטיס לכל ילד (פונקציות טהורות – נבדקות בלי דפדפן)
 export const PASS = 80;
-const STAGES = [
-  ['words', 'שלב 1 – מילים'], ['sentences', 'שלב 2 – משפטים'], ['exam', '🎓 מבחן לדוגמה'],
-  ['listen', '🎧 שומעים ובוחרים'], ['letters', '🔠 אותיות גדולות וקטנות'], ['opening', '🅰️ אות פותחת'],
-  ['picture', '🖼️ תמונה ומילה'], ['bank', '📦 מחסן מילים'], ['picsent', '🧩 משפט ותמונה'],
+// התרגולים מקובצים לפי מבחן (סוגי התרגול של מבחן 26.12 מתחילים ב-"j2-")
+export const TESTS = [
+  {
+    id: 't2', title: '📗 מבחן 26.12', stages: [
+      ['j2-words', 'פירוש מילים'], ['j2-exam', '🎓 מבחן לדוגמה'], ['j2-digraph', '🎧 Sh / Ph / Ch / Th'],
+      ['j2-bank', '📦 מחסן מילים'], ['j2-picsent', '🧩 משפט ותמונה'], ['j2-qa', '❓ שאלה ותשובה'],
+      ['j2-translate', '📖 תרגום משפטים'], ['j2-reading', '📄 טקסט קצר'],
+    ],
+  },
+  {
+    id: 't1', title: '📘 מבחן 2.11', stages: [
+      ['words', 'שלב 1 – מילים'], ['sentences', 'שלב 2 – משפטים'], ['exam', '🎓 מבחן לדוגמה'],
+      ['listen', '🎧 שומעים ובוחרים'], ['letters', '🔠 אותיות גדולות וקטנות'], ['opening', '🅰️ אות פותחת'],
+      ['picture', '🖼️ תמונה ומילה'], ['bank', '📦 מחסן מילים'], ['picsent', '🧩 משפט ותמונה'],
+    ],
+  },
 ];
-// מילים ומשפטים תמיד מוצגים; שאר התרגולים – רק אחרי שהילד שיחק בהם
+const STAGES = TESTS.flatMap((t) => t.stages);
+// במבחן 2.11 מילים ומשפטים תמיד מוצגים; שאר התרגולים – רק אחרי שהילד שיחק בהם
 const ALWAYS = ['words', 'sentences'];
 const TITLE = Object.fromEntries(STAGES);
+const TEST_OF = Object.fromEntries(TESTS.flatMap((t) => t.stages.map(([m]) => [m, t])));
 
 // השם מגיע מהאפליקציה של הילד – תמיד לנקות לפני שמציגים
 export function esc(text) {
@@ -43,7 +57,7 @@ function stage(s, title) {
 export function kidHtml(k) {
   const rounds = (k.rounds || []).slice(0, 20).map((r) => `<tr>
       <td>${when(r.at)}</td>
-      <td>${(TITLE[r.mode] || r.mode).replace(/^שלב \d – /, '')}</td>
+      <td>${(TITLE[r.mode] || r.mode).replace(/^שלב \d – /, '')}<small class="muted"> · ${TEST_OF[r.mode]?.title.replace(/^\S+ מבחן /, '') || ''}</small></td>
       <td>${r.correct}/${r.total}</td>
       <td class="${r.percent >= PASS ? 'ok' : 'no'}">${r.percent}%</td>
     </tr>`).join('');
@@ -53,7 +67,10 @@ export function kidHtml(k) {
       <h2>${esc(k.name)}</h2>
       <span class="muted">${k.lastSeen ? 'פעם אחרונה: ' + when(k.lastSeen) : ''}</span>
     </summary>
-    <div class="stages">${STAGES.filter(([m]) => ALWAYS.includes(m) || k.summary?.[m]?.attempts).map(([m, t]) => stage(k.summary?.[m], t)).join('')}</div>
+    ${TESTS.map((t) => {
+      const shown = t.stages.filter(([m]) => ALWAYS.includes(m) || k.summary?.[m]?.attempts);
+      return shown.length ? `<h3 class="test">${t.title}</h3><div class="stages">${shown.map(([m, title]) => stage(k.summary?.[m], title)).join('')}</div>` : '';
+    }).join('')}
     ${rounds ? `<details><summary>כל הסיבובים</summary><table><thead><tr><th>מתי</th><th>שלב</th><th>נכון</th><th>אחוז</th></tr></thead><tbody>${rounds}</tbody></table></details>` : ''}
     <button class="link danger" data-delete="${esc(k.id)}" data-name="${esc(k.name)}">מחיקת הילד מהרשימה</button>
   </details>`;
