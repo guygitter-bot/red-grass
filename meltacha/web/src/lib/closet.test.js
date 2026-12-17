@@ -3,6 +3,14 @@ import { itemStats, sortItems, categoryCounts, latestCompliments, shortDate, tod
 import { safeOutfit, safeItem } from './model.js';
 
 const o = (id, date, itemIds, compliments = 0) => safeOutfit({ id, date, itemIds, photo: true, compliments: Array.from({ length: compliments }, (_, i) => ({ text: `מחמאה ${i}` })) });
+describe('עונה בלוק', () => {
+  it('לוק ישן בלי עונה מקבל ריק, ערך לא חוקי נפסל', () => {
+    expect(safeOutfit({ id: 'look009' }).season).toBe('');
+    expect(safeOutfit({ id: 'look009', season: 'x' }).season).toBe('');
+    expect(safeOutfit({ id: 'look009', season: 'winter' }).season).toBe('winter');
+  });
+});
+
 const outfits = [o('look001', '2026-11-01', ['aaaaaa1', 'bbbbbb1'], 2), o('look002', '2026-12-01', ['aaaaaa1'])];
 const items = [safeItem({ id: 'aaaaaa1', name: 'א', category: 'pants', createdAt: 1 }), safeItem({ id: 'bbbbbb1', name: 'ב', category: 'tops', createdAt: 2 }), safeItem({ id: 'cccccc1', name: 'ג', category: 'tops', createdAt: 3 })];
 

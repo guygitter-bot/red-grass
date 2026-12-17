@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 import { Wrap, ErrorNote, Field } from '../components/ui';
 import { api, photoUrl, rememberPhoto } from '../lib/api';
 import { fileToImage, normalize, transform, dataUrl, urlToImage } from '../lib/image';
-import { CATEGORIES } from '../lib/model';
+import { CATEGORIES, SEASONS } from '../lib/model';
 import { newId, today, categoryLabel } from '../lib/closet';
 
 const STEPS = [['photo', 'תמונה'], ['edit', 'עריכה'], ['details', 'פרטים'], ['items', 'פריטים']];
@@ -162,6 +162,11 @@ function Details({ draft, setDraft }) {
       <div className="no-scrollbar -mt-4 flex gap-2 overflow-x-auto">
         {OCCASIONS.map((o) => <button key={o} type="button" className="chip" aria-pressed={draft.occasion === o} onClick={() => setDraft({ ...draft, occasion: o })}>{o}</button>)}
       </div>
+      <Field label="עונה">
+        <div className="flex flex-wrap gap-2">
+          {SEASONS.map(([k, label]) => <button key={k} type="button" className="chip" aria-pressed={draft.season === k} onClick={() => setDraft({ ...draft, season: draft.season === k ? '' : k })}>{label}</button>)}
+        </div>
+      </Field>
       <Field label="מה לבשתי" hint="כמה שיותר פרטים עוזרים: סוג, צבע, מותג. מה שלא רואים בתמונה (שעון, גרביים) – לכתוב כאן.">
         <textarea className="field" value={draft.wore} onChange={set('wore')} maxLength={1500} placeholder="ג׳ינס סטרייט כהה של ליוויס, חולצה לבנה מכופתרת, סניקרס לבנות, שעון כסוף" />
       </Field>
@@ -262,6 +267,7 @@ export default function NewLook({ editId, items, outfits, reload }) {
     id: old?.id || newId(),
     date: old?.date || today(),
     occasion: old?.occasion || '',
+    season: old?.season || '',
     wore: old?.wore || '',
     notes: old?.notes || '',
     compliments: old?.compliments || [],

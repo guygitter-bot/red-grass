@@ -1,6 +1,6 @@
 // המבנה של הנתונים – זהה ל-web/src/lib/model.js (בדיקה מוודאת). לשנות בשניהם.
 //   פריט:  { id, name, category, color, brand, notes, photo (מזהה הלוק שהתמונה שלו מציגה את הפריט), box, createdAt, updatedAt }
-//   לוק:   { id, date, wore, occasion, notes, compliments: [{ text, from }], itemIds, boxes: { itemId: box }, photo, createdAt, updatedAt }
+//   לוק:   { id, date, wore, occasion, season (winter | spring | summer | autumn או ''), notes, compliments: [{ text, from }], itemIds, boxes: { itemId: box }, photo, createdAt, updatedAt }
 //   סט:    { id, title, why, missing, itemIds, createdAt }
 //   box = מיקום הפריט בתמונה, שברים 0-1: { x, y, w, h } (או null)
 export const CATEGORIES = [
@@ -17,6 +17,15 @@ export const CATEGORIES = [
   ['accessories', 'אקססוריז'],
 ];
 export const CATEGORY_KEYS = CATEGORIES.map(([k]) => k);
+
+// עונות השנה של הלוק (או '' = לא נבחרה)
+export const SEASONS = [
+  ['winter', 'חורף'],
+  ['spring', 'אביב'],
+  ['summer', 'קיץ'],
+  ['autumn', 'סתיו'],
+];
+export const SEASON_KEYS = SEASONS.map(([k]) => k);
 
 export const LIMITS = { name: 60, color: 30, brand: 40, notes: 1000, wore: 1500, occasion: 60, compliment: 300, compliments: 30, items: 30, title: 60, why: 400 };
 
@@ -65,6 +74,7 @@ export function safeOutfit(o) {
     date: safeDate(o?.date),
     wore: str(o?.wore, LIMITS.wore),
     occasion: str(o?.occasion, LIMITS.occasion),
+    season: SEASON_KEYS.includes(o?.season) ? o.season : '',
     notes: str(o?.notes, LIMITS.notes),
     compliments: (Array.isArray(o?.compliments) ? o.compliments : [])
       .map((c) => ({ text: str(c?.text, LIMITS.compliment), from: str(c?.from, LIMITS.name) }))
