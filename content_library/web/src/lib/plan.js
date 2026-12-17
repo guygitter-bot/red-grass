@@ -23,15 +23,38 @@ export const dayLabel = (s) => `${DAYS[parse(s).getDay()]} ${Number(s.slice(8))}
 export const PLATFORM_NAME = Object.fromEntries(PLATFORMS);
 export const SHORT = { tiktok: 'טיקטוק', instagram: 'אינסטגרם', youtube: 'יוטיוב', facebook: 'פייסבוק' };
 
-// עלה? מסומן ידנית, או שכל הרשתות שלו רשומות כ"עלה" באותו יום (גם מ"צוות")
-export const isDone = (e, stats) => e.done || e.platforms.every((p) => stats?.[p]?.posted === e.date);
+// רשת אחת במועד עלתה? לפי מה שנרשם בסרטון ("עלה" + תאריך, ידנית או מ"צוות").
+// אם יש לסרטון כמה מועדים באותה רשת (למשל סדרה בחלקים) – רק כשתאריך ההעלאה הוא תאריך המועד.
+export function platformDone(entry, p, stats, plan) {
+  const posted = stats?.[p]?.posted;
+  if (!posted) return false;
+  const same = (plan || []).filter((e) => e.platforms.includes(p)).length;
+  return same <= 1 || posted === entry.date;
+}
 
-// כל המועדים בטווח, לפי יום ושעה: [{ date, entries: [{ item, entry, done }] }]
+// עלה? מסומן ידנית, או שכל הרשתות שלו רשומות כ"עלה"
+export const isDone = (e, stats, plan = [e]) => e.done || e.platforms.every((p) => platformDone(e, p, stats, plan));
+
+// העלאות שנרשמו בסרטון ואין להן מועד בלוח – מופיעות בלוח לבד, ביום שבו עלו
+export function autoEntries(plan, stats) {
+  const byDay = {};
+  for (const [p, s] of Object.entries(stats || {})) {
+    if (!s?.posted || (plan || []).some((e) => e.platforms.includes(p))) continue;
+    const k = `${s.posted} ${s.time || ''}`;
+    (byDay[k] ||= { key: `auto${s.posted.replace(/-/g, '')}${(s.time || '').replace(':', '')}`, video: '', platforms: [], date: s.posted, time: s.time || '', done: true, note: '', auto: true }).platforms.push(p);
+  }
+  return Object.values(byDay);
+}
+
+// כל המועדים בטווח, לפי יום ושעה: [{ date, entries: [{ item, entry, done, doneBy }] }]
 export function planDays(items, plans, statsById, from, count) {
   const byDay = {};
   for (const item of items) {
-    for (const entry of plans?.[item.id] || []) {
-      (byDay[entry.date] ||= []).push({ item, entry, done: isDone(entry, statsById?.[item.id]) });
+    const plan = plans?.[item.id] || [];
+    const stats = statsById?.[item.id];
+    for (const entry of [...plan, ...autoEntries(plan, stats)]) {
+      const doneBy = Object.fromEntries(entry.platforms.map((p) => [p, entry.done || platformDone(entry, p, stats, plan)]));
+      (byDay[entry.date] ||= []).push({ item, entry, done: entry.done || Object.values(doneBy).every(Boolean), doneBy });
     }
   }
   return Array.from({ length: count }, (_, i) => {

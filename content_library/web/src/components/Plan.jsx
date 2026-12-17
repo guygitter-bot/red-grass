@@ -10,16 +10,17 @@ import { SHORT, addDays, dayLabel, newKey, planDays, weekStart } from '../lib/pl
 // צבע לכל רשת (נקודה + שם)
 const COLOR = { tiktok: '#25f4ee', instagram: '#d62976', youtube: '#ff0000', facebook: '#1877f2' };
 
-function Chip({ p }) {
+function Chip({ p, ok }) {
   return (
     <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-line">
       <i className="w-2 h-2 rounded-full inline-block" style={{ background: COLOR[p] }} />
       {SHORT[p]}
+      {ok && <b aria-label="עלה">✓</b>}
     </span>
   );
 }
 
-function Entry({ item, entry, done, onOpen }) {
+function Entry({ item, entry, done, doneBy, onOpen }) {
   return (
     <button onClick={onOpen} className={`w-full text-start flex gap-2 items-start bg-card border rounded-xl p-2 ${done ? 'border-line opacity-70' : 'border-red/50'}`}>
       {item.thumb ? <img src={fileUrl(item.thumb)} alt="" loading="lazy" className="w-10 h-12 rounded-md object-cover bg-black shrink-0" /> : <span className="w-10 h-12 rounded-md bg-black/80 shrink-0" />}
@@ -27,12 +28,13 @@ function Entry({ item, entry, done, onOpen }) {
         <span className="flex items-center gap-1.5 text-xs">
           <b dir="ltr">{entry.time || '—'}</b>
           {done ? <span className="px-1.5 rounded-full bg-red text-white">עלה ✓</span> : <span className="text-muted">מתוכנן</span>}
+          {entry.auto && <span className="text-muted">לא תוכנן</span>}
         </span>
         <span className="block font-semibold text-sm leading-snug line-clamp-2">{item.title}</span>
         {entry.video && <span className="block text-xs text-muted truncate">{entry.video}</span>}
         <span className="flex flex-wrap gap-1 mt-1">
           {entry.platforms.map((p) => (
-            <Chip key={p} p={p} />
+            <Chip key={p} p={p} ok={doneBy?.[p]} />
           ))}
         </span>
       </span>
@@ -160,7 +162,10 @@ export default function Plan({ lib, error, onRetry, onSavePlan }) {
   const weeks = [days.slice(0, 7), days.slice(7)];
   const upcoming = days.filter((d) => d.date >= now).reduce((a, d) => a + d.entries.filter((x) => !x.done).length, 0);
 
-  const open = (item, entry) => setEdit({ isNew: false, from: { id: item.id, key: entry.key }, draft: { ...entry, id: item.id } });
+  const open = (item, entry) => {
+    const { auto, ...rest } = entry;
+    setEdit({ isNew: !!auto, from: auto ? null : { id: item.id, key: entry.key }, draft: { ...rest, id: item.id } });
+  };
   const add = (date) => setEdit({ isNew: true, from: null, draft: { id: '', key: newKey(), video: '', platforms: [], date, time: '', done: false, note: '' } });
 
   // שמירה: מוציאים מהסרטון הקודם (אם הוחלף) ומכניסים לחדש
@@ -226,8 +231,8 @@ export default function Plan({ lib, error, onRetry, onSavePlan }) {
                       </button>
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
-                      {d.entries.map(({ item, entry, done }) => (
-                        <Entry key={item.id + entry.key} item={item} entry={entry} done={done} onOpen={() => open(item, entry)} />
+                      {d.entries.map(({ item, entry, done, doneBy }) => (
+                        <Entry key={item.id + entry.key} item={item} entry={entry} done={done} doneBy={doneBy} onOpen={() => open(item, entry)} />
                       ))}
                     </div>
                   </div>
