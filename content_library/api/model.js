@@ -5,6 +5,7 @@
 // מספרים (נכתבים על ידי המשתמש), בנפרד מהפריט – כדי שעדכון של פריט לא ימחק אותם:
 //   { tiktok: { posted, time, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
 //   views/likes/... = אחרי שבוע (או המספר האחרון שנרשם); day1 = אחרי 24 שעות. נתונים ישנים בלי day1 – ממשיכים לעבוד.
+//   parts: [{ label, tiktok: {...}, ... }] – סדרה בהמשכים: מספרים לכל חלק בנפרד (label = שם הסרטון בפריט). ישן בלי parts = [].
 
 export const PLATFORMS = [
   ['tiktok', 'טיקטוק'],
@@ -63,39 +64,64 @@ export function safeItem(raw) {
   };
 }
 
-// מספרים תקינים לפריט אחד
-export function safeStats(raw) {
-  const r = raw && typeof raw === 'object' ? raw : {};
-  const out = { notes: String(r.notes ?? '').slice(0, 2000) };
-  for (const [p] of PLATFORMS) {
-    const s = r[p] && typeof r[p] === 'object' ? r[p] : {};
-    const d = s.day1 && typeof s.day1 === 'object' ? s.day1 : {};
-    out[p] = { posted: date(s.posted), time: hhmm(s.time), updated: date(s.updated), day1: {} };
-    for (const c of COUNTS) {
-      out[p][c] = count(s[c]);
-      out[p].day1[c] = count(d[c]);
-    }
+// מספרים של רשת אחת
+function safePlatform(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  const d = s.day1 && typeof s.day1 === 'object' ? s.day1 : {};
+  const out = { posted: date(s.posted), time: hhmm(s.time), updated: date(s.updated), day1: {} };
+  for (const c of COUNTS) {
+    out[c] = count(s[c]);
+    out.day1[c] = count(d[c]);
   }
   return out;
 }
+const safePlatforms = (r, out) => {
+  for (const [p] of PLATFORMS) out[p] = safePlatform(r[p]);
+  return out;
+};
+
+// מספרים תקינים לפריט אחד
+export function safeStats(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const out = safePlatforms(r, { notes: String(r.notes ?? '').slice(0, 2000) });
+  const seen = new Set();
+  out.parts = (Array.isArray(r.parts) ? r.parts : [])
+    .map((x) => (x && typeof x === 'object' ? safePlatforms(x, { label: str(x.label, 80) }) : null))
+    .filter((x) => x && x.label && !seen.has(x.label) && seen.add(x.label))
+    .slice(0, 12);
+  return out;
+}
+
+// המספרים של הסרטון כולו + של כל חלק (לסיכומים)
+const allStats = (stats) => [stats, ...(Array.isArray(stats?.parts) ? stats.parts : [])];
+const sum = (stats, pick) => allStats(stats).reduce((a, s) => a + PLATFORMS.reduce((b, [p]) => b + (pick(s?.[p]) || 0), 0), 0);
 
 // סך הצפיות בכל הרשתות – אחרי שבוע, ואם עוד לא נרשם – אחרי יום
-export const totalViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p]?.views ?? stats?.[p]?.day1?.views ?? 0), 0);
+export const totalViews = (stats) => sum(stats, (s) => s?.views ?? s?.day1?.views);
 // סך הצפיות ב-24 השעות הראשונות
-export const dayViews = (stats) => PLATFORMS.reduce((a, [p]) => a + (stats?.[p]?.day1?.views || 0), 0);
+export const dayViews = (stats) => sum(stats, (s) => s?.day1?.views);
 // עלה לפחות לרשת אחת?
-export const isPosted = (stats) => PLATFORMS.some(([p]) => stats?.[p]?.posted);
+export const isPosted = (stats) => allStats(stats).some((s) => PLATFORMS.some(([p]) => s?.[p]?.posted));
 
 // שמירה מהטופס: שדה ריק לא מוחק מספר שכבר נשמר (למשל מספר שצוות מילא לבד בזמן שהטופס היה פתוח)
-export function keepFilled(incoming, existing) {
-  const a = safeStats(incoming);
-  const b = safeStats(existing);
+const fill = (a, b) => {
   for (const [p] of PLATFORMS) {
     for (const k of ['posted', 'time', 'updated']) if (!a[p][k] && b[p][k]) a[p][k] = b[p][k];
     for (const c of COUNTS) {
       if (a[p][c] === null && b[p][c] !== null) a[p][c] = b[p][c];
       if (a[p].day1[c] === null && b[p].day1[c] !== null) a[p].day1[c] = b[p].day1[c];
     }
+  }
+};
+export function keepFilled(incoming, existing) {
+  const a = safeStats(incoming);
+  const b = safeStats(existing);
+  fill(a, b);
+  // חלקים: לפי השם; חלק שנשמר ולא נשלח בטופס – נשאר
+  for (const old of b.parts) {
+    const part = a.parts.find((x) => x.label === old.label);
+    if (part) fill(part, old);
+    else a.parts.push(old);
   }
   if (!a.notes && b.notes) a.notes = b.notes;
   return a;
