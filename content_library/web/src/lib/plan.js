@@ -25,7 +25,11 @@ export const SHORT = { tiktok: 'טיקטוק', instagram: 'אינסטגרם', yo
 
 // רשת אחת במועד עלתה? לפי מה שנרשם בסרטון ("עלה" + תאריך, ידנית או מ"צוות").
 // אם יש לסרטון כמה מועדים באותה רשת (למשל סדרה בחלקים) – רק כשתאריך ההעלאה הוא תאריך המועד.
+// סדרה בהמשכים: מועד של חלק מסוים – לפי מה שנרשם לאותו חלק.
+const partOf = (stats, label) => (label && Array.isArray(stats?.parts) ? stats.parts.find((x) => x.label === label) : null);
 export function platformDone(entry, p, stats, plan) {
+  const part = partOf(stats, entry.video);
+  if (part?.[p]?.posted) return true;
   const posted = stats?.[p]?.posted;
   if (!posted) return false;
   const same = (plan || []).filter((e) => e.platforms.includes(p)).length;
@@ -42,6 +46,15 @@ export function autoEntries(plan, stats) {
     if (!s?.posted || (plan || []).some((e) => e.platforms.includes(p))) continue;
     const k = `${s.posted} ${s.time || ''}`;
     (byDay[k] ||= { key: `auto${s.posted.replace(/-/g, '')}${(s.time || '').replace(':', '')}`, video: '', platforms: [], date: s.posted, time: s.time || '', done: true, note: '', auto: true }).platforms.push(p);
+  }
+  // חלק בסדרה שעלה ואין לו מועד באותה רשת
+  for (const [i, part] of (Array.isArray(stats?.parts) ? stats.parts : []).entries()) {
+    for (const [p] of PLATFORMS) {
+      const s = part[p];
+      if (!s?.posted || (plan || []).some((e) => e.video === part.label && e.platforms.includes(p))) continue;
+      const k = `${part.label} ${s.posted} ${s.time || ''}`;
+      (byDay[k] ||= { key: `auto${i}p${s.posted.replace(/-/g, '')}${(s.time || '').replace(':', '')}`, video: part.label, platforms: [], date: s.posted, time: s.time || '', done: true, note: '', auto: true }).platforms.push(p);
+    }
   }
   return Object.values(byDay);
 }

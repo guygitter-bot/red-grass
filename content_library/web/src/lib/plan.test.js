@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { addDays, autoEntries, dayLabel, isDone, planDays, weekStart } from './plan';
+import { describe, expect, it, test } from 'vitest';
+import { addDays, autoEntries, dayLabel, isDone, planDays, platformDone, weekStart } from './plan';
+import { safeStats, totalViews } from './model';
 
 describe('לוח תכנון', () => {
   it('ימים ושבועות', () => {
@@ -42,4 +43,17 @@ describe('לוח תכנון', () => {
     expect(days.map((d) => d.entries.length)).toEqual([0, 2, 0]);
     expect(days[1].entries.map((x) => x.item.id)).toEqual(['b', 'a']);
   });
+});
+
+test('סדרה בהמשכים: כל חלק מסומן לפי מה שנרשם לו', () => {
+  const plan = [
+    { key: 'a1', video: 'חלק 1', platforms: ['tiktok'], date: '2026-12-18', time: '21:00', done: false },
+    { key: 'a2', video: 'חלק 2', platforms: ['tiktok'], date: '2026-12-19', time: '21:00', done: false },
+  ];
+  const stats = safeStats({ parts: [{ label: 'חלק 1', tiktok: { posted: '2026-12-18', views: 50 } }, { label: 'חלק 3', tiktok: { posted: '2026-12-20' } }] });
+  expect(platformDone(plan[0], 'tiktok', stats, plan)).toBe(true);
+  expect(platformDone(plan[1], 'tiktok', stats, plan)).toBe(false);
+  const auto = autoEntries(plan, stats);
+  expect(auto.map((e) => e.video)).toEqual(['חלק 3']);
+  expect(totalViews(stats)).toBe(50);
 });

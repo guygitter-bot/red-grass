@@ -41,29 +41,95 @@ function CopyBox({ label, text }) {
 }
 
 // טופס המספרים: ערכים כטקסט (שדה ריק = לא נרשם)
-const toForm = (s) => {
-  const f = { notes: s.notes };
-  for (const [p] of PLATFORMS) {
-    f[p] = { posted: s[p].posted, time: s[p].time, day1: {} };
-    for (const c of COUNTS) {
-      f[p][c] = s[p][c] ?? '';
-      f[p].day1[c] = s[p].day1[c] ?? '';
-    }
+const platformForm = (s) => {
+  const f = { posted: s.posted, time: s.time, day1: {} };
+  for (const c of COUNTS) {
+    f[c] = s[c] ?? '';
+    f.day1[c] = s.day1[c] ?? '';
   }
   return f;
 };
+const platformsForm = (s, out = {}) => {
+  for (const [p] of PLATFORMS) out[p] = platformForm(s[p]);
+  return out;
+};
+const EMPTY = safeStats({ parts: [{ label: '-' }] }).parts[0];
+const partBase = (base, label) => base.parts.find((x) => x.label === label) || EMPTY;
+const toForm = (s, labels) => platformsForm(s, { notes: s.notes, parts: labels.map((label) => platformsForm(partBase(s, label), { label })) });
+
+// לשמירה: תאריך "עודכן" רק לרשת שמשהו בה השתנה
+const withUpdated = (f, b) => {
+  const changed =
+    ['posted', 'time', ...COUNTS].some((c) => String(f[c] ?? '') !== String(b[c] ?? '')) ||
+    COUNTS.some((c) => String(f.day1[c] ?? '') !== String(b.day1[c] ?? ''));
+  return { ...f, updated: changed ? today() : b.updated };
+};
+
+const inputCls = 'w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base';
+
+// השדות של רשת אחת: תאריך, שעה, ומספרים אחרי יום / אחרי שבוע
+function PlatformFields({ value, base, label, onSet, onDay }) {
+  return (
+    <>
+      <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
+        <span className="text-sm">תאריך עלייה</span>
+        <input type="date" aria-label={`תאריך עלייה ${label}`} value={value.posted ?? ''} onChange={(e) => onSet('posted', e.target.value)} className={inputCls} />
+      </label>
+      <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
+        <span className="text-sm">שעת עלייה</span>
+        <input type="time" aria-label={`שעת עלייה ${label}`} value={value.time ?? ''} onChange={(e) => onSet('time', e.target.value)} className={inputCls} />
+      </label>
+      <div className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center text-xs text-muted font-semibold">
+        <span />
+        <span>אחרי יום</span>
+        <span>אחרי שבוע</span>
+      </div>
+      {COUNTS.map((f) => (
+        <div key={f} className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center my-1.5">
+          <span className="text-sm">{LABELS[f]}</span>
+          <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי יום ${label}`} value={value.day1[f] ?? ''} onChange={(e) => onDay(f, e.target.value)} className={inputCls} />
+          <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי שבוע ${label}`} value={value[f] ?? ''} onChange={(e) => onSet(f, e.target.value)} className={inputCls} />
+        </div>
+      ))}
+      <p className="text-xs text-muted mt-1">{base.updated ? `עודכן ב-${heDate(base.updated)}` : 'עוד לא נרשם'}</p>
+    </>
+  );
+}
+
+// חלק אחד בסדרה: בוחרים רשת (בדרך כלל טיקטוק) וממלאים
+function PartCard({ value, base, onSet, onDay }) {
+  const [p, setP] = useState(() => PLATFORMS.find(([q]) => base[q].posted)?.[0] || 'tiktok');
+  return (
+    <div className="bg-card border border-line rounded-2xl p-3.5">
+      <h3 className="text-lg font-bold mb-2">{value.label}</h3>
+      <div className="flex gap-1.5 flex-wrap mb-3" role="group" aria-label={`רשת – ${value.label}`}>
+        {PLATFORMS.map(([q, name]) => (
+          <button key={q} type="button" aria-pressed={p === q} onClick={() => setP(q)} className={`min-h-9 px-3 rounded-full text-sm font-semibold ${p === q ? 'bg-red text-white' : 'bg-line'}`}>
+            {name.replace(' שורטס', '')}
+            {value[q].posted ? ' ✓' : ''}
+          </button>
+        ))}
+      </div>
+      <PlatformFields value={value[p]} base={base[p]} label={value.label} onSet={(f, v) => onSet(p, f, v)} onDay={(f, v) => onDay(p, f, v)} />
+    </div>
+  );
+}
 
 export default function Detail({ item, stats, loading, onSave, onDelete }) {
   const base = safeStats(stats);
-  const [form, setForm] = useState(() => toForm(base));
+  // סדרה בהמשכים: חלק לכל סרטון בפריט
+  const labels = [...new Set((item?.videos || []).map((v, i) => v.label || `חלק ${i + 1}`))];
+  const [manual, setManual] = useState(false);
+  const series = labels.length >= 2 && (manual || base.parts.length > 0 || /סדרה|series|part/i.test(`${item?.kind} ${item?.title}`));
+  const [form, setForm] = useState(() => toForm(base, labels));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const key = JSON.stringify(base);
+  const key = JSON.stringify([base, labels]);
 
   // נתונים חדשים מהשרת – לטופס (רק אם לא באמצע עריכה)
   useEffect(() => {
-    if (!busy) setForm(toForm(JSON.parse(key)));
+    if (!busy) setForm(toForm(...JSON.parse(key)));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!item)
@@ -76,18 +142,20 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
 
   const set = (p, f, v) => setForm((x) => ({ ...x, [p]: { ...x[p], [f]: v } }));
   const setDay = (p, f, v) => setForm((x) => ({ ...x, [p]: { ...x[p], day1: { ...x[p].day1, [f]: v } } }));
+  const editPart = (i, p, fn) => setForm((x) => ({ ...x, parts: x.parts.map((part, j) => (j === i ? { ...part, [p]: fn(part[p]) } : part)) }));
 
   const save = async () => {
     setBusy(true);
     setMsg('שומר…');
     const next = { notes: form.notes };
-    for (const [p] of PLATFORMS) {
-      next[p] = { ...form[p] };
-      const changed =
-        ['posted', 'time', ...COUNTS].some((c) => String(form[p][c] ?? '') !== String(base[p][c] ?? '')) ||
-        COUNTS.some((c) => String(form[p].day1[c] ?? '') !== String(base[p].day1[c] ?? ''));
-      next[p].updated = changed ? today() : base[p].updated;
-    }
+    for (const [p] of PLATFORMS) next[p] = withUpdated(form[p], base[p]);
+    if (series)
+      next.parts = form.parts.map((part) => {
+        const b = partBase(base, part.label);
+        const out = { label: part.label };
+        for (const [p] of PLATFORMS) out[p] = withUpdated(part[p], b[p]);
+        return out;
+      });
     try {
       await onSave(item.id, next);
       setMsg('נשמר ✓');
@@ -97,6 +165,17 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
       setBusy(false);
     }
   };
+
+  const whole = (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {PLATFORMS.map(([p, name]) => (
+        <div key={p} className="bg-card border border-line rounded-2xl p-3.5">
+          <h3 className="text-lg font-bold mb-2">{name}</h3>
+          <PlatformFields value={form[p]} base={base[p]} label={name} onSet={(f, v) => set(p, f, v)} onDay={(f, v) => setDay(p, f, v)} />
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <main className="max-w-5xl mx-auto p-4 pb-28" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
@@ -138,34 +217,35 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
 
       <h2 className="text-xl font-bold mt-7 mb-1">איך זה הלך</h2>
       <p className="text-sm text-muted mb-2.5">לרשום פעמיים: 24 שעות אחרי שעלה, ושוב אחרי שבוע (אז רוב הסרטונים כבר מפסיקים לגדול). שעת העלייה – לפי שעון ישראל.</p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {PLATFORMS.map(([p, name]) => (
-          <div key={p} className="bg-card border border-line rounded-2xl p-3.5">
-            <h3 className="text-lg font-bold mb-2">{name}</h3>
-            <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
-              <span className="text-sm">תאריך עלייה</span>
-              <input type="date" value={form[p].posted ?? ''} onChange={(e) => set(p, 'posted', e.target.value)} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
-            </label>
-            <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
-              <span className="text-sm">שעת עלייה</span>
-              <input type="time" value={form[p].time ?? ''} onChange={(e) => set(p, 'time', e.target.value)} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
-            </label>
-            <div className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center text-xs text-muted font-semibold">
-              <span />
-              <span>אחרי יום</span>
-              <span>אחרי שבוע</span>
-            </div>
-            {COUNTS.map((f) => (
-              <div key={f} className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center my-1.5">
-                <span className="text-sm">{LABELS[f]}</span>
-                <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי יום`} value={form[p].day1[f] ?? ''} onChange={(e) => setDay(p, f, e.target.value)} className="w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
-                <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי שבוע`} value={form[p][f] ?? ''} onChange={(e) => set(p, f, e.target.value)} className="w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
-              </div>
+      {series ? (
+        <>
+          <p className="text-sm text-muted mb-2.5">סדרה בהמשכים: לכל חלק רושמים בנפרד מתי עלה ואיך הלך.</p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {form.parts.map((part, i) => (
+              <PartCard
+                key={part.label}
+                value={part}
+                base={partBase(base, part.label)}
+                onSet={(p, f, v) => editPart(i, p, (x) => ({ ...x, [f]: v }))}
+                onDay={(p, f, v) => editPart(i, p, (x) => ({ ...x, day1: { ...x.day1, [f]: v } }))}
+              />
             ))}
-            <p className="text-xs text-muted mt-1">{base[p].updated ? `עודכן ב-${heDate(base[p].updated)}` : 'עוד לא נרשם'}</p>
           </div>
-        ))}
-      </div>
+          <details className="mt-4">
+            <summary className="min-h-11 inline-flex items-center cursor-pointer text-sm text-muted underline">רישום כללי לכל הסרטון (לא חובה)</summary>
+            <div className="mt-2">{whole}</div>
+          </details>
+        </>
+      ) : (
+        <>
+          {whole}
+          {labels.length >= 2 && (
+            <button type="button" onClick={() => setManual(true)} className="min-h-11 mt-2 text-sm text-red2 font-semibold underline">
+              לרשום לכל חלק בנפרד (סדרה בהמשכים)
+            </button>
+          )}
+        </>
+      )}
 
       <h2 className="text-xl font-bold mt-7 mb-2.5">הערות</h2>
       <textarea value={form.notes} onChange={(e) => setForm((x) => ({ ...x, notes: e.target.value }))} placeholder="מה כתבו בתגובות, מה כדאי לשנות…" className="w-full min-h-24 rounded-2xl border border-line bg-card p-3 text-base" />
