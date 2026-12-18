@@ -24,11 +24,23 @@ function toBase64(bytes) {
   return btoa(s);
 }
 
+// כתיבה ל-R2 עם ניסיון חוזר: שגיאה זמנית של R2 (internal error 10001) לא צריכה להפיל גיבוי שלם
+export async function putWithRetry(bucket, key, body, opts, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await bucket.put(key, body, opts);
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 200 * i));
+    }
+  }
+}
+
 export async function runBackup(env, now = new Date()) {
   if (!env.BACKUPS) return { skipped: 'no BACKUPS bucket' };
   const date = day(now);
   const accounts = await (await call(accountsStub(env), 'GET', '/backup/export')).json();
-  await env.BACKUPS.put(`daily/${date}/accounts.json`, JSON.stringify(accounts));
+  await putWithRetry(env.BACKUPS, `daily/${date}/accounts.json`,JSON.stringify(accounts));
   // ספר של בעל האפליקציה + ספר לכל משתמש שמחזיק ספר משלו (חבר בספר משותף עובד על הספר של מי שהזמין)
   const holders = Object.entries(accounts.data)
     .filter(([k, u]) => k.startsWith('user:') && u && !u.bookId && !u.removed)
@@ -38,18 +50,18 @@ export async function runBackup(env, now = new Date()) {
   for (const key of books) {
     const stub = bookStub(env, key);
     const dump = await (await call(stub, 'GET', '/backup/export')).json();
-    await env.BACKUPS.put(`daily/${date}/books/${key}.json`, JSON.stringify(dump));
+    await putWithRetry(env.BACKUPS, `daily/${date}/books/${key}.json`,JSON.stringify(dump));
     for (const id of dump.images) {
       const name = `images/${key}/${id}`;
       if (await env.BACKUPS.head(name)) continue;
       const res = await call(stub, 'GET', `/img/${id}`);
       if (!res.ok) continue;
-      await env.BACKUPS.put(name, await res.arrayBuffer(), { httpMetadata: { contentType: res.headers.get('content-type') || 'image/jpeg' } });
+      await putWithRetry(env.BACKUPS, name,await res.arrayBuffer(), { httpMetadata: { contentType: res.headers.get('content-type') || 'image/jpeg' } });
       images += 1;
     }
   }
   const summary = { date, at: now.toISOString(), books: books.length, newImages: images };
-  await env.BACKUPS.put(`daily/${date}/done.json`, JSON.stringify(summary));
+  await putWithRetry(env.BACKUPS, `daily/${date}/done.json`,JSON.stringify(summary));
   await pruneOld(env, now);
   await pruneImages(env, books);
   return summary;
