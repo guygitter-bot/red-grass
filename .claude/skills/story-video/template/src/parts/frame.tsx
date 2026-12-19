@@ -67,7 +67,8 @@ export const Photo: React.FC<{src: string; f: number; dur: number; move?: Move; 
   dim = 0.35,
   fadeIn = 14,
 }) => {
-  const k = Math.min(enter(f, 0, fadeIn), leave(f, dur, 10));
+  // fadeIn = 0 → מלאה כבר בפריים הראשון (הסצנה הראשונה בסרטון)
+  const k = Math.min(fadeIn > 0 ? enter(f, 0, fadeIn) : 1, leave(f, dur, 10));
   return (
     <AbsoluteFill style={{opacity: k, overflow: 'hidden'}}>
       <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: camera(move, progress(f, dur)), filter: toneFilter(tone)}} />
@@ -220,12 +221,14 @@ export const Captions: React.FC = () => {
   );
 };
 
-// חתימה קטנה בפינה
-export const Brand: React.FC = () =>
-  DATA.brand ? (
+// חתימה קטנה בפינה. בסרטון לאורך – רק אחרי 2 שניות (השניות הראשונות שייכות להוק)
+const BrandInner: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
     <div
       style={{
         position: 'absolute',
+        opacity: V ? enter(f, 60, 15) : 1,
         ...(V ? {top: 110, left: 0, right: 0, textAlign: 'center' as const} : {bottom: 22, [DIR === 'rtl' ? 'left' : 'right']: 40}),
         fontFamily: FONT,
         fontSize: 22,
@@ -236,7 +239,9 @@ export const Brand: React.FC = () =>
     >
       {iso(DATA.brand)}
     </div>
-  ) : null;
+  );
+};
+export const Brand: React.FC = () => (DATA.brand ? <BrandInner /> : null);
 
 // סדרה בהמשכים: תגית "PART 2/5" קבועה (מתחת לחתימה בלאורך, בפינה העליונה ברוחב)
 export const PartBadge: React.FC = () =>

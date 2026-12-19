@@ -27,28 +27,34 @@ const Center: React.FC<{children: React.ReactNode; k?: number; gap?: number}> = 
 );
 
 // פתיחה: משפט שתופס, מילה אחרי מילה
+// הסצנה הראשונה בסרטון (from = 0): הכול מלא כבר בפריים הראשון – זה גם מה שרואים כשהסרטון נעצר בפיד.
+// בתחילת פרק באמצע הסרטון – המילים נכנסות אחת אחרי השנייה. *מילה* = מודגשת בצבע ההדגשה.
 export const Hook: React.FC<P<'hook'>> = ({s, f, dur}) => {
   const out = leave(f, dur, 10);
+  const first = s.from === 0;
+  const punch = first ? 1 + 0.06 * (1 - enter(f, 0, 8)) : 1;
   const words = s.title.split(' ');
   return (
     <Center k={out} gap={30}>
       {s.kicker ? (
-        <Txt size={sz(34, 40)} weight={700} color={ACCENT} style={{letterSpacing: DIR === 'rtl' ? 0 : 6, textTransform: 'uppercase', ...rise(enter(f, 2))}}>
+        <Txt size={sz(34, 40)} weight={700} color={ACCENT} style={{letterSpacing: DIR === 'rtl' ? 0 : 6, textTransform: 'uppercase', ...(first ? {} : rise(enter(f, 2)))}}>
           {s.kicker}
         </Txt>
       ) : null}
-      <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: sz(28, 26), direction: DIR, maxWidth: V ? 940 : 1500}}>
+      <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: sz(28, 26), direction: DIR, maxWidth: V ? 920 : 1500, transform: `scale(${punch})`}}>
         {words.map((w, i) => {
-          const k = stagger(f, i, 8, 5, 10);
+          const k = first ? 1 : stagger(f, i, 8, 5, 10);
+          const accent = /^\*.*\*[.,!?]*$/.test(w);
+          const word = accent ? w.replace(/^\*/, '').replace(/\*([.,!?]*)$/, '$1') : w;
           return (
-            <span key={i} style={{fontFamily: FONT, fontWeight: 900, fontSize: sz(110, 104), lineHeight: 1.05, color: INK, opacity: k, transform: `translateY(${(1 - k) * 30}px)`, display: 'inline-block', textShadow: '0 6px 30px rgba(0,0,0,.8)'}}>
-              {iso(w)}
+            <span key={i} style={{fontFamily: FONT, fontWeight: 900, fontSize: sz(110, 104), lineHeight: 1.05, color: accent ? ACCENT : INK, opacity: k, transform: `translateY(${(1 - k) * 30}px)`, display: 'inline-block', textShadow: '0 6px 30px rgba(0,0,0,.8)'}}>
+              {iso(word)}
             </span>
           );
         })}
       </div>
       {s.sub ? (
-        <Txt size={sz(38, 44)} weight={500} color={MUTED} style={rise(enter(f, 10 + words.length * 5))}>
+        <Txt size={sz(38, 44)} weight={500} color={MUTED} style={first ? {} : rise(enter(f, 10 + words.length * 5))}>
           {s.sub}
         </Txt>
       ) : null}

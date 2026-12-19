@@ -19,6 +19,7 @@ type Base = {from: number; dur: number; chapter: string; bg: string | null; dim?
 export type Scene = Base &
   (
     | {type: 'opener'; kicker?: string}
+    | {type: 'hook'; photo?: string | null; kicker?: string; title: string; sub?: string}
     | {type: 'scoreline'; title?: string; goals: Goal[]}
     | {type: 'timeline'; title?: string; events: MatchEvent[]; length?: number}
     | {type: 'stats'; title?: string; rows: StatRow[]}

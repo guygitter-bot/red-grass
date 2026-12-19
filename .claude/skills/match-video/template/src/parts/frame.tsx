@@ -45,8 +45,9 @@ export const Pitch: React.FC = () => {
 };
 
 // תמונת רקע של סצנה: מוחשכת, זום איטי, נכנסת ויוצאת בעדינות
-export const PhotoBg: React.FC<{src: string; f: number; dur: number; dim?: number}> = ({src, f, dur, dim = 0.6}) => {
-  const k = Math.min(enter(f, 0, 18), leave(f, dur, 12));
+// instant = מלאה כבר בפריים הראשון (בהוק)
+export const PhotoBg: React.FC<{src: string; f: number; dur: number; dim?: number; instant?: boolean}> = ({src, f, dur, dim = 0.6, instant}) => {
+  const k = Math.min(instant ? 1 : enter(f, 0, 18), leave(f, dur, 12));
   const z = 1.04 + 0.07 * progress(f, dur);
   return (
     <AbsoluteFill style={{opacity: k, overflow: 'hidden'}}>
@@ -172,11 +173,14 @@ export const Captions: React.FC = () => {
   );
 };
 
-// חתימה קטנה בפינה התחתונה
-export const Brand: React.FC = () => (
+// חתימה קטנה בפינה התחתונה. בסרטון לאורך – רק אחרי 2 שניות (השניות הראשונות שייכות להוק)
+export const Brand: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
   <div
     style={{
       position: 'absolute',
+      opacity: V ? enter(f, 60, 15) : 1,
       ...(V ? {top: 90, left: 0, right: 0, textAlign: 'center' as const} : {bottom: 22, [DIR === 'rtl' ? 'left' : 'right']: 40}),
       fontFamily: FONT,
       fontSize: 22,
@@ -187,4 +191,5 @@ export const Brand: React.FC = () => (
   >
     {iso(DATA.brand)}
   </div>
-);
+  );
+};

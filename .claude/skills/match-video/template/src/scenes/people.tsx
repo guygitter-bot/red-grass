@@ -96,3 +96,38 @@ export const Quote: React.FC<SceneProps<Of<'quote'>>> = ({s, f, dur}) => {
     </Stage>
   );
 };
+
+// ---- הוק: הסצנה הראשונה בסרטון קצר. הטקסט כבר מלא בפריים הראשון (בלי כניסה שקופה) –
+// הפריים הראשון הוא גם מה שרואים כשהסרטון נעצר בפיד. *מילה* בכותרת = מודגשת בצבע ההדגשה.
+export const Hook: React.FC<SceneProps<Of<'hook'>>> = ({s, f, dur}) => {
+  const punch = 1 + 0.06 * (1 - enter(f, 0, 8)); // "אגרוף" קטן של זום, בלי שקיפות
+  const parts = s.title.split(/(\*[^*]+\*)/).filter(Boolean);
+  return (
+    <>
+      {s.photo ? <PhotoBg src={s.photo} f={f} dur={dur} dim={s.dim ?? 0.55} instant /> : null}
+      <Stage f={f} dur={dur} gap={26}>
+        {s.kicker ? (
+          <Txt size={V ? 40 : 36} weight={800} color={ACCENT} style={{textAlign: 'center', letterSpacing: 2, textTransform: 'uppercase'}}>
+            {s.kicker}
+          </Txt>
+        ) : null}
+        <div style={{maxWidth: V ? 900 : 1500, transform: `scale(${punch})`, textAlign: 'center'}}>
+          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: V ? 112 : 108, lineHeight: 1.04, color: INK, textShadow: '0 6px 34px rgba(0,0,0,.85)'}}>
+            {parts.map((x, i) =>
+              x.startsWith('*') ? (
+                <span key={i} style={{color: ACCENT}}>{x.slice(1, -1)}</span>
+              ) : (
+                <React.Fragment key={i}>{x}</React.Fragment>
+              ),
+            )}
+          </span>
+        </div>
+        {s.sub ? (
+          <div style={{...rise(enter(f, 18), 16), maxWidth: V ? 900 : 1300}}>
+            <Txt size={44} weight={600} color={MUTED} style={{textAlign: 'center'}}>{s.sub}</Txt>
+          </div>
+        ) : null}
+      </Stage>
+    </>
+  );
+};
