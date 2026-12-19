@@ -341,7 +341,7 @@ test('יוטיוב: מפתח רק לבעלים, מספרים מתמלאים לב
 test('יוטיוב: כותרות מהפריט, כולל חלקים בסדרה', () => {
   const series = safeItem({
     id: 'm', title: 'M', videos: ['חלק 1', 'חלק 2'].map((label, i) => ({ label, key: `v/${String(i).repeat(32)}.mp4` })),
-    texts: [{ label: 'יוטיוב שורטס – כותרות', text: 'YouTube Shorts\nPart 1/2\nTitle: The flight home 🕊️ Munich · Part 1/2 #shorts\nDescription:\nbla\n\nPart 2/2\nTitle: They never made it home 🕊️ #shorts' }],
+    texts: [{ label: 'יוטיוב שורטס – כותרות ותיאורים לכל החלקים', text: 'YouTube Shorts\nPart 1/2\nTitle: The flight home 🕊️ Munich · Part 1/2 #shorts\nDescription:\nbla\n\nPart 2/2\nTitle: They never made it home 🕊️ #shorts' }],
   });
   assert.deepEqual(itemTitles(series), [{ title: norm('The flight home Munich Part 1 2'), part: 'חלק 1' }, { title: norm('They never made it home'), part: 'חלק 2' }]);
   const one = safeItem({ id: 'o', title: 'O', texts: [{ label: 'כותרת ליוטיוב', text: 'Bottom at Christmas? Only 4 of 34 survived 😳 #shorts' }, { label: 'תיאור ליוטיוב', text: 'long description here' }] });

@@ -82,7 +82,8 @@ export function itemTitles(item) {
   const labels = item.videos.map((v) => v.label);
   const partOf = (n) => (n ? labels.find((l) => new RegExp(`(^|\\D)${n}(\\D|$)`).test(l) && /חלק|part/i.test(l)) || labels[n - 1] || '' : '');
   for (const t of item.texts) {
-    if (!/יוטיוב|youtube/i.test(t.label) || /תיאור|description/i.test(t.label)) continue;
+    // טקסט של תיאור בלבד – לא כותרת ("כותרות ותיאורים" כן נכנס)
+    if (!/יוטיוב|youtube/i.test(t.label) || (/תיאור|description/i.test(t.label) && !/כותר|title/i.test(t.label))) continue;
     const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean);
     const titled = lines.filter((l) => /^title\s*:/i.test(l));
     let current = 0;
