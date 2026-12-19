@@ -348,6 +348,9 @@ test('יוטיוב: כותרות מהפריט, כולל חלקים בסדרה', 
   assert.deepEqual(itemTitles(one), [{ title: 'bottom at christmas only 4 of 34 survived', part: '' }]);
   assert.ok(similar(norm('Bottom at Christmas? Only 4 of 34 survived #shorts'), itemTitles(one)[0].title) === 1);
   assert.ok(similar(norm('Something else entirely'), itemTitles(one)[0].title) < 0.75);
+  // כותרת מקוצרת (בלי Part 1/2) עדיין מזוהה, עם החלק
+  assert.ok(similar(norm('The flight home 🕊️ Munich'), norm('The flight home Munich Part 1 2')) < 0.75);
+  assert.ok(similar(norm('The flight home they never finished 🕊️ Munich 1958'), norm('The flight home they never finished Munich 1958 Part 1/5')) >= 0.75);
 });
 
 test('יוטיוב: סרטון חדש בערוץ מתחבר לבד לפי הכותרת, ולא מזוהה – לחיבור ידני', async () => {

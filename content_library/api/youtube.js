@@ -108,6 +108,8 @@ export function similar(a, b) {
   const A = new Set(a.split(' '));
   const B = new Set(b.split(' '));
   const both = [...A].filter((w) => B.has(w)).length;
+  // כותרת שקוצרה ביוטיוב (למשל בלי "Part 1/5"): כל המילים שלה בכותרת שלנו, ולפחות 5 מילים
+  if (both === Math.min(A.size, B.size) && both >= 5) return 0.9;
   return both / Math.max(A.size, B.size);
 }
 
