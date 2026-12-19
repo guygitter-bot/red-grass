@@ -117,6 +117,7 @@ function YoutubeKey({ items, onChanged }) {
 function TiktokConnect({ items, onChanged }) {
   const [info, setInfo] = useState(null);
   const [secret, setSecret] = useState('');
+  const [clientKey, setClientKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -157,12 +158,13 @@ function TiktokConnect({ items, onChanged }) {
     <section className="bg-card border border-line rounded-2xl p-4 mb-4">
       <h2 className="font-bold">מספרים מטיק-טוק (אוטומטי)</h2>
       <p className="text-sm text-muted mt-1 leading-relaxed">
-        מדביקים פעם אחת את ה-Client secret מאתר המפתחים של טיק-טוק, ואז "לחבר" לכל עמוד ומאשרים בטיק-טוק. כל 3 שעות הצפיות, הלייקים, התגובות והשיתופים מתמלאים לבד, וכל סרטון מזוהה לפי הכיתוב.
+        מדביקים פעם אחת את ה-Client key ואת ה-Client secret מאתר המפתחים של טיק-טוק (של ה-Sandbox), ואז "לחבר" לכל עמוד ומאשרים בטיק-טוק. כל 3 שעות הצפיות, הלייקים, התגובות והשיתופים מתמלאים לבד, וכל סרטון מזוהה לפי הכיתוב.
       </p>
       <p className="text-sm mt-2">{info ? (info.app ? 'ה-Client secret שמור ✓' : 'עוד אין Client secret.') : ''}</p>
+      <input dir="ltr" autoComplete="off" placeholder={info?.key || 'Client key'} aria-label="Client key של טיק-טוק" value={clientKey} onChange={(e) => setClientKey(e.target.value.trim())} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base mt-2" />
       <div className="flex gap-2 mt-2 flex-wrap">
         <input type="password" dir="ltr" autoComplete="off" placeholder="Client secret" aria-label="Client secret של טיק-טוק" value={secret} onChange={(e) => setSecret(e.target.value.trim())} className="flex-1 min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
-        <button disabled={busy || !secret} onClick={() => run('tiktok-app', { secret })} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold disabled:opacity-50">
+        <button disabled={busy || !secret} onClick={() => run('tiktok-app', { secret, key: clientKey || info?.key || '' })} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold disabled:opacity-50">
           {info?.app ? 'להחליף' : 'לשמור'}
         </button>
       </div>

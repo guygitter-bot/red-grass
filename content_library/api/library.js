@@ -267,8 +267,11 @@ export class Library {
       if (role !== 'owner') return json(403, { error: 'אסור' });
       const secret = String(body.secret ?? '').trim();
       if (!SECRET_RE.test(secret)) return json(400, { error: 'זה לא נראה כמו Client secret' });
-      await this.storage.put('tt:app', { key: String(this.env.TIKTOK_CLIENT_KEY || CLIENT_KEY), secret, at: this.now() });
-      return json(200, { app: true });
+      // Client key (לא סוד): של ה-Sandbox שונה מזה של Production
+      const key = String(body.key ?? '').trim() || String(this.env.TIKTOK_CLIENT_KEY || CLIENT_KEY);
+      if (!/^[A-Za-z0-9]{8,40}$/.test(key)) return json(400, { error: 'Client key לא תקין' });
+      await this.storage.put('tt:app', { key, secret, at: this.now() });
+      return json(200, { app: true, key });
     }
 
     // "לחבר טיק-טוק" לעמוד: כתובת האישור בטיק-טוק
@@ -294,6 +297,7 @@ export class Library {
       for (const [k, v] of await this.storage.list({ prefix: 'tt:acct:' })) accounts[k.slice(8)] = { name: v.name || '', at: v.at || 0 };
       return json(200, {
         app: !!(await this.storage.get('tt:app'))?.secret,
+        key: (await this.storage.get('tt:app'))?.key || '',
         accounts,
         last: (await this.storage.get('tt:last')) || null,
         unmatched: (await this.storage.get('tt:unmatched')) || [],
