@@ -7,7 +7,7 @@ import { CATEGORIES, categoryAverages, isPosted, topicAverages, totalViews } fro
 
 const ALL = 'הכול';
 
-export default function Library({ lib, loading, error, onRetry }) {
+export default function Library({ lib, page, loading, error, onRetry }) {
   const [cat, setCat] = useState('all');
   const [topic, setTopic] = useState(ALL);
   // קודם קטגוריה (עכשיו / סיפורים והיסטוריה), ובתוכה נושאים
@@ -23,7 +23,7 @@ export default function Library({ lib, loading, error, onRetry }) {
 
   return (
     <>
-      <Header lib={lib} />
+      <Header lib={lib} page={page} />
       <main className="max-w-5xl mx-auto p-4 pb-16">
         {error && (
           <p className="bg-card border border-line rounded-xl p-3 mb-3 text-sm">
@@ -60,7 +60,7 @@ export default function Library({ lib, loading, error, onRetry }) {
         </div>
 
         <h2 className="text-xl font-bold mt-6 mb-2.5">סרטונים</h2>
-        {!shown.length && <p className="text-muted py-4">{loading ? 'טוען…' : 'עוד אין כאן סרטונים. כל סרטון ש-Claude מכין נכנס לכאן לבד.'}</p>}
+        {!shown.length && <p className="text-muted py-4">{loading ? 'טוען…' : (lib.items.length ? 'אין סרטונים בקטגוריה הזאת.' : 'עוד אין סרטונים בעמוד הזה – Claude יוסיף אותם כאן')}</p>}
         <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
           {shown.map((i) => {
             const s = lib.stats[i.id];

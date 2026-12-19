@@ -153,7 +153,7 @@ function Editor({ items, draft, isNew, onSave, onDelete, onClose }) {
   );
 }
 
-export default function Plan({ lib, error, onRetry, onSavePlan }) {
+export default function Plan({ lib, page, error, onRetry, onSavePlan }) {
   const now = today();
   const [offset, setOffset] = useState(0);
   const [edit, setEdit] = useState(null); // { draft, isNew, from: { id, key } }
@@ -179,7 +179,7 @@ export default function Plan({ lib, error, onRetry, onSavePlan }) {
 
   return (
     <>
-      <Header lib={lib} wide />
+      <Header lib={lib} page={page} wide />
       <main className="max-w-6xl mx-auto p-4 pb-16">
         {error && (
           <p className="bg-card border border-line rounded-xl p-3 mb-3 text-sm">

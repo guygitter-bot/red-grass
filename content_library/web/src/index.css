@@ -12,6 +12,8 @@
   --color-line: #e2d9d4;
   --color-red: #da291c;
   --color-red2: #b71f14;
+  --color-green: #0a8f3c;
+  --color-green2: #07702e;
 }
 
 .dark {
@@ -22,6 +24,14 @@
   --color-muted: #a99c9d;
   --color-line: #2e2526;
   --color-red2: #ff5a4c;
+  --color-green: #12a84a;
+  --color-green2: #4fd47f;
+}
+
+/* עמוד מכבי חיפה: כל הצבעים האדומים של המסך הופכים לירוק */
+.page-haifa {
+  --color-red: var(--color-green);
+  --color-red2: var(--color-green2);
 }
 
 html,

@@ -1,6 +1,6 @@
 // המבנה של פריט ושל המספרים – זהה ב-api/model.js וב-web/src/lib/model.js (בדיקה מוודאת). לשנות בשניהם.
 //
-// פריט (נכתב על ידי Claude): { id, title, category, topic, kind, created, order, thumb, summary,
+// פריט (נכתב על ידי Claude): { id, title, page, category, topic, kind, created, order, thumb, summary,
 //   videos: [{ label, key, file }], texts: [{ label, text }], ai }
 // מספרים (נכתבים על ידי המשתמש), בנפרד מהפריט – כדי שעדכון של פריט לא ימחק אותם:
 //   { tiktok: { posted, time, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
@@ -21,6 +21,9 @@ export const CATEGORIES = [
 // פריט ישן בלי קטגוריה: לפי הנושא / הסוג
 const category = (r) =>
   CATEGORIES.some(([c]) => c === r.category) ? r.category : /סיפור|היסטור/.test(`${r.topic ?? ''} ${r.kind ?? ''}`) ? 'story' : 'now';
+
+// העמודים: לכל עמוד חברתי ספרייה משלו. פריט ישן בלי עמוד שייך ליונייטד
+export const PAGES = [['united', 'מנצ׳סטר יונייטד'], ['haifa', 'מכבי חיפה']];
 
 export const COUNTS = ['views', 'likes', 'comments', 'shares'];
 
@@ -45,6 +48,7 @@ export function safeItem(raw) {
   return {
     id: ID_RE.test(String(r.id ?? '')) ? String(r.id) : '',
     title: str(r.title, 120),
+    page: PAGES.some(([p]) => p === r.page) ? r.page : 'united',
     category: category(r),
     topic: str(r.topic, 40) || 'כללי',
     kind: str(r.kind, 40),

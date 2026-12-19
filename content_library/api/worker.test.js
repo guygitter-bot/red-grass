@@ -109,6 +109,10 @@ test('Claude עם המפתח: מעלה סרטון, שומר פריט ומספר�
   assert.equal(all.role, 'claude');
   assert.equal(all.items[0].videos[0].key, v.data.key);
   assert.equal(all.stats[item.id].tiktok.views, 1200);
+  // פריט ישן בלי עמוד = יונייטד; פריט של חיפה חוזר עם העמוד
+  assert.equal(all.items[0].page, 'united');
+  assert.equal((await call(env, '/item', { item: { ...item, id: 'haifa-one', page: 'haifa', order: 3 } }, claude)).status, 200);
+  assert.equal((await call(env, '/get', {}, claude)).data.items.find((i) => i.id === 'haifa-one').page, 'haifa');
   assert.equal((await call(env, '/delete', { id: item.id }, claude)).status, 403);
   assert.equal((await call(env, '/claude-key', {}, claude)).status, 403);
   // מפתח חדש – הישן מפסיק לעבוד
@@ -234,6 +238,12 @@ test('קטגוריה: ברירת מחדל לפי נושא, וערך מפורש �
   assert.equal(safeItem({ id: 'b', topic: 'ניתוח משחק' }).category, 'now');
   assert.equal(safeItem({ id: 'c', topic: 'ברונו', category: 'story' }).category, 'story');
   assert.equal(safeItem({ id: 'd', category: 'bogus' }).category, 'now');
+});
+
+test('עמוד: פריט ישן = יונייטד, חיפה נשמר', () => {
+  assert.equal(safeItem({ id: 'a' }).page, 'united');
+  assert.equal(safeItem({ id: 'b', page: 'bogus' }).page, 'united');
+  assert.equal(safeItem({ id: 'c', page: 'haifa' }).page, 'haifa');
 });
 
 test('לוח תכנון: נשמר בנפרד, מסונן, ונמחק עם הסרטון', async () => {

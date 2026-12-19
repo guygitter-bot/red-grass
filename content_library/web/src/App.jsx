@@ -1,4 +1,4 @@
-// ספריית תוכן: רשימה לפי נושאים (#/), לוח תכנון (#/plan), סרטון אחד (#/v/<id>), הגדרות (#/settings). בלי כניסה – מסך סיסמה.
+// ספריית תוכן: בית עם שני עמודים (#/), רשימה לפי נושאים (#/p/<עמוד>), לוח תכנון (#/p/<עמוד>/plan), סרטון אחד (#/v/<id>), הגדרות (#/settings). בלי כניסה – מסך סיסמה.
 import { useCallback, useEffect, useState } from 'react';
 import { AuthError, cached, call, hasToken, safeLibrary } from './lib/api';
 import Login from './components/Login';
@@ -6,13 +6,18 @@ import Library from './components/Library';
 import Detail from './components/Detail';
 import Settings from './components/Settings';
 import Plan from './components/Plan';
+import Home from './components/Home';
+import { PAGES } from './lib/model';
 
 const route = () => {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('v/')) return { view: 'detail', id: decodeURIComponent(h.slice(2)) };
   if (h === 'settings') return { view: 'settings' };
-  if (h === 'plan') return { view: 'plan' };
-  return { view: 'list' };
+  // קישור ישן #/plan = הלוח של יונייטד
+  if (h === 'plan') return { view: 'plan', page: 'united' };
+  const m = h.match(/^p\/([a-z]+)(\/plan)?\/?$/);
+  if (m && PAGES.some(([p]) => p === m[1])) return { view: m[2] ? 'plan' : 'list', page: m[1] };
+  return { view: 'home' };
 };
 
 export default function App() {
@@ -61,6 +66,12 @@ export default function App() {
     };
   }, [authed, load]);
 
+  // צבע העמוד (חיפה = ירוק): מחלקה על html, כך שגם הרקעים והכפתורים מתחלפים
+  const pageNow = where.view === 'detail' ? lib.items.find((i) => i.id === where.id)?.page : where.page;
+  useEffect(() => {
+    document.documentElement.classList.toggle('page-haifa', pageNow === 'haifa');
+  }, [pageNow]);
+
   if (!authed) return <Login onDone={() => setAuthed(true)} />;
 
   const saveStats = async (id, stats) => {
@@ -72,9 +83,10 @@ export default function App() {
     setLib((l) => ({ ...l, plans: { ...l.plans, [id]: safeLibrary({ plans: { [id]: r.plan } }).plans[id] } }));
   };
   const remove = async (id) => {
+    const page = lib.items.find((i) => i.id === id)?.page;
     await call('delete', { id });
     setLib((l) => ({ ...l, items: l.items.filter((i) => i.id !== id), stats: { ...l.stats, [id]: undefined }, plans: { ...l.plans, [id]: undefined } }));
-    location.hash = '';
+    location.hash = page ? `#/p/${page}` : '';
   };
 
   if (where.view === 'settings') return <Settings onLogout={() => setAuthed(false)} />;
@@ -82,6 +94,9 @@ export default function App() {
     const item = lib.items.find((i) => i.id === where.id);
     return <Detail item={item} stats={lib.stats[where.id]} loading={loading} onSave={saveStats} onDelete={remove} />;
   }
-  if (where.view === 'plan') return <Plan lib={lib} error={error} onRetry={load} onSavePlan={savePlan} />;
-  return <Library lib={lib} loading={loading} error={error} onRetry={load} />;
+  if (where.view === 'home') return <Home lib={lib} loading={loading} error={error} onRetry={load} />;
+  // לכל עמוד ספרייה מסוננת: הספירות, הממוצעים ו"מה עובד" רק של העמוד
+  const pageLib = { ...lib, items: lib.items.filter((i) => i.page === where.page) };
+  if (where.view === 'plan') return <Plan lib={pageLib} page={where.page} error={error} onRetry={load} onSavePlan={savePlan} />;
+  return <Library lib={pageLib} page={where.page} loading={loading} error={error} onRetry={load} />;
 }
