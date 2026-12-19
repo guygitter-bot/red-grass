@@ -69,6 +69,10 @@ const inputCls = 'w-full min-w-0 min-h-11 rounded-xl border border-line bg-page 
 
 // השדות של רשת אחת: תאריך, שעה, ומספרים אחרי יום / אחרי שבוע
 function PlatformFields({ platform, value, base, label, onSet, onDay }) {
+  // לפני שעבר שבוע מהעלייה – המספרים הם "עד עכשיו", לא "אחרי שבוע"
+  const posted = value.posted ? Date.parse(`${value.posted}T00:00:00Z`) : NaN;
+  const early = Number.isFinite(posted) && Date.now() + 2 * 3600e3 - posted < 7 * 24 * 3600e3;
+  const weekLabel = early ? 'עד עכשיו' : 'אחרי שבוע';
   return (
     <>
       {(platform === 'youtube' || platform === 'tiktok') && (
@@ -89,16 +93,16 @@ function PlatformFields({ platform, value, base, label, onSet, onDay }) {
       <div className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center text-xs text-muted font-semibold">
         <span />
         <span>אחרי יום</span>
-        <span>אחרי שבוע</span>
+        <span>{weekLabel}</span>
       </div>
       {COUNTS.map((f) => (
         <div key={f} className="grid grid-cols-[5.5em_1fr_1fr] gap-2 items-center my-1.5">
           <span className="text-sm">{LABELS[f]}</span>
           <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי יום ${label}`} value={value.day1[f] ?? ''} onChange={(e) => onDay(f, e.target.value)} className={inputCls} />
-          <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} אחרי שבוע ${label}`} value={value[f] ?? ''} onChange={(e) => onSet(f, e.target.value)} className={inputCls} />
+          <input type="number" inputMode="numeric" min="0" aria-label={`${LABELS[f]} ${weekLabel} ${label}`} value={value[f] ?? ''} onChange={(e) => onSet(f, e.target.value)} className={inputCls} />
         </div>
       ))}
-      <p className="text-xs text-muted mt-1">{base.updated ? `עודכן ב-${heDate(base.updated)}` : 'עוד לא נרשם'}</p>
+      <p className="text-xs text-muted mt-1">{base.updated ? `עודכן ב-${heDate(base.updated)}` : 'עוד לא נרשם'}{early ? ' · עוד לא עבר שבוע' : ''}</p>
     </>
   );
 }

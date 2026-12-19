@@ -288,7 +288,7 @@ test('יוטיוב: מפתח רק לבעלים, מספרים מתמלאים לב
       JSON.stringify({
         items: [
           { id: 'AAAAAAAAAAA', snippet: { publishedAt: '2026-12-19T16:00:00Z' }, statistics: { viewCount: '1200', likeCount: '90', commentCount: '7' } },
-          { id: 'BBBBBBBBBBB', snippet: { publishedAt: '2026-12-10T16:00:00Z' }, statistics: { viewCount: '5000', likeCount: '300' } },
+          { id: 'BBBBBBBBBBB', snippet: { publishedAt: '2026-12-15T16:00:00Z' }, statistics: { viewCount: '5000', likeCount: '300' } },
         ],
       }),
       { status: 200 },
