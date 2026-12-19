@@ -10,6 +10,8 @@
 //   POST /plan {id, plan}            -> לוח תכנון: מתי מעלים (רשימת מועדים לסרטון)
 //   POST /delete {id}               -> מחיקת סרטון וקבציו (רק הבעלים)
 //   POST /claude-key                -> מפתח חדש ל-Claude (רק הבעלים)   POST /claude-key-info -> {has, at}
+//   POST /youtube-key {key}         -> המפתח של גוגל ליוטיוב (רק הבעלים; ריק = מחיקה)   POST /youtube-info -> {has, at, last}
+//   POST /youtube-sync              -> לבדוק עכשיו את המספרים ביוטיוב (youtube.js; וגם לבד כל 3 שעות)
 //   POST /team/stats {id, platform, phase, counts, posted, time}  -> מ"צוות" בלבד: כותרת x-team-link = TEAM_LINK (סוד)
 //   POST /logout
 //   PUT  /upload?type=mp4|jpg|png|webp  (גוף = הקובץ) -> {key}
@@ -24,7 +26,7 @@ export { Library };
 const MAX_BODY_BYTES = 64 * 1024;
 // מגבלת Workers היא 100MB לבקשה
 export const MAX_FILE_BYTES = 95 * 1024 * 1024;
-const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info'];
+const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync'];
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 // כתובת מותרת? (* בהגדרה = כל רצף אותיות)

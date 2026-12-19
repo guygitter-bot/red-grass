@@ -5,6 +5,7 @@
 // מספרים (נכתבים על ידי המשתמש), בנפרד מהפריט – כדי שעדכון של פריט לא ימחק אותם:
 //   { tiktok: { posted, time, views, likes, comments, shares, updated, day1: { views, likes, comments, shares } }, instagram: {...}, youtube: {...}, notes }
 //   views/likes/... = אחרי שבוע (או המספר האחרון שנרשם); day1 = אחרי 24 שעות. נתונים ישנים בלי day1 – ממשיכים לעבוד.
+//   link = הקישור לסרטון ברשת (למשל יוטיוב שורטס) – ממנו השרת מעדכן לבד את המספרים (youtube.js). ישן בלי link = ''.
 //   parts: [{ label, tiktok: {...}, ... }] – סדרה בהמשכים: מספרים לכל חלק בנפרד (label = שם הסרטון בפריט). ישן בלי parts = [].
 
 export const PLATFORMS = [
@@ -35,6 +36,16 @@ const str = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000
 const date = (v) => (DATE_RE.test(String(v ?? '')) ? String(v) : '');
 // שעת עלייה (שעון ישראל), למשל 20:30 – או ריק
 const hhmm = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v ?? '')) ? String(v) : '');
+// קישור לסרטון: רק https, בלי רווחים
+const link = (v) => {
+  const t = String(v ?? '').trim().slice(0, 300);
+  return /^https:\/\/[^\s]+$/.test(t) ? t : '';
+};
+// מזהה סרטון יוטיוב מקישור (shorts / watch / youtu.be) – או ''
+export function youtubeId(v) {
+  const m = String(v ?? '').match(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:shorts\/|watch\?(?:.*&)?v=|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/]|$)/);
+  return m ? m[1] : '';
+}
 const key = (v) => (KEY_RE.test(String(v ?? '')) ? String(v) : '');
 const count = (v) => {
   if (v === null || v === undefined || v === '') return null;
@@ -72,7 +83,7 @@ export function safeItem(raw) {
 function safePlatform(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const d = s.day1 && typeof s.day1 === 'object' ? s.day1 : {};
-  const out = { posted: date(s.posted), time: hhmm(s.time), updated: date(s.updated), day1: {} };
+  const out = { posted: date(s.posted), time: hhmm(s.time), updated: date(s.updated), link: link(s.link), day1: {} };
   for (const c of COUNTS) {
     out[c] = count(s[c]);
     out.day1[c] = count(d[c]);
@@ -110,7 +121,7 @@ export const isPosted = (stats) => allStats(stats).some((s) => PLATFORMS.some(([
 // שמירה מהטופס: שדה ריק לא מוחק מספר שכבר נשמר (למשל מספר שצוות מילא לבד בזמן שהטופס היה פתוח)
 const fill = (a, b) => {
   for (const [p] of PLATFORMS) {
-    for (const k of ['posted', 'time', 'updated']) if (!a[p][k] && b[p][k]) a[p][k] = b[p][k];
+    for (const k of ['posted', 'time', 'updated', 'link']) if (!a[p][k] && b[p][k]) a[p][k] = b[p][k];
     for (const c of COUNTS) {
       if (a[p][c] === null && b[p][c] !== null) a[p][c] = b[p][c];
       if (a[p].day1[c] === null && b[p].day1[c] !== null) a[p].day1[c] = b[p].day1[c];
