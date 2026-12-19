@@ -58,9 +58,13 @@ $SK/scripts/render.sh en
 `SendUserFile` לשני הסרטונים. הפלט כבר yuv420p.
 
 ### 6. גרסה קצרה לאורך (טיק-טוק / רילס, באנגלית)
-- ב-`match.json` בלוק `short.scenes`: 5–6 סצנות, 30–45 שניות, באותו מבנה כמו `scenes`. הסדר המומלץ: `opener` עם `kicker`
-  שתופס (נתון מפתיע, למשל "25 shots. 1 goal.") → `scoreline` → `stats` (2–3 שורות) → `quote` או `moment` → `table` → `next`
-  שהקריינות שלו נגמרת **בשאלה שמזמינה תגובות** (דעה, לא עובדה). בלי `timeline` ו-`takeaways` – ארוכים מדי.
+- **קודם ההוק** – לפי הסקיל `video-hooks` (`.claude/skills/video-hooks/SKILL.md`): 6–10 הוקים מ-3 סוגים לפחות, ציון ב-`hookscore.py`,
+  ו-3 הטובים למשתמש לבחירה **לפני** שכותבים את שאר התסריט.
+- ב-`match.json` בלוק `short.scenes`: 4–5 סצנות, **20–35 שניות**, באותו מבנה כמו `scenes`. **הסצנה הראשונה תמיד `hook`**
+  (הכותרת והתמונה מלאות כבר בפריים הראשון, בלי לוגו; החתימה מופיעה רק אחרי 2 שניות). אחריה: `scoreline` או `moment` → `stats`
+  (2–3 שורות) → `quote` או `moment` → `next` שהקריינות שלו נגמרת **בשאלה שמחייבת לבחור צד** (דעה, לא עובדה).
+  בלי `opener` (איטי מדי לפתיחה בטיקטוק), בלי `timeline` ו-`takeaways`. ההבטחה של ההוק מתקיימת עד הסוף (לולאה פתוחה).
+- לבדוק `STILL=0 $SK/scripts/render.sh en --vertical --silent` – בפריים הראשון ההוק כבר על המסך ולא נחתך.
 - קריינות: `$S/audio/en_v/01.wav`... (אותו קול), ואז `$SK/scripts/render.sh en --vertical` → `out/match_en_v.mp4` (1080×1920).
   במצב לאורך אין פס פרקים, והטקסט נשאר רחוק מהשוליים (הכפתורים של טיק-טוק מכסים למטה ובצד).
 - לצרף טקסט לפוסט: שורה ראשונה שתופסת, 2–3 משפטים, השאלה לתגובות, 3–5 תגיות (#MUFC #PremierLeague...).
@@ -83,7 +87,8 @@ $SK/scripts/render.sh en
 
 | type | שדות |
 |---|---|
-| `opener` | `kicker` – שתי הקבוצות, התוצאה, תחרות ותאריך |
+| `opener` | `kicker` – שתי הקבוצות, התוצאה, תחרות ותאריך (בגרסה הארוכה) |
+| `hook` | `photo`, `kicker`, `title` (3–7 מילים, `*מילה*` מודגשת), `sub` – הסצנה הראשונה בגרסה לאורך, מלאה כבר בפריים 0 |
 | `scoreline` | `title`, `goals: [{min, side, who, note}]` |
 | `timeline` | `title`, `events: [{min, side, kind: goal/yellow/red/sub/var, who}]`, `length` (90 / 120) |
 | `stats` | `title`, `rows: [{label, home, away, unit}]` |

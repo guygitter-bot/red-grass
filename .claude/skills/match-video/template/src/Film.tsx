@@ -5,7 +5,7 @@ import {DATA} from './theme';
 import type {Scene} from './types';
 import {Pitch, PhotoBg, ChapterRail, ScoreBug, Captions, Brand} from './parts/frame';
 import {Opener, Scoreline, Timeline, Stats} from './scenes/match';
-import {Player, Moment, Quote} from './scenes/people';
+import {Player, Moment, Quote, Hook} from './scenes/people';
 import {Table, Takeaways, Next} from './scenes/wrap';
 import {useCurrentFrame} from 'remotion';
 
@@ -29,6 +29,7 @@ const useFont = () => {
 // סוג סצנה → רכיב
 const SCENES: {[K in Scene['type']]: React.FC<{s: Extract<Scene, {type: K}>; f: number; dur: number}>} = {
   opener: Opener,
+  hook: Hook,
   scoreline: Scoreline,
   timeline: Timeline,
   stats: Stats,
@@ -46,7 +47,7 @@ const SceneHost: React.FC<{s: Scene}> = ({s}) => {
   return (
     <>
       {/* תמונת רקע כללית לסצנה (ברגע מפתח התמונה היא חלק מהסצנה עצמה) */}
-      {s.bg && s.type !== 'moment' ? <PhotoBg src={s.bg} f={f} dur={s.dur} dim={s.dim ?? 0.62} /> : null}
+      {s.bg && s.type !== 'moment' && s.type !== 'hook' ? <PhotoBg src={s.bg} f={f} dur={s.dur} dim={s.dim ?? 0.62} /> : null}
       <Comp s={s} f={f} dur={s.dur} />
     </>
   );

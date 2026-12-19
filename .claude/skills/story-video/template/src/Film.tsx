@@ -42,7 +42,7 @@ const SceneHost: React.FC<{s: Scene}> = ({s}) => {
   return (
     <>
       {/* תמונת רקע לסצנה (ב-shot התמונות הן הסצנה עצמה) – מוחשכת יותר כשיש עליה טקסט */}
-      {s.bg && s.type !== 'shot' ? <Photo src={s.bg} f={f} dur={s.dur} tone={s.tone} dim={s.dim ?? (s.type === 'map' ? 0.25 : 0.6)} /> : null}
+      {s.bg && s.type !== 'shot' ? <Photo src={s.bg} f={f} dur={s.dur} tone={s.tone} dim={s.dim ?? (s.type === 'map' ? 0.25 : 0.6)} fadeIn={s.from === 0 ? 0 : undefined} /> : null}
       <Comp s={s} f={f} dur={s.dur} />
       {s.tag ? <Tag text={s.tag} f={f} /> : null}
       {s.stamp ? <Stamp text={s.stamp} f={f} /> : null}
