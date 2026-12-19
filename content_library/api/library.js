@@ -1,8 +1,8 @@
 // Durable Object אחד לכל הספרייה: פריטים (item:<id>), מספרים (stats:<id>), סיסמה, כניסות ו"המפתח ל-Claude".
 // הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
-import { ID_RE, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
-import { EVERY_MS, KEY_RE_YT, syncYoutube } from './youtube.js';
+import { ID_RE, PAGES, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
+import { EVERY_MS, HANDLE_RE, KEY_RE_YT, syncYoutube } from './youtube.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -192,14 +192,54 @@ export class Library {
 
     if (path === '/youtube-info') {
       const saved = await this.storage.get('yt:key');
-      return json(200, { has: !!saved, at: saved?.at || 0, last: (await this.storage.get('yt:last')) || null });
+      return json(200, {
+        has: !!saved,
+        at: saved?.at || 0,
+        last: (await this.storage.get('yt:last')) || null,
+        channels: (await this.storage.get('yt:channels')) || {},
+        unmatched: (await this.storage.get('yt:unmatched')) || [],
+      });
+    }
+
+    // ערוץ יוטיוב לעמוד (@handle; ריק = בלי ערוץ). לא סוד – גם Claude יכול לשמור
+    if (path === '/youtube-channel') {
+      const page = String(body.page ?? '');
+      if (!PAGES.some(([p]) => p === page)) return json(400, { error: 'עמוד לא מוכר' });
+      let handle = String(body.handle ?? '').trim();
+      if (handle && !handle.startsWith('@')) handle = `@${handle}`;
+      if (handle && !HANDLE_RE.test(handle)) return json(400, { error: 'שם ערוץ כמו @WeloveUnited777' });
+      const channels = { ...((await this.storage.get('yt:channels')) || {}), [page]: handle };
+      await this.storage.put('yt:channels', channels);
+      return json(200, { channels });
+    }
+
+    // חיבור ידני של סרטון שלא זוהה לפריט (ולחלק בסדרה)
+    if (path === '/youtube-link') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const id = String(body.id ?? '');
+      const vid = String(body.vid ?? '');
+      if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) return json(400, { error: 'סרטון לא תקין' });
+      if (!ID_RE.test(id) || !(await this.storage.get(`item:${id}`))) return json(404, { error: 'הסרטון לא נמצא' });
+      const stats = safeStats(await this.storage.get(`stats:${id}`));
+      const part = String(body.part ?? '');
+      let target = stats;
+      if (part) {
+        target = stats.parts.find((p) => p.label === part);
+        if (!target) stats.parts.push((target = safeStats({ parts: [{ label: part }] }).parts[0]));
+      }
+      target.youtube.link = `https://www.youtube.com/shorts/${vid}`;
+      await this.storage.put(`stats:${id}`, stats);
+      const unmatched = ((await this.storage.get('yt:unmatched')) || []).filter((u) => u.vid !== vid);
+      await this.storage.put('yt:unmatched', unmatched);
+      const last = (await this.storage.get('yt:key')) ? await this.youtube() : null;
+      return json(200, { id, stats: safeStats(await this.storage.get(`stats:${id}`)), unmatched: (await this.storage.get('yt:unmatched')) || [], last: last && { at: this.now(), ...last } });
     }
 
     // "לבדוק עכשיו"
     if (path === '/youtube-sync') {
       if (!(await this.storage.get('yt:key'))) return json(400, { error: 'אין מפתח של יוטיוב' });
       const last = await this.youtube();
-      return json(200, { last: { at: this.now(), ...last } });
+      return json(200, { last: { at: this.now(), ...last }, unmatched: (await this.storage.get('yt:unmatched')) || [] });
     }
 
     // לוח תכנון: כל רשימת המועדים של סרטון אחד (גם Claude עם המפתח – הוא מתכנן סרטון שהכין)

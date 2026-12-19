@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
+import { itemTitles, norm, similar } from './youtube.js';
 import { dayViews, safePlan, safeItem, safeStats, topicAverages, totalViews, youtubeId } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
@@ -335,4 +336,58 @@ test('יוטיוב: מפתח רק לבעלים, מספרים מתמלאים לב
   assert.ok(!e.error.includes('http'));
   // מחיקה
   assert.equal((await call(env, '/youtube-key', { key: '' })).data.has, false);
+});
+
+test('יוטיוב: כותרות מהפריט, כולל חלקים בסדרה', () => {
+  const series = safeItem({
+    id: 'm', title: 'M', videos: ['חלק 1', 'חלק 2'].map((label, i) => ({ label, key: `v/${String(i).repeat(32)}.mp4` })),
+    texts: [{ label: 'יוטיוב שורטס – כותרות', text: 'YouTube Shorts\nPart 1/2\nTitle: The flight home 🕊️ Munich · Part 1/2 #shorts\nDescription:\nbla\n\nPart 2/2\nTitle: They never made it home 🕊️ #shorts' }],
+  });
+  assert.deepEqual(itemTitles(series), [{ title: norm('The flight home Munich Part 1 2'), part: 'חלק 1' }, { title: norm('They never made it home'), part: 'חלק 2' }]);
+  const one = safeItem({ id: 'o', title: 'O', texts: [{ label: 'כותרת ליוטיוב', text: 'Bottom at Christmas? Only 4 of 34 survived 😳 #shorts' }, { label: 'תיאור ליוטיוב', text: 'long description here' }] });
+  assert.deepEqual(itemTitles(one), [{ title: 'bottom at christmas only 4 of 34 survived', part: '' }]);
+  assert.ok(similar(norm('Bottom at Christmas? Only 4 of 34 survived #shorts'), itemTitles(one)[0].title) === 1);
+  assert.ok(similar(norm('Something else entirely'), itemTitles(one)[0].title) < 0.75);
+});
+
+test('יוטיוב: סרטון חדש בערוץ מתחבר לבד לפי הכותרת, ולא מזוהה – לחיבור ידני', async () => {
+  const now = Date.parse('2026-12-20T18:00:00Z');
+  const urls = [];
+  const FETCH = async (url) => {
+    urls.push(url);
+    const body = url.includes('/channels?')
+      ? { items: [{ contentDetails: { relatedPlaylists: { uploads: 'UUxyz' } } }] }
+      : url.includes('/playlistItems?')
+        ? {
+            items: [
+              { snippet: { title: 'They never made it home 🕊️ #shorts', publishedAt: '2026-12-19T19:00:00Z', resourceId: { videoId: 'PPPPPPPPPPP' } } },
+              { snippet: { title: 'Bottom at Christmas? Only 4 of 34 survived 😳 #shorts', publishedAt: '2026-12-18T19:00:00Z', resourceId: { videoId: 'RRRRRRRRRRR' } } },
+              { snippet: { title: 'Random vlog', publishedAt: '2026-12-19T10:00:00Z', resourceId: { videoId: 'XXXXXXXXXXX' } } },
+            ],
+          }
+        : { items: [{ id: 'PPPPPPPPPPP', snippet: { publishedAt: '2026-12-19T19:00:00Z' }, statistics: { viewCount: '50' } }, { id: 'RRRRRRRRRRR', snippet: { publishedAt: '2026-12-18T19:00:00Z' }, statistics: { viewCount: '70' } }, { id: 'XXXXXXXXXXX', snippet: { publishedAt: '2026-12-19T10:00:00Z' }, statistics: { viewCount: '9' } }] };
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const env = await ownerEnv({ NOW: () => now, FETCH });
+  await call(env, '/item', { item: { id: 'm', title: 'M', page: 'united', videos: ['חלק 1', 'חלק 2'].map((label, i) => ({ label, key: `v/${String(i).repeat(32)}.mp4` })), texts: [{ label: 'יוטיוב שורטס', text: 'Part 1/2\nTitle: The flight home\nPart 2/2\nTitle: They never made it home 🕊️ #shorts' }] } });
+  await call(env, '/item', { item: { id: 'r', title: 'R', page: 'united', texts: [{ label: 'כותרת ליוטיוב', text: 'Bottom at Christmas? Only 4 of 34 survived 😳 #shorts' }] } });
+  assert.equal((await call(env, '/youtube-channel', { page: 'united', handle: 'bad handle!' })).status, 400);
+  assert.equal((await call(env, '/youtube-channel', { page: 'united', handle: 'WeloveUnited777' })).data.channels.united, '@WeloveUnited777');
+  const r = await call(env, '/youtube-key', { key: 'AIza' + 'k'.repeat(35) });
+  assert.match(r.data.last.note, /חוברו לבד 2/);
+  assert.match(r.data.last.note, /1 סרטונים חדשים לא זוהו/);
+  const st = (await call(env, '/get')).data.stats;
+  assert.equal(st.m.parts.find((p) => p.label === 'חלק 2').youtube.views, 50);
+  assert.equal(st.r.youtube.views, 70);
+  const info = (await call(env, '/youtube-info')).data;
+  assert.deepEqual(info.unmatched.map((u) => u.vid), ['XXXXXXXXXXX']);
+  // הערוץ נשמר – בבדיקה הבאה לא שואלים שוב
+  const before = urls.filter((u) => u.includes('/channels?')).length;
+  await call(env, '/youtube-sync');
+  assert.equal(urls.filter((u) => u.includes('/channels?')).length, before);
+  // חיבור ידני
+  const l = await call(env, '/youtube-link', { vid: 'XXXXXXXXXXX', id: 'm', part: 'חלק 1' });
+  assert.equal(l.status, 200);
+  assert.deepEqual(l.data.unmatched, []);
+  assert.equal(l.data.stats.parts.find((p) => p.label === 'חלק 1').youtube.views, 9);
 });

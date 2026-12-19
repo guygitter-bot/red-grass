@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { call, forget } from '../lib/api';
 import { getTheme, setTheme } from '../lib/theme';
 import { heDate } from '../lib/format';
+import { PAGES } from '../lib/model';
 
 // יוטיוב: המפתח של גוגל נשמר בשרת ולא חוזר לכאן. "לבדוק עכשיו" מראה מה נמצא
-function YoutubeKey() {
+function YoutubeKey({ items, onChanged }) {
   const [info, setInfo] = useState(null);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,6 +18,7 @@ function YoutubeKey() {
       .catch((e) => setError(e.message));
   }, []);
 
+  const [handles, setHandles] = useState({});
   const run = async (path, body) => {
     setBusy(true);
     setError('');
@@ -24,6 +26,7 @@ function YoutubeKey() {
       const r = await call(path, body);
       setInfo((x) => ({ ...x, ...r }));
       setKey('');
+      if (path === 'youtube-link' || path === 'youtube-sync') onChanged?.();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -31,13 +34,23 @@ function YoutubeKey() {
     }
   };
   const last = info?.last;
+  const channels = info?.channels || {};
+  const saveChannel = async (page) => {
+    await run('youtube-channel', { page, handle: handles[page] ?? channels[page] ?? '' });
+    setHandles((h) => ({ ...h, [page]: undefined }));
+  };
+  // אפשרויות לחיבור ידני: כל סרטון בעמוד, ולסדרה – כל חלק
+  const targets = (page) =>
+    items
+      .filter((it) => it.page === page)
+      .flatMap((it) => (it.videos.length >= 2 && /סדרה|series|part/i.test(`${it.kind} ${it.title}`) ? it.videos.map((v) => ({ value: `${it.id}|${v.label}`, label: `${it.title} – ${v.label}` })) : [{ value: `${it.id}|`, label: it.title }]));
   const when = last?.at ? new Date(last.at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
     <section className="bg-card border border-line rounded-2xl p-4 mb-4">
       <h2 className="font-bold">מספרים מיוטיוב (אוטומטי)</h2>
       <p className="text-sm text-muted mt-1 leading-relaxed">
-        מדביקים כאן פעם אחת את המפתח של גוגל ליוטיוב. אחר כך בכל סרטון מדביקים את הקישור שלו ביוטיוב, והצפיות, הלייקים והתגובות מתמלאים לבד כל 3 שעות. את מספר השיתופים יוטיוב לא מוסר.
+        מדביקים כאן פעם אחת את המפתח של גוגל ליוטיוב ואת שם הערוץ. סרטון חדש בערוץ מתחבר לבד לסרטון בספרייה לפי הכותרת (אפשר גם להדביק קישור בדף הסרטון), והצפיות, הלייקים והתגובות מתמלאים לבד כל 3 שעות. את מספר השיתופים יוטיוב לא מוסר.
       </p>
       <p className="text-sm mt-2">{info ? (info.has ? 'יש מפתח שמור ✓' : 'עוד אין מפתח.') : ''}</p>
       <div className="flex gap-2 mt-2 flex-wrap">
@@ -56,6 +69,39 @@ function YoutubeKey() {
           </button>
         </div>
       )}
+      {info?.has && (
+        <div className="mt-3 border-t border-line pt-3">
+          <h3 className="font-semibold text-sm">ערוץ לכל עמוד – סרטון חדש מתחבר לבד לפי הכותרת</h3>
+          {PAGES.map(([page, name]) => (
+            <div key={page} className="flex gap-2 mt-2 items-center flex-wrap">
+              <span className="text-sm w-full">{name}</span>
+              <input dir="ltr" placeholder="@channel" aria-label={`ערוץ יוטיוב ${name}`} value={handles[page] ?? channels[page] ?? ''} onChange={(e) => setHandles((h) => ({ ...h, [page]: e.target.value.trim() }))} className="flex-1 min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+              <button disabled={busy || handles[page] === undefined} onClick={() => saveChannel(page)} className="min-h-11 px-4 rounded-xl bg-line font-semibold disabled:opacity-50">
+                לשמור
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {!!info?.unmatched?.length && (
+        <div className="mt-3 border-t border-line pt-3">
+          <h3 className="font-semibold text-sm">סרטונים חדשים ביוטיוב שלא זוהו – לאיזה סרטון בספרייה הם שייכים?</h3>
+          {info.unmatched.map((u) => (
+            <label key={u.vid} className="block mt-2">
+              <span dir="auto" className="block text-sm">{u.title}</span>
+              <select defaultValue="" disabled={busy} aria-label={`לחבר: ${u.title}`} onChange={(e) => {
+                const [id, part] = e.target.value.split('|');
+                if (id) run('youtube-link', { vid: u.vid, id, part });
+              }} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base mt-1">
+                <option value="">לבחור…</option>
+                {targets(u.page).map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
       {last && (
         <p className={`text-sm mt-2 ${last.error ? 'text-red2' : ''}`}>
           {when && <span className="text-muted">בדיקה אחרונה {when}: </span>}
@@ -67,7 +113,7 @@ function YoutubeKey() {
   );
 }
 
-export default function Settings({ onLogout }) {
+export default function Settings({ items = [], onLogout, onChanged }) {
   const [theme, setT] = useState(getTheme());
   const [info, setInfo] = useState(null);
   const [key, setKey] = useState('');
@@ -130,7 +176,7 @@ export default function Settings({ onLogout }) {
         </div>
       </section>
 
-      <YoutubeKey />
+      <YoutubeKey items={items} onChanged={onChanged} />
 
       <section className="bg-card border border-line rounded-2xl p-4 mb-4">
         <h2 className="font-bold">המפתח ל-Claude</h2>

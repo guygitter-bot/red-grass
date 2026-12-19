@@ -89,7 +89,7 @@ export default function App() {
     location.hash = page ? `#/p/${page}` : '';
   };
 
-  if (where.view === 'settings') return <Settings onLogout={() => setAuthed(false)} />;
+  if (where.view === 'settings') return <Settings items={lib.items} onLogout={() => setAuthed(false)} onChanged={load} />;
   if (where.view === 'detail') {
     const item = lib.items.find((i) => i.id === where.id);
     return <Detail item={item} stats={lib.stats[where.id]} loading={loading} onSave={saveStats} onDelete={remove} />;
