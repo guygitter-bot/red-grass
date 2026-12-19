@@ -13,6 +13,8 @@
 //   POST /youtube-key {key}         -> המפתח של גוגל ליוטיוב (רק הבעלים; ריק = מחיקה)   POST /youtube-info -> {has, at, last}
 //   POST /youtube-channel {page, handle} -> ערוץ לעמוד (סרטון חדש מתחבר לבד לפי הכותרת)   POST /youtube-link {vid, id, part}
 //   POST /youtube-sync              -> לבדוק עכשיו את המספרים ביוטיוב (youtube.js; וגם לבד כל 3 שעות)
+//   POST /tiktok-app {secret} · /tiktok-connect {page} -> {url} · /tiktok-info · /tiktok-sync · /tiktok-link · /tiktok-disconnect (tiktok.js)
+//   GET  /tiktok/callback?code&state -> חזרה מטיק-טוק אחרי האישור, ואז לאפליקציה
 //   POST /team/stats {id, platform, phase, counts, posted, time}  -> מ"צוות" בלבד: כותרת x-team-link = TEAM_LINK (סוד)
 //   POST /logout
 //   PUT  /upload?type=mp4|jpg|png|webp  (גוף = הקובץ) -> {key}
@@ -27,7 +29,7 @@ export { Library };
 const MAX_BODY_BYTES = 64 * 1024;
 // מגבלת Workers היא 100MB לבקשה
 export const MAX_FILE_BYTES = 95 * 1024 * 1024;
-const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync', '/youtube-channel', '/youtube-link'];
+const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync', '/youtube-channel', '/youtube-link', '/tiktok-app', '/tiktok-connect', '/tiktok-disconnect', '/tiktok-info', '/tiktok-sync', '/tiktok-link'];
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 // כתובת מותרת? (* בהגדרה = כל רצף אותיות)
@@ -108,6 +110,17 @@ export default {
     if (pathname === '/' || pathname === '/health') return reply(200, { ok: true });
     if (request.method === 'GET' && pathname.startsWith('/file/')) return serveFile(request, env, pathname.slice(6), url.searchParams.get('dl'));
     if (!env.LIBRARY) return reply(503, { error: 'השרת לא מוגדר' });
+
+    // חזרה מטיק-טוק (דפדפן, בלי סיסמה): הבדיקה לפי ה-state שנשמר ב-/tiktok-connect
+    if (request.method === 'GET' && pathname === '/tiktok/callback') {
+      const q = url.searchParams;
+      const res = q.get('error') ? { status: 400, data: { error: q.get('error_description') || 'הבקשה בוטלה' } } : await ask(env, '/tiktok-callback', { code: q.get('code') || '', state: q.get('state') || '' });
+      const app = String(env.APP_URL || 'https://sifriyat-tochen.pages.dev').replace(/\/$/, '');
+      const msg = res.status === 200 ? 'טיק-טוק חובר ✓' : `החיבור לא הצליח: ${String(res.data.error || '').slice(0, 150)}`;
+      const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const html = `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>טיק-טוק</title><body style="font-family:system-ui;text-align:center;padding:48px 16px"><h1 style="font-size:22px">${esc(msg)}</h1><p><a href="${app}/#/settings" style="font-size:18px">חזרה לספרייה</a></p></body></html>`;
+      return new Response(html, { status: res.status === 200 ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
+    }
 
     // מהדפדפן – רק מהאתר של האפליקציה
     const origin = request.headers.get('origin');

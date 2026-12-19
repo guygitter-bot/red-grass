@@ -113,6 +113,114 @@ function YoutubeKey({ items, onChanged }) {
   );
 }
 
+// טיק-טוק: Client secret (רק בשרת) + "לחבר" לכל עמוד. המספרים מתמלאים לבד כל 3 שעות
+function TiktokConnect({ items, onChanged }) {
+  const [info, setInfo] = useState(null);
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    call('tiktok-info')
+      .then(setInfo)
+      .catch((e) => setError(e.message));
+  }, []);
+
+  const run = async (path, body) => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await call(path, body);
+      if (r.url) {
+        location.href = r.url;
+        return;
+      }
+      setInfo((x) => ({ ...x, ...r }));
+      setSecret('');
+      if (path === 'tiktok-disconnect') setInfo(await call('tiktok-info'));
+      if (path === 'tiktok-link' || path === 'tiktok-sync') onChanged?.();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const last = info?.last;
+  const accounts = info?.accounts || {};
+  const when = last?.at ? new Date(last.at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const targets = (page) =>
+    items
+      .filter((it) => it.page === page)
+      .flatMap((it) => (it.videos.length >= 2 && /סדרה|series|part/i.test(`${it.kind} ${it.title}`) ? it.videos.map((v) => ({ value: `${it.id}|${v.label}`, label: `${it.title} – ${v.label}` })) : [{ value: `${it.id}|`, label: it.title }]));
+
+  return (
+    <section className="bg-card border border-line rounded-2xl p-4 mb-4">
+      <h2 className="font-bold">מספרים מטיק-טוק (אוטומטי)</h2>
+      <p className="text-sm text-muted mt-1 leading-relaxed">
+        מדביקים פעם אחת את ה-Client secret מאתר המפתחים של טיק-טוק, ואז "לחבר" לכל עמוד ומאשרים בטיק-טוק. כל 3 שעות הצפיות, הלייקים, התגובות והשיתופים מתמלאים לבד, וכל סרטון מזוהה לפי הכיתוב.
+      </p>
+      <p className="text-sm mt-2">{info ? (info.app ? 'ה-Client secret שמור ✓' : 'עוד אין Client secret.') : ''}</p>
+      <div className="flex gap-2 mt-2 flex-wrap">
+        <input type="password" dir="ltr" autoComplete="off" placeholder="Client secret" aria-label="Client secret של טיק-טוק" value={secret} onChange={(e) => setSecret(e.target.value.trim())} className="flex-1 min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+        <button disabled={busy || !secret} onClick={() => run('tiktok-app', { secret })} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold disabled:opacity-50">
+          {info?.app ? 'להחליף' : 'לשמור'}
+        </button>
+      </div>
+      {info?.app && (
+        <div className="mt-3 border-t border-line pt-3">
+          {PAGES.map(([page, name]) => (
+            <div key={page} className="flex gap-2 mt-2 items-center flex-wrap">
+              <span className="text-sm flex-1 min-w-0">
+                {name}: {accounts[page] ? <b>מחובר ✓ {accounts[page].name}</b> : <span className="text-muted">לא מחובר</span>}
+              </span>
+              {accounts[page] ? (
+                <button disabled={busy} onClick={() => run('tiktok-disconnect', { page })} className="min-h-11 px-4 rounded-xl border border-line disabled:opacity-50">
+                  לנתק
+                </button>
+              ) : (
+                <button disabled={busy} onClick={() => run('tiktok-connect', { page })} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold disabled:opacity-50">
+                  לחבר טיק-טוק
+                </button>
+              )}
+            </div>
+          ))}
+          {Object.keys(accounts).length > 0 && (
+            <button disabled={busy} onClick={() => run('tiktok-sync')} className="mt-3 min-h-11 px-4 rounded-xl bg-line font-semibold disabled:opacity-50">
+              {busy ? 'בודק…' : 'לבדוק עכשיו'}
+            </button>
+          )}
+        </div>
+      )}
+      {!!info?.unmatched?.length && (
+        <div className="mt-3 border-t border-line pt-3">
+          <h3 className="font-semibold text-sm">סרטונים בטיק-טוק שלא זוהו – לאיזה סרטון בספרייה הם שייכים?</h3>
+          {info.unmatched.map((u) => (
+            <label key={u.vid} className="block mt-2">
+              <span dir="auto" className="block text-sm">{u.title || '(בלי כיתוב)'}</span>
+              <select defaultValue="" disabled={busy} aria-label={`לחבר: ${u.title}`} onChange={(e) => {
+                const [id, part] = e.target.value.split('|');
+                if (id) run('tiktok-link', { vid: u.vid, id, part });
+              }} className="w-full min-h-11 rounded-xl border border-line bg-page px-2.5 text-base mt-1">
+                <option value="">לבחור…</option>
+                {targets(u.page).map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
+      {last && (
+        <p className={`text-sm mt-2 ${last.error ? 'text-red2' : ''}`}>
+          {when && <span className="text-muted">בדיקה אחרונה {when}: </span>}
+          {last.error || last.note}
+        </p>
+      )}
+      {error && <p className="text-red2 text-sm mt-2">{error}</p>}
+    </section>
+  );
+}
+
 export default function Settings({ items = [], onLogout, onChanged }) {
   const [theme, setT] = useState(getTheme());
   const [info, setInfo] = useState(null);
@@ -176,6 +284,7 @@ export default function Settings({ items = [], onLogout, onChanged }) {
         </div>
       </section>
 
+      <TiktokConnect items={items} onChanged={onChanged} />
       <YoutubeKey items={items} onChanged={onChanged} />
 
       <section className="bg-card border border-line rounded-2xl p-4 mb-4">

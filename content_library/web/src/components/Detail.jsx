@@ -71,11 +71,11 @@ const inputCls = 'w-full min-w-0 min-h-11 rounded-xl border border-line bg-page 
 function PlatformFields({ platform, value, base, label, onSet, onDay }) {
   return (
     <>
-      {platform === 'youtube' && (
+      {(platform === 'youtube' || platform === 'tiktok') && (
         <label className="block mb-2">
-          <span className="text-sm">קישור לסרטון ביוטיוב</span>
-          <input type="url" dir="ltr" inputMode="url" placeholder="https://youtube.com/shorts/…" aria-label={`קישור ליוטיוב ${label}`} value={value.link ?? ''} onChange={(e) => onSet('link', e.target.value.trim())} className={`${inputCls} mt-1`} />
-          <span className="block text-xs text-muted mt-1">{base.link ? 'המספרים מתמלאים לבד כל 3 שעות ✓' : 'מדביקים פעם אחת – והמספרים יתמלאו לבד (צריך מפתח בהגדרות)'}</span>
+          <span className="text-sm">{platform === 'tiktok' ? 'קישור לסרטון בטיק-טוק' : 'קישור לסרטון ביוטיוב'}</span>
+          <input type="url" dir="ltr" inputMode="url" placeholder={platform === 'tiktok' ? 'https://www.tiktok.com/@…/video/…' : 'https://youtube.com/shorts/…'} aria-label={`קישור ל${platform === 'tiktok' ? 'טיק-טוק' : 'יוטיוב'} ${label}`} value={value.link ?? ''} onChange={(e) => onSet('link', e.target.value.trim())} className={`${inputCls} mt-1`} />
+          <span className="block text-xs text-muted mt-1">{base.link ? 'המספרים מתמלאים לבד כל 3 שעות ✓' : 'מתחבר לבד לפי הכותרת / הכיתוב, או מדביקים כאן פעם אחת'}</span>
         </label>
       )}
       <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">

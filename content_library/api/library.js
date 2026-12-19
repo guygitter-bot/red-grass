@@ -3,6 +3,7 @@
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
 import { ID_RE, PAGES, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
 import { EVERY_MS, HANDLE_RE, KEY_RE_YT, syncYoutube } from './youtube.js';
+import { CLIENT_KEY, SECRET_RE, authorizeUrl, finishConnect, linkTiktok, syncTiktok } from './tiktok.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -40,11 +41,18 @@ export class Library {
     this.storage = state.storage;
     this.now = env.NOW || (() => Date.now());
     this.fetchFn = env.FETCH || ((...a) => fetch(...a));
+    this.env = env;
   }
 
-  // בדיקת יוטיוב כל כמה שעות (alarm) – רק כשיש מפתח
+  // יש מה לבדוק? (מפתח יוטיוב או חשבון טיק-טוק מחובר)
+  async auto() {
+    if (await this.storage.get('yt:key')) return true;
+    return (await this.storage.list({ prefix: 'tt:acct:' })).size > 0;
+  }
+
+  // בדיקת יוטיוב וטיק-טוק כל כמה שעות (alarm)
   async arm() {
-    if (!this.storage.setAlarm || !(await this.storage.get('yt:key'))) return;
+    if (!this.storage.setAlarm || !(await this.auto())) return;
     const at = await this.storage.getAlarm?.();
     if (!at) await this.storage.setAlarm(this.now() + 60e3);
   }
@@ -55,9 +63,16 @@ export class Library {
     return r;
   }
 
+  async tiktok() {
+    const r = await syncTiktok(this.storage, this.fetchFn, this.now()).catch(() => ({ error: 'תקלה בבדיקה' }));
+    await this.storage.put('tt:last', { at: this.now(), ...r });
+    return r;
+  }
+
   async alarm() {
-    if (!(await this.storage.get('yt:key'))) return;
-    await this.youtube();
+    if (!(await this.auto())) return;
+    if (await this.storage.get('yt:key')) await this.youtube();
+    if ((await this.storage.list({ prefix: 'tt:acct:' })).size) await this.tiktok();
     await this.storage.setAlarm(this.now() + EVERY_MS);
   }
 
@@ -133,6 +148,18 @@ export class Library {
       if (!stats) return json(400, { error: 'רשת לא מוכרת' });
       await this.storage.put(`stats:${id}`, stats);
       return json(200, { id, stats });
+    }
+
+    // החזרה מטיק-טוק אחרי האישור (מגיע רק דרך worker.js, GET /tiktok/callback). מוגן ב-state אקראי שנשמר רק כאן
+    if (path === '/tiktok-callback') {
+      try {
+        const page = await finishConnect(this.storage, this.fetchFn, this.env, body, this.now());
+        await this.arm();
+        await this.tiktok();
+        return json(200, { ok: true, page });
+      } catch (e) {
+        return json(400, { error: String(e.message || 'החיבור נכשל') });
+      }
     }
 
     // מכאן רק מי שמחובר
@@ -233,6 +260,61 @@ export class Library {
       await this.storage.put('yt:unmatched', unmatched);
       const last = (await this.storage.get('yt:key')) ? await this.youtube() : null;
       return json(200, { id, stats: safeStats(await this.storage.get(`stats:${id}`)), unmatched: (await this.storage.get('yt:unmatched')) || [], last: last && { at: this.now(), ...last } });
+    }
+
+    // טיק-טוק: ה-Client secret של אפליקציית המפתחים (רק הבעלים; לא חוזר לדפדפן)
+    if (path === '/tiktok-app') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const secret = String(body.secret ?? '').trim();
+      if (!SECRET_RE.test(secret)) return json(400, { error: 'זה לא נראה כמו Client secret' });
+      await this.storage.put('tt:app', { key: String(this.env.TIKTOK_CLIENT_KEY || CLIENT_KEY), secret, at: this.now() });
+      return json(200, { app: true });
+    }
+
+    // "לחבר טיק-טוק" לעמוד: כתובת האישור בטיק-טוק
+    if (path === '/tiktok-connect') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const page = String(body.page ?? '');
+      if (!PAGES.some(([p]) => p === page)) return json(400, { error: 'עמוד לא מוכר' });
+      const app = await this.storage.get('tt:app');
+      if (!app?.secret) return json(400, { error: 'קודם לשמור את ה-Client secret' });
+      const state = newSecret(16);
+      await this.storage.put(`tt:state:${state}`, { page, at: this.now() });
+      return json(200, { url: authorizeUrl(app, this.env, state) });
+    }
+
+    if (path === '/tiktok-disconnect') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      await this.storage.delete(`tt:acct:${String(body.page ?? '')}`);
+      return json(200, { ok: true });
+    }
+
+    if (path === '/tiktok-info') {
+      const accounts = {};
+      for (const [k, v] of await this.storage.list({ prefix: 'tt:acct:' })) accounts[k.slice(8)] = { name: v.name || '', at: v.at || 0 };
+      return json(200, {
+        app: !!(await this.storage.get('tt:app'))?.secret,
+        accounts,
+        last: (await this.storage.get('tt:last')) || null,
+        unmatched: (await this.storage.get('tt:unmatched')) || [],
+      });
+    }
+
+    if (path === '/tiktok-sync') {
+      const last = await this.tiktok();
+      return json(200, { last: { at: this.now(), ...last }, unmatched: (await this.storage.get('tt:unmatched')) || [] });
+    }
+
+    if (path === '/tiktok-link') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const id = String(body.id ?? '');
+      const vid = String(body.vid ?? '');
+      if (!/^\d{8,25}$/.test(vid)) return json(400, { error: 'סרטון לא תקין' });
+      if (!ID_RE.test(id) || !(await this.storage.get(`item:${id}`))) return json(404, { error: 'הסרטון לא נמצא' });
+      const u = ((await this.storage.get('tt:unmatched')) || []).find((x) => x.vid === vid);
+      await linkTiktok(this.storage, { vid, id, part: String(body.part ?? ''), url: u?.url || '' });
+      const last = await this.tiktok();
+      return json(200, { id, stats: safeStats(await this.storage.get(`stats:${id}`)), unmatched: (await this.storage.get('tt:unmatched')) || [], last: { at: this.now(), ...last } });
     }
 
     // "לבדוק עכשיו"
