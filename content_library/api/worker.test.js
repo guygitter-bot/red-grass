@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
 import { itemTitles, norm, similar } from './youtube.js';
+import { captionScore, itemCaptions, tiktokId } from './tiktok.js';
 import { dayViews, safePlan, safeItem, safeStats, topicAverages, totalViews, youtubeId } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
@@ -393,4 +394,86 @@ test('יוטיוב: סרטון חדש בערוץ מתחבר לבד לפי הכו
   assert.equal(l.status, 200);
   assert.deepEqual(l.data.unmatched, []);
   assert.equal(l.data.stats.parts.find((p) => p.label === 'חלק 1').youtube.views, 9);
+});
+
+test('טיק-טוק: כיתובים מהפריט וזיהוי', () => {
+  const series = safeItem({
+    id: 'm', title: 'M', videos: ['חלק 1', 'חלק 2'].map((label, i) => ({ label, key: `v/${String(i).repeat(32)}.mp4` })),
+    texts: [{ label: 'כיתובים לכל החלקים', text: '# Munich – TikTok series\nHashtags for all parts: #MUFC\n\nPart 1/2\nThe most exciting young team in England. And a flight home they never finished. 🕊️\n\nPart 2/2 (final)\nThey made the semi-finals. They never made it home.' }, { label: 'תגובה ראשונה', text: 'Who do you remember?' }],
+  });
+  const c = itemCaptions(series);
+  assert.deepEqual(c.map((x) => x.part), ['חלק 1', 'חלק 2']);
+  const tk = norm('They made the semi-finals. They never made it home. 🕊️ #ManchesterUnited #MUFC (AI-generated illustrations)').split(' ').slice(0, 15);
+  assert.ok(captionScore(tk, c[1].words) >= 0.7);
+  assert.ok(captionScore(tk, c[0].words) < 0.7);
+  const he = safeItem({ id: 'h', title: 'H', texts: [{ label: 'תיאור לטיקטוק ולאינסטגרם', text: '10:0 על מכבי תל אביב 😳💚 ההפסד הכי גדול\n#מכביחיפה' }] });
+  assert.equal(itemCaptions(he).length, 1);
+  assert.equal(tiktokId('https://www.tiktok.com/@fc.green.love/video/7449999999999999999?x=1'), '7449999999999999999');
+  assert.equal(tiktokId('https://evil.com/@a/video/123456789'), '');
+});
+
+test('טיק-טוק: חיבור חשבון, מספרים מתמלאים לבד, ומה שלא זוהה – לחיבור ידני', async () => {
+  const now = Date.parse('2026-12-21T12:00:00Z');
+  const sec = (iso) => Date.parse(iso) / 1000;
+  const calls = [];
+  const FETCH = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.includes('/oauth/token/')) {
+      const p = new URLSearchParams(init.body);
+      if (p.get('code') === 'bad') return new Response(JSON.stringify({ error: 'invalid_grant', error_description: 'Authorization code is expired.' }), { status: 400 });
+      return new Response(JSON.stringify({ access_token: 'act.1', refresh_token: 'rft.1', expires_in: 86400, refresh_expires_in: 31536000, open_id: 'o1' }));
+    }
+    if (url.includes('/user/info/')) return new Response(JSON.stringify({ data: { user: { display_name: 'FC Green Love' } } }));
+    if (url.includes('/video/list/')) {
+      assert.equal(init.headers.authorization, 'Bearer act.1');
+      return new Response(JSON.stringify({ data: { has_more: false, videos: [
+        { id: '7000000000000000001', video_description: '10:0 על מכבי תל אביב 😳💚 ההפסד הכי גדול בתולדות הצהובים #מכביחיפה', create_time: sec('2026-12-20T09:00:00Z'), share_url: 'https://www.tiktok.com/@fc.green.love/video/7000000000000000001?is_from_webapp=1', view_count: 4100, like_count: 230, comment_count: 41, share_count: 12 },
+        { id: '7000000000000000002', video_description: 'משהו אחר לגמרי', create_time: sec('2026-12-19T09:00:00Z'), share_url: 'https://www.tiktok.com/@fc.green.love/video/7000000000000000002', view_count: 50, like_count: 1, comment_count: 0, share_count: 0 },
+      ] }, error: { code: 'ok' } }));
+    }
+    return new Response('{}', { status: 404 });
+  };
+  const env = await ownerEnv({ NOW: () => now, FETCH, PUBLIC_API: 'https://api.test' });
+  await call(env, '/item', { item: { id: 'h', title: 'הקלאסיקו', page: 'haifa', created: '2026-12-19', texts: [{ label: 'תיאור לטיקטוק ולאינסטגרם', text: '10:0 על מכבי תל אביב 😳💚 ההפסד הכי גדול בתולדות הצהובים – בחיפה.\n#מכביחיפה' }] } });
+  await call(env, '/item', { item: { id: 'o', title: 'אחר', page: 'haifa', created: '2026-12-18' } });
+  assert.equal((await call(env, '/tiktok-connect', { page: 'haifa' })).status, 400);
+  assert.equal((await call(env, '/tiktok-app', { secret: 'x' })).status, 400);
+  assert.equal((await call(env, '/tiktok-app', { secret: 'S'.repeat(32) })).status, 200);
+  const info0 = (await call(env, '/tiktok-info')).data;
+  assert.equal(info0.app, true);
+  assert.ok(!JSON.stringify(info0).includes('SSSS'));
+  const { url } = (await call(env, '/tiktok-connect', { page: 'haifa' })).data;
+  const u = new URL(url);
+  assert.equal(u.searchParams.get('client_key'), 'aw448kn4b6opu1m9');
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://api.test/tiktok/callback');
+  assert.match(u.searchParams.get('scope'), /video\.list/);
+  const state = u.searchParams.get('state');
+  // state מזויף – נדחה
+  let r = await worker.fetch(new Request('https://api/tiktok/callback?code=c&state=nope'), env);
+  assert.equal(r.status, 400);
+  // /tiktok-callback לא נגיש ב-POST
+  assert.equal((await call(env, '/tiktok-callback', { code: 'c', state })).status, 404);
+  r = await worker.fetch(new Request(`https://api/tiktok/callback?code=c&state=${state}`), env);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /חובר/);
+  // אותו state לא עובד פעמיים
+  assert.equal((await worker.fetch(new Request(`https://api/tiktok/callback?code=c&state=${state}`), env)).status, 400);
+  const info = (await call(env, '/tiktok-info')).data;
+  assert.equal(info.accounts.haifa.name, 'FC Green Love');
+  assert.ok(!JSON.stringify(info).includes('act.1'));
+  assert.match(info.last.note, /חוברו לבד 1/);
+  const s = (await call(env, '/get')).data.stats.h;
+  assert.equal(s.tiktok.views, 4100);
+  assert.equal(s.tiktok.shares, 12);
+  assert.equal(s.tiktok.day1.views, 4100);
+  assert.equal(s.tiktok.link, 'https://www.tiktok.com/@fc.green.love/video/7000000000000000001');
+  assert.equal(s.tiktok.posted, '2026-12-20');
+  assert.deepEqual(info.unmatched.map((x) => x.vid), ['7000000000000000002']);
+  const l = await call(env, '/tiktok-link', { vid: '7000000000000000002', id: 'o', part: '' });
+  assert.equal(l.status, 200);
+  assert.equal(l.data.stats.tiktok.views, 50);
+  assert.deepEqual(l.data.unmatched, []);
+  // ניתוק
+  await call(env, '/tiktok-disconnect', { page: 'haifa' });
+  assert.deepEqual((await call(env, '/tiktok-info')).data.accounts, {});
 });
