@@ -438,13 +438,14 @@ test('טיק-טוק: חיבור חשבון, מספרים מתמלאים לבד, 
   await call(env, '/item', { item: { id: 'o', title: 'אחר', page: 'haifa', created: '2026-12-18' } });
   assert.equal((await call(env, '/tiktok-connect', { page: 'haifa' })).status, 400);
   assert.equal((await call(env, '/tiktok-app', { secret: 'x' })).status, 400);
-  assert.equal((await call(env, '/tiktok-app', { secret: 'S'.repeat(32) })).status, 200);
+  assert.equal((await call(env, '/tiktok-app', { secret: 'S'.repeat(32), key: 'bad key!' })).status, 400);
+  assert.equal((await call(env, '/tiktok-app', { secret: 'S'.repeat(32), key: 'sbawtestkey123' })).status, 200);
   const info0 = (await call(env, '/tiktok-info')).data;
   assert.equal(info0.app, true);
   assert.ok(!JSON.stringify(info0).includes('SSSS'));
   const { url } = (await call(env, '/tiktok-connect', { page: 'haifa' })).data;
   const u = new URL(url);
-  assert.equal(u.searchParams.get('client_key'), 'aw448kn4b6opu1m9');
+  assert.equal(u.searchParams.get('client_key'), 'sbawtestkey123');
   assert.equal(u.searchParams.get('redirect_uri'), 'https://api.test/tiktok/callback');
   assert.match(u.searchParams.get('scope'), /video\.list/);
   const state = u.searchParams.get('state');
