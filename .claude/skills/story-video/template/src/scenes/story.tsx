@@ -29,6 +29,19 @@ const Center: React.FC<{children: React.ReactNode; k?: number; gap?: number}> = 
 // פתיחה: משפט שתופס, מילה אחרי מילה
 // הסצנה הראשונה בסרטון (from = 0): הכול מלא כבר בפריים הראשון – זה גם מה שרואים כשהסרטון נעצר בפיד.
 // בתחילת פרק באמצע הסרטון – המילים נכנסות אחת אחרי השנייה. *מילה* = מודגשת בצבע ההדגשה.
+// *מילה* או *כמה מילים* – בצבע ההדגשה (גם כשהכוכביות עוטפות יותר ממילה אחת)
+const marked = (words: string[]) => {
+  let on = false;
+  return words.map((w) => {
+    const open = w.startsWith('*');
+    const close = /\*[.,!?:]*$/.test(w);
+    const accent = on || open;
+    if (open) on = true;
+    if (close && (on || open)) on = false;
+    return {word: w.replace(/^\*/, '').replace(/\*([.,!?:]*)$/, '$1'), accent};
+  });
+};
+
 export const Hook: React.FC<P<'hook'>> = ({s, f, dur}) => {
   const out = leave(f, dur, 10);
   const first = s.from === 0;
@@ -42,10 +55,8 @@ export const Hook: React.FC<P<'hook'>> = ({s, f, dur}) => {
         </Txt>
       ) : null}
       <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: sz(28, 26), direction: DIR, maxWidth: V ? 920 : 1500, transform: `scale(${punch})`}}>
-        {words.map((w, i) => {
+        {marked(words).map(({word, accent}, i) => {
           const k = first ? 1 : stagger(f, i, 8, 5, 10);
-          const accent = /^\*.*\*[.,!?]*$/.test(w);
-          const word = accent ? w.replace(/^\*/, '').replace(/\*([.,!?]*)$/, '$1') : w;
           return (
             <span key={i} style={{fontFamily: FONT, fontWeight: 900, fontSize: sz(110, 104), lineHeight: 1.05, color: accent ? ACCENT : INK, opacity: k, transform: `translateY(${(1 - k) * 30}px)`, display: 'inline-block', textShadow: '0 6px 30px rgba(0,0,0,.8)'}}>
               {iso(word)}
