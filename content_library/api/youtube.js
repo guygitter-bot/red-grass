@@ -13,7 +13,8 @@ import { PAGES, safeItem, safeStats, youtubeId } from './model.js';
 
 export const EVERY_MS = 3 * 3600e3;
 const HOUR = 3600e3;
-const MAX_AGE = 30 * 24 * HOUR;
+// המספרים הראשיים = "אחרי שבוע": מתעדכנים רק עד שבוע מהעלייה, ואז נשארים כמו שהם
+const MAX_AGE = 7 * 24 * HOUR;
 export const KEY_RE_YT = /^AIza[0-9A-Za-z_-]{35}$/;
 
 const num = (v) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));

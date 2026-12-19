@@ -11,7 +11,8 @@ import { PAGES, safeItem, safeStats } from './model.js';
 import { norm } from './youtube.js';
 
 const HOUR = 3600e3;
-const MAX_AGE = 30 * 24 * HOUR;
+// המספרים הראשיים = "אחרי שבוע": מתעדכנים רק עד שבוע מהעלייה, ואז נשארים כמו שהם
+const MAX_AGE = 7 * 24 * HOUR;
 const UNMATCHED_DAYS = 14;
 const AUTH = 'https://www.tiktok.com/v2/auth/authorize/';
 const OPEN = 'https://open.tiktokapis.com/v2';
