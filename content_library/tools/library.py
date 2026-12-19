@@ -11,10 +11,11 @@ plan.json – רשימת מועדים: [{"video": "חלק 1", "platforms": ["tik
   (platforms: tiktok / instagram / youtube / facebook. המשתמש משנה מהלוח – לקרוא לפני שמחליפים, כדי לא לדרוס שינוי שלו)
 
 item.json – כמו פריט באפליקציה, אבל במקום מזהי קבצים נותנים נתיבים מקומיים:
-  {"id": "2026-12-15-bruno", "title": "...", "category": "now", "topic": "ברונו", "kind": "...", "created": "2026-12-14",
+  {"id": "2026-12-15-bruno", "title": "...", "page": "united", "category": "now", "topic": "ברונו", "kind": "...", "created": "2026-12-14",
    "order": 2, "summary": "...", "thumb_path": "/abs/thumb.jpg",
    "videos": [{"label": "קצר לאורך", "path": "/abs/bruno_en_v.mp4", "file": "bruno_en_v.mp4"}],
    "texts": [{"label": "תיאור לטיקטוק", "text": "..."}], "ai": "..."}
+page: "united" (מנצ'סטר יונייטד) או "haifa" (מכבי חיפה) – לאיזה עמוד הסרטון שייך; בלי – united.
 category: "now" (רלוונטי עכשיו) או "story" (סיפורים והיסטוריה); בלי – לפי הנושא ("סיפור" → story).
 בלי thumb_path – נלקח פריים מהשנייה 2 של הסרטון הראשון (ffmpeg).
 order חסר – אחרי הפריט האחרון. פריט עם אותו id מתעדכן (המספרים שהמשתמש רשם נשמרים).

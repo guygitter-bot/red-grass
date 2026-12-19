@@ -6,9 +6,9 @@ import { COUNTS, PLATFORMS, safeStats } from '../lib/model';
 
 const LABELS = { views: 'צפיות', likes: 'לייקים', comments: 'תגובות', shares: 'שיתופים' };
 
-function Back() {
+function Back({ page }) {
   return (
-    <a href="#/" className="inline-flex items-center min-h-11 text-red2 font-semibold">
+    <a href={page ? `#/p/${page}` : '#/'} className="inline-flex items-center min-h-11 text-red2 font-semibold">
       → חזרה לרשימה
     </a>
   );
@@ -179,7 +179,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
 
   return (
     <main className="max-w-5xl mx-auto p-4 pb-28" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <Back />
+      <Back page={item.page} />
       <h1 className="text-3xl font-extrabold leading-tight mt-1">{item.title}</h1>
       <p className="text-sm text-muted mt-1.5 flex gap-2 items-center flex-wrap">
         <span className="px-2 py-0.5 rounded-full bg-line text-ink">{item.topic}</span>
