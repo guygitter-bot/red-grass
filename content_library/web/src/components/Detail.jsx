@@ -42,7 +42,7 @@ function CopyBox({ label, text }) {
 
 // טופס המספרים: ערכים כטקסט (שדה ריק = לא נרשם)
 const platformForm = (s) => {
-  const f = { posted: s.posted, time: s.time, day1: {} };
+  const f = { posted: s.posted, time: s.time, link: s.link, day1: {} };
   for (const c of COUNTS) {
     f[c] = s[c] ?? '';
     f.day1[c] = s.day1[c] ?? '';
@@ -60,7 +60,7 @@ const toForm = (s, labels) => platformsForm(s, { notes: s.notes, parts: labels.m
 // לשמירה: תאריך "עודכן" רק לרשת שמשהו בה השתנה
 const withUpdated = (f, b) => {
   const changed =
-    ['posted', 'time', ...COUNTS].some((c) => String(f[c] ?? '') !== String(b[c] ?? '')) ||
+    ['posted', 'time', 'link', ...COUNTS].some((c) => String(f[c] ?? '') !== String(b[c] ?? '')) ||
     COUNTS.some((c) => String(f.day1[c] ?? '') !== String(b.day1[c] ?? ''));
   return { ...f, updated: changed ? today() : b.updated };
 };
@@ -68,9 +68,16 @@ const withUpdated = (f, b) => {
 const inputCls = 'w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base';
 
 // השדות של רשת אחת: תאריך, שעה, ומספרים אחרי יום / אחרי שבוע
-function PlatformFields({ value, base, label, onSet, onDay }) {
+function PlatformFields({ platform, value, base, label, onSet, onDay }) {
   return (
     <>
+      {platform === 'youtube' && (
+        <label className="block mb-2">
+          <span className="text-sm">קישור לסרטון ביוטיוב</span>
+          <input type="url" dir="ltr" inputMode="url" placeholder="https://youtube.com/shorts/…" aria-label={`קישור ליוטיוב ${label}`} value={value.link ?? ''} onChange={(e) => onSet('link', e.target.value.trim())} className={`${inputCls} mt-1`} />
+          <span className="block text-xs text-muted mt-1">{base.link ? 'המספרים מתמלאים לבד כל 3 שעות ✓' : 'מדביקים פעם אחת – והמספרים יתמלאו לבד (צריך מפתח בהגדרות)'}</span>
+        </label>
+      )}
       <label className="grid grid-cols-[5.5em_1fr] gap-2 items-center mb-2">
         <span className="text-sm">תאריך עלייה</span>
         <input type="date" aria-label={`תאריך עלייה ${label}`} value={value.posted ?? ''} onChange={(e) => onSet('posted', e.target.value)} className={inputCls} />
@@ -110,7 +117,7 @@ function PartCard({ value, base, onSet, onDay }) {
           </button>
         ))}
       </div>
-      <PlatformFields value={value[p]} base={base[p]} label={value.label} onSet={(f, v) => onSet(p, f, v)} onDay={(f, v) => onDay(p, f, v)} />
+      <PlatformFields platform={p} value={value[p]} base={base[p]} label={value.label} onSet={(f, v) => onSet(p, f, v)} onDay={(f, v) => onDay(p, f, v)} />
     </div>
   );
 }
@@ -171,7 +178,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
       {PLATFORMS.map(([p, name]) => (
         <div key={p} className="bg-card border border-line rounded-2xl p-3.5">
           <h3 className="text-lg font-bold mb-2">{name}</h3>
-          <PlatformFields value={form[p]} base={base[p]} label={name} onSet={(f, v) => set(p, f, v)} onDay={(f, v) => setDay(p, f, v)} />
+          <PlatformFields platform={p} value={form[p]} base={base[p]} label={name} onSet={(f, v) => set(p, f, v)} onDay={(f, v) => setDay(p, f, v)} />
         </div>
       ))}
     </div>

@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
-import { dayViews, safePlan, safeItem, safeStats, topicAverages, totalViews } from './model.js';
+import { dayViews, safePlan, safeItem, safeStats, topicAverages, totalViews, youtubeId } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
-function fakeEnv() {
+function fakeEnv(opts = {}) {
   const map = new Map();
   const storage = {
     async get(k) {
@@ -50,7 +50,7 @@ function fakeEnv() {
   return {
     FILES,
     ALLOWED_ORIGINS: 'https://sifriyat-tochen.pages.dev,https://*.sifriyat-tochen.pages.dev',
-    LIBRARY: { idFromName: (n) => n, get: () => ({ fetch: (req) => (obj ||= new Library({ storage }, { NOW: () => 1000 })).fetch(req) }) },
+    LIBRARY: { idFromName: (n) => n, get: () => ({ fetch: (req) => (obj ||= new Library({ storage }, { NOW: () => 1000, ...opts })).fetch(req) }) },
   };
 }
 
@@ -66,8 +66,8 @@ async function upload(env, bytes, token = env.token) {
   const res = await worker.fetch(new Request('https://api/upload', { method: 'PUT', headers: { authorization: `Bearer ${token}` }, body: bytes }), env);
   return { status: res.status, data: await res.json() };
 }
-async function ownerEnv() {
-  const env = fakeEnv();
+async function ownerEnv(opts) {
+  const env = fakeEnv(opts);
   env.token = (await call(env, '/setup', { password: '1234' })).data.token;
   return env;
 }
@@ -264,4 +264,75 @@ test('לוח תכנון: נשמר בנפרד, מסונן, ונמחק עם הסר
   await call(env, '/delete', { id: 'p' });
   assert.equal((await call(env, '/get')).data.plans.p, undefined);
   assert.equal(safePlan('x').length, 0);
+});
+
+test('יוטיוב: מזהה מקישור', () => {
+  assert.equal(youtubeId('https://youtube.com/shorts/abcdefghijk?feature=share'), 'abcdefghijk');
+  assert.equal(youtubeId('https://www.youtube.com/watch?v=abcdefghijk&t=3'), 'abcdefghijk');
+  assert.equal(youtubeId('https://youtu.be/abcdefghijk'), 'abcdefghijk');
+  assert.equal(youtubeId('https://evil.com/shorts/abcdefghijk'), '');
+  assert.equal(youtubeId('https://youtube.com/shorts/short'), '');
+  // נתונים ישנים בלי קישור
+  assert.equal(safeStats({ youtube: { views: 3 } }).youtube.link, '');
+  assert.equal(safeStats({ youtube: { link: 'javascript:alert(1)' } }).youtube.link, '');
+});
+
+test('יוטיוב: מפתח רק לבעלים, מספרים מתמלאים לבד (גם בחלק של סדרה), בלי שיתופים', async () => {
+  const now = Date.parse('2026-12-20T18:00:00Z');
+  const calls = [];
+  const FETCH = async (url, init) => {
+    calls.push({ url, key: init?.headers?.['x-goog-api-key'] });
+    return new Response(
+      JSON.stringify({
+        items: [
+          { id: 'AAAAAAAAAAA', snippet: { publishedAt: '2026-12-19T16:00:00Z' }, statistics: { viewCount: '1200', likeCount: '90', commentCount: '7' } },
+          { id: 'BBBBBBBBBBB', snippet: { publishedAt: '2026-12-10T16:00:00Z' }, statistics: { viewCount: '5000', likeCount: '300' } },
+        ],
+      }),
+      { status: 200 },
+    );
+  };
+  const env = await ownerEnv({ NOW: () => now, FETCH });
+  const KEY = 'AIza' + 'x'.repeat(35);
+  await call(env, '/item', { item: { id: 's', title: 'S', videos: [] } });
+  await call(env, '/stats', {
+    id: 's',
+    stats: { youtube: { link: 'https://youtube.com/shorts/AAAAAAAAAAA' }, parts: [{ label: 'חלק 2', youtube: { link: 'https://youtu.be/BBBBBBBBBBB' } }, { label: 'חלק 3', youtube: { link: 'https://youtu.be/CCCCCCCCCCC' } }] },
+  });
+  assert.equal((await call(env, '/youtube-sync')).status, 400);
+  assert.equal((await call(env, '/youtube-key', { key: 'nope' })).status, 400);
+  const r = await call(env, '/youtube-key', { key: KEY });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.last.ok, true);
+  assert.match(r.data.last.note, /נמצאו 2/);
+  assert.match(r.data.last.note, /1 קישורים לא נמצאו/);
+  // המפתח בכותרת, לא בכתובת
+  assert.equal(calls[0].key, KEY);
+  assert.ok(!calls[0].url.includes(KEY));
+  const info = (await call(env, '/youtube-info')).data;
+  assert.equal(info.has, true);
+  assert.ok(!JSON.stringify(info).includes(KEY));
+  const s = (await call(env, '/get')).data.stats.s;
+  assert.equal(s.youtube.views, 1200);
+  assert.equal(s.youtube.day1.views, 1200);
+  assert.equal(s.youtube.shares, null);
+  assert.equal(s.youtube.posted, '2026-12-19');
+  assert.equal(s.youtube.time, '18:00');
+  const p2 = s.parts.find((p) => p.label === 'חלק 2');
+  assert.equal(p2.youtube.views, 5000);
+  // בן 10 ימים – "אחרי יום" לא מתמלא במספר מאוחר
+  assert.equal(p2.youtube.day1.views, null);
+  assert.equal(p2.youtube.comments, null);
+  // שמירה מהטופס בלי הקישור לא מוחקת אותו
+  await call(env, '/stats', { id: 's', stats: { tiktok: { views: 5 } } });
+  assert.equal((await call(env, '/get')).data.stats.s.youtube.link, 'https://youtube.com/shorts/AAAAAAAAAAA');
+  // שגיאה מגוגל – בלי כתובות
+  const bad = await ownerEnv({ NOW: () => now, FETCH: async () => new Response(JSON.stringify({ error: { message: 'API key not valid. See https://x.y/z?key=abc' } }), { status: 400 }) });
+  await call(bad, '/item', { item: { id: 's', title: 'S' } });
+  await call(bad, '/stats', { id: 's', stats: { youtube: { link: 'https://youtu.be/AAAAAAAAAAA' } } });
+  const e = (await call(bad, '/youtube-key', { key: KEY })).data.last;
+  assert.match(e.error, /API key not valid/);
+  assert.ok(!e.error.includes('http'));
+  // מחיקה
+  assert.equal((await call(env, '/youtube-key', { key: '' })).data.has, false);
 });

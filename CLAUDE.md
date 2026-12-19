@@ -462,7 +462,8 @@
 - `content_library/web` → https://sifriyat-tochen.pages.dev · `content_library/api` → Worker `sifriyat-tochen-api` (Durable Object `Library` + R2 `sifriyat-tochen-files`). עלייה: `sifriyat-tochen.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd content_library/api && npm test` · `cd content_library/web && npm test && npm run build`. טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים. המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת).
 - נעול בסיסמה (נקבעת בכניסה הראשונה). Claude נכנס עם "המפתח ל-Claude" שנשמר כ-network secret בסביבה (`request_credential`) – לא בצ'אט ולא במאגר; בלי הרשאת מחיקה.
-  הכלי: `content_library/tools/library.py add|get|check`. לפני רעיון לסרטון חדש – `get`, ולראות איזה נושא הביא יותר צפיות.
+  הכלי: `content_library/tools/library.py add|get|check`.
+- מספרים מיוטיוב אוטומטית (`api/youtube.js`, alarm כל 3 שעות): מפתח גוגל בהגדרות (רק הבעלים, לא חוזר לדפדפן, נשלח בכותרת `x-goog-api-key`) + קישור לסרטון בשדה `link` של הרשת. "אחרי יום" רק בגיל 24–48 שעות; שיתופים לא נרשמים. לפני רעיון לסרטון חדש – `get`, ולראות איזה נושא הביא יותר צפיות.
 - המאגר ציבורי: אין סרטונים, תמונות או טקסטים של המשתמש בקוד, בבדיקות או בלוגים. **למזג לבד** אחרי שהבדיקות ירוקות ולבדוק שהעלייה הצליחה.
 
 ### סרטון ביקורת – לקוח סמוי (`.claude/skills/mystery-video`)

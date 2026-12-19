@@ -2,6 +2,7 @@
 // הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
 import { ID_RE, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
+import { EVERY_MS, KEY_RE_YT, syncYoutube } from './youtube.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -38,6 +39,26 @@ export class Library {
   constructor(state, env = {}) {
     this.storage = state.storage;
     this.now = env.NOW || (() => Date.now());
+    this.fetchFn = env.FETCH || ((...a) => fetch(...a));
+  }
+
+  // בדיקת יוטיוב כל כמה שעות (alarm) – רק כשיש מפתח
+  async arm() {
+    if (!this.storage.setAlarm || !(await this.storage.get('yt:key'))) return;
+    const at = await this.storage.getAlarm?.();
+    if (!at) await this.storage.setAlarm(this.now() + 60e3);
+  }
+
+  async youtube() {
+    const r = await syncYoutube(this.storage, this.fetchFn, this.now()).catch(() => ({ error: 'תקלה בבדיקה' }));
+    await this.storage.put('yt:last', { at: this.now(), ...r });
+    return r;
+  }
+
+  async alarm() {
+    if (!(await this.storage.get('yt:key'))) return;
+    await this.youtube();
+    await this.storage.setAlarm(this.now() + EVERY_MS);
   }
 
   async auth() {
@@ -149,7 +170,36 @@ export class Library {
       // שדה ריק בטופס לא מוחק מספר שכבר נשמר (צוות ממלא אינסטגרם ופייסבוק לבד)
       const stats = keepFilled(body.stats, await this.storage.get(`stats:${id}`));
       await this.storage.put(`stats:${id}`, stats);
+      await this.arm();
       return json(200, { id, stats });
+    }
+
+    // יוטיוב: המפתח של גוגל – רק הבעלים שומר / מוחק (key ריק = מחיקה). המפתח לא חוזר לדפדפן אף פעם
+    if (path === '/youtube-key') {
+      if (role !== 'owner') return json(403, { error: 'אסור' });
+      const key = String(body.key ?? '').trim();
+      if (!key) {
+        await this.storage.delete('yt:key');
+        await this.storage.delete('yt:last');
+        return json(200, { has: false, last: null });
+      }
+      if (!KEY_RE_YT.test(key)) return json(400, { error: 'זה לא נראה כמו מפתח של גוגל (מתחיל ב-AIza)' });
+      await this.storage.put('yt:key', { key, at: this.now() });
+      const last = await this.youtube();
+      await this.arm();
+      return json(200, { has: true, at: this.now(), last: { at: this.now(), ...last } });
+    }
+
+    if (path === '/youtube-info') {
+      const saved = await this.storage.get('yt:key');
+      return json(200, { has: !!saved, at: saved?.at || 0, last: (await this.storage.get('yt:last')) || null });
+    }
+
+    // "לבדוק עכשיו"
+    if (path === '/youtube-sync') {
+      if (!(await this.storage.get('yt:key'))) return json(400, { error: 'אין מפתח של יוטיוב' });
+      const last = await this.youtube();
+      return json(200, { last: { at: this.now(), ...last } });
     }
 
     // לוח תכנון: כל רשימת המועדים של סרטון אחד (גם Claude עם המפתח – הוא מתכנן סרטון שהכין)

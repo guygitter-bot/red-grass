@@ -1,8 +1,71 @@
-// הגדרות: מצב לילה, "המפתח ל-Claude" (כדי ש-Claude יוכל להוסיף סרטונים לבד), יציאה
+// הגדרות: מצב לילה, מפתח יוטיוב (מספרים אוטומטיים), "המפתח ל-Claude" (כדי ש-Claude יוכל להוסיף סרטונים לבד), יציאה
 import { useEffect, useState } from 'react';
 import { call, forget } from '../lib/api';
 import { getTheme, setTheme } from '../lib/theme';
 import { heDate } from '../lib/format';
+
+// יוטיוב: המפתח של גוגל נשמר בשרת ולא חוזר לכאן. "לבדוק עכשיו" מראה מה נמצא
+function YoutubeKey() {
+  const [info, setInfo] = useState(null);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    call('youtube-info')
+      .then(setInfo)
+      .catch((e) => setError(e.message));
+  }, []);
+
+  const run = async (path, body) => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await call(path, body);
+      setInfo((x) => ({ ...x, ...r }));
+      setKey('');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const last = info?.last;
+  const when = last?.at ? new Date(last.at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+  return (
+    <section className="bg-card border border-line rounded-2xl p-4 mb-4">
+      <h2 className="font-bold">מספרים מיוטיוב (אוטומטי)</h2>
+      <p className="text-sm text-muted mt-1 leading-relaxed">
+        מדביקים כאן פעם אחת את המפתח של גוגל ליוטיוב. אחר כך בכל סרטון מדביקים את הקישור שלו ביוטיוב, והצפיות, הלייקים והתגובות מתמלאים לבד כל 3 שעות. את מספר השיתופים יוטיוב לא מוסר.
+      </p>
+      <p className="text-sm mt-2">{info ? (info.has ? 'יש מפתח שמור ✓' : 'עוד אין מפתח.') : ''}</p>
+      <div className="flex gap-2 mt-2 flex-wrap">
+        <input type="password" dir="ltr" autoComplete="off" placeholder="AIza…" aria-label="מפתח יוטיוב" value={key} onChange={(e) => setKey(e.target.value.trim())} className="flex-1 min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base" />
+        <button disabled={busy || !key} onClick={() => run('youtube-key', { key })} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold disabled:opacity-50">
+          {info?.has ? 'להחליף' : 'לשמור'}
+        </button>
+      </div>
+      {info?.has && (
+        <div className="flex gap-2 mt-2 flex-wrap">
+          <button disabled={busy} onClick={() => run('youtube-sync')} className="min-h-11 px-4 rounded-xl bg-line font-semibold disabled:opacity-50">
+            {busy ? 'בודק…' : 'לבדוק עכשיו'}
+          </button>
+          <button disabled={busy} onClick={() => run('youtube-key', { key: '' })} className="min-h-11 px-4 rounded-xl border border-line disabled:opacity-50">
+            למחוק את המפתח
+          </button>
+        </div>
+      )}
+      {last && (
+        <p className={`text-sm mt-2 ${last.error ? 'text-red2' : ''}`}>
+          {when && <span className="text-muted">בדיקה אחרונה {when}: </span>}
+          {last.error || last.note}
+        </p>
+      )}
+      {error && <p className="text-red2 text-sm mt-2">{error}</p>}
+    </section>
+  );
+}
 
 export default function Settings({ onLogout }) {
   const [theme, setT] = useState(getTheme());
@@ -66,6 +129,8 @@ export default function Settings({ onLogout }) {
           ))}
         </div>
       </section>
+
+      <YoutubeKey />
 
       <section className="bg-card border border-line rounded-2xl p-4 mb-4">
         <h2 className="font-bold">המפתח ל-Claude</h2>
