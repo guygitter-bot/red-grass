@@ -29,11 +29,19 @@ function fakeEnv(opts = {}) {
     async put(k, bytes, opts) {
       files.set(k, { bytes, type: opts?.httpMetadata?.contentType });
     },
+    async head(k) {
+      const f = files.get(k);
+      return f ? { size: f.bytes.length } : null;
+    },
     async get(k, opts) {
       const f = files.get(k);
       if (!f) return null;
       let bytes = f.bytes;
       let range;
+      if (Number.isFinite(opts?.range?.offset)) {
+        const part = bytes.slice(opts.range.offset, opts.range.offset + opts.range.length);
+        return { size: bytes.length, arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+      }
       const h = opts?.range?.get?.('range');
       if (h) {
         const [, a, b] = h.match(/bytes=(\d+)-(\d*)/);
@@ -52,7 +60,7 @@ function fakeEnv(opts = {}) {
   return {
     FILES,
     ALLOWED_ORIGINS: 'https://sifriyat-tochen.pages.dev,https://*.sifriyat-tochen.pages.dev',
-    LIBRARY: { idFromName: (n) => n, get: () => ({ fetch: (req) => (obj ||= new Library({ storage }, { NOW: () => 1000, ...opts })).fetch(req) }) },
+    LIBRARY: { idFromName: (n) => n, get: () => ({ fetch: (req) => (obj ||= new Library({ storage }, { NOW: () => 1000, FILES, ...opts })).fetch(req) }) },
   };
 }
 
@@ -477,4 +485,70 @@ test('טיק-טוק: חיבור חשבון, מספרים מתמלאים לבד, 
   // ניתוק
   await call(env, '/tiktok-disconnect', { page: 'haifa' });
   assert.deepEqual((await call(env, '/tiktok-info')).data.accounts, {});
+});
+
+test('טיק-טוק: שליחת סרטון כטיוטה לתיבה (בחלקים), רק אחרי חיבור עם העלאה', async () => {
+  const now = Date.parse('2026-12-21T12:00:00Z');
+  const puts = [];
+  let scope = 'user.info.basic,video.list';
+  const FETCH = async (url, init = {}) => {
+    if (url.includes('/oauth/token/')) return new Response(JSON.stringify({ access_token: 'act.1', refresh_token: 'rft.1', expires_in: 86400, open_id: 'o1', scope }));
+    if (url.includes('/user/info/')) return new Response(JSON.stringify({ data: { user: { display_name: 'FC Green Love' } } }));
+    if (url.includes('/video/list/')) return new Response(JSON.stringify({ data: { has_more: false, videos: [] }, error: { code: 'ok' } }));
+    if (url.includes('/inbox/video/init/')) {
+      const b = JSON.parse(init.body);
+      assert.equal(b.source_info.source, 'FILE_UPLOAD');
+      puts.push({ init: b.source_info });
+      return new Response(JSON.stringify({ data: { publish_id: 'v_inbox_1', upload_url: 'https://upload.tiktok.test/u?x=1' }, error: { code: 'ok' } }));
+    }
+    if (url.startsWith('https://upload.tiktok.test/')) {
+      assert.equal(init.method, 'PUT');
+      puts.push({ range: init.headers['content-range'], len: init.body.byteLength });
+      return new Response('', { status: puts.length % 3 === 0 ? 201 : 206 });
+    }
+    if (url.includes('/status/fetch/')) return new Response(JSON.stringify({ data: { status: 'SEND_TO_USER_INBOX' }, error: { code: 'ok' } }));
+    return new Response('{}', { status: 404 });
+  };
+  const env = await ownerEnv({ NOW: () => now, FETCH });
+  const big = new Uint8Array(23 * 1024 * 1024);
+  big.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0]);
+  const key = (await upload(env, big)).data.key;
+  await call(env, '/item', { item: { id: 'h', title: 'ה-3:1', page: 'haifa', videos: [{ label: 'קצר', key, file: 'a.mp4' }] } });
+  // לא מחובר
+  assert.match((await call(env, '/tiktok-draft', { id: 'h' })).data.error, /לא מחובר/);
+  await call(env, '/tiktok-app', { secret: 'S'.repeat(32), key: 'sbawtestkey123' });
+  const connect = async () => {
+    const st = new URL((await call(env, '/tiktok-connect', { page: 'haifa' })).data.url).searchParams.get('state');
+    await worker.fetch(new Request(`https://api/tiktok/callback?code=c&state=${st}`), env);
+  };
+  await connect();
+  // חיבור ישן בלי video.upload – צריך לחבר מחדש
+  assert.equal((await call(env, '/tiktok-info')).data.accounts.haifa.upload, false);
+  assert.match((await call(env, '/tiktok-draft', { id: 'h' })).data.error, /לחבר מחדש/);
+  scope = 'user.info.basic,video.list,video.upload';
+  await connect();
+  assert.equal((await call(env, '/tiktok-info')).data.accounts.haifa.upload, true);
+  const r = await call(env, '/tiktok-draft', { id: 'h', video: 0 });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.publishId, 'v_inbox_1');
+  const size = big.length;
+  assert.deepEqual(puts[0].init, { source: 'FILE_UPLOAD', video_size: size, chunk_size: 10 * 1024 * 1024, total_chunk_count: 2 });
+  assert.equal(puts[1].range, `bytes 0-${10 * 1024 * 1024 - 1}/${size}`);
+  assert.equal(puts[2].range, `bytes ${10 * 1024 * 1024}-${size - 1}/${size}`);
+  assert.equal(puts[1].len + puts[2].len, size);
+  const d = (await call(env, '/tiktok-drafts', { id: 'h' })).data.drafts;
+  assert.equal(d[0].status, 'SEND_TO_USER_INBOX');
+  // סרטון לא קיים
+  assert.equal((await call(env, '/tiktok-draft', { id: 'nope' })).status, 404);
+  // בלי כניסה – אסור
+  assert.equal((await call(env, '/tiktok-draft', { id: 'h' }, { token: 'x' })).status, 401);
+});
+
+test('טיק-טוק: חלוקה לחלקים', async () => {
+  const { chunkPlan } = await import('./tiktok.js');
+  const MB = 1024 * 1024;
+  assert.deepEqual(chunkPlan(3 * MB), { chunk: 3 * MB, count: 1 });
+  assert.deepEqual(chunkPlan(7 * MB), { chunk: 7 * MB, count: 1 });
+  assert.deepEqual(chunkPlan(12 * MB), { chunk: 10 * MB, count: 1 });
+  assert.deepEqual(chunkPlan(95 * MB), { chunk: 10 * MB, count: 9 });
 });
