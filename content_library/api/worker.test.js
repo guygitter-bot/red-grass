@@ -549,6 +549,8 @@ test('טיק-טוק: חלוקה לחלקים', async () => {
   const MB = 1024 * 1024;
   assert.deepEqual(chunkPlan(3 * MB), { chunk: 3 * MB, count: 1 });
   assert.deepEqual(chunkPlan(7 * MB), { chunk: 7 * MB, count: 1 });
-  assert.deepEqual(chunkPlan(12 * MB), { chunk: 10 * MB, count: 1 });
+  assert.deepEqual(chunkPlan(12 * MB), { chunk: 12 * MB, count: 1 });
+  assert.deepEqual(chunkPlan(20565663), { chunk: 20565663, count: 1 });
+  assert.deepEqual(chunkPlan(25 * MB), { chunk: 10 * MB, count: 2 });
   assert.deepEqual(chunkPlan(95 * MB), { chunk: 10 * MB, count: 9 });
 });
