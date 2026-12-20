@@ -29,7 +29,7 @@ jobs:
     steps:
       - name: Check the request
         env:
-          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          KEY: ${{ secrets.TSEVET_ANTHROPIC_API_KEY || secrets.ANTHROPIC_API_KEY }}
           SUB: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           [ -n "$TSEVET_TOKEN" ] || { echo "::error::Missing secret POINTS_GITHUB_TOKEN"; exit 1; }
@@ -78,7 +78,7 @@ jobs:
           fi
       - name: Claude makes the change
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.TSEVET_ANTHROPIC_API_KEY || secrets.ANTHROPIC_API_KEY }}
           # מנוי Claude של הבעלים (claude setup-token) – אם קיים, העבודה יוצאת מהמכסה של המנוי ולא מכסף ה-API
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Sonnet מבצע, Fable 5.2 יועץ (.claude/skills/fable-advisor)

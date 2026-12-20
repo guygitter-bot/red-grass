@@ -126,7 +126,7 @@ export class Market {
   }
 
   client() {
-    return this.env.AI_CLIENT || new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY });
+    return this.env.AI_CLIENT || new Anthropic({ apiKey: this.env.CLAUDE_API_KEY || this.env.ANTHROPIC_API_KEY });
   }
 
   async fetch(request) {

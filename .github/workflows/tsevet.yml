@@ -103,6 +103,8 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # מפתח נפרד לשיחות עם Claude (כדי לראות בקונסול כמה האפליקציה עולה); ANTHROPIC_API_KEY נשאר לקישורים בין האפליקציות
+          CLAUDE_API_KEY: ${{ secrets.TSEVET_ANTHROPIC_API_KEY || secrets.ANTHROPIC_API_KEY }}
           TG_CREATIVE_TOKEN: ${{ secrets.TG_CREATIVE_TOKEN }}
           TG_CAMPAIGNS_TOKEN: ${{ secrets.TG_CAMPAIGNS_TOKEN }}
           TEAM_OWNER_CODE: ${{ secrets.TEAM_OWNER_CODE }}
@@ -113,6 +115,7 @@ jobs:
           wranglerVersion: "4.146.0"
           secrets: |
             ANTHROPIC_API_KEY
+            CLAUDE_API_KEY
             TG_CREATIVE_TOKEN
             TG_CAMPAIGNS_TOKEN
             TEAM_OWNER_CODE

@@ -59,7 +59,7 @@ jobs:
         run: gh label create food-request --color 8b5cf6 --description "Food for the points agent to add" 2>/dev/null || true
       - name: Research missing foods
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.POINTS_ANTHROPIC_API_KEY || secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           ALLOWED_AUTHORS: ${{ vars.POINTS_ALLOWED_AUTHORS || github.repository_owner }}
           POINTS_MODEL: ${{ vars.POINTS_MODEL }}
