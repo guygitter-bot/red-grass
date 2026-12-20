@@ -3,7 +3,7 @@
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
 import { ID_RE, PAGES, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
 import { EVERY_MS, HANDLE_RE, KEY_RE_YT, syncYoutube } from './youtube.js';
-import { CLIENT_KEY, SECRET_RE, authorizeUrl, finishConnect, linkTiktok, syncTiktok } from './tiktok.js';
+import { CLIENT_KEY, SECRET_RE, authorizeUrl, canUpload, draftStatus, finishConnect, linkTiktok, sendDraft, syncTiktok } from './tiktok.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
@@ -294,7 +294,7 @@ export class Library {
 
     if (path === '/tiktok-info') {
       const accounts = {};
-      for (const [k, v] of await this.storage.list({ prefix: 'tt:acct:' })) accounts[k.slice(8)] = { name: v.name || '', at: v.at || 0 };
+      for (const [k, v] of await this.storage.list({ prefix: 'tt:acct:' })) accounts[k.slice(8)] = { name: v.name || '', at: v.at || 0, upload: canUpload(v) };
       return json(200, {
         app: !!(await this.storage.get('tt:app'))?.secret,
         key: (await this.storage.get('tt:app'))?.key || '',
@@ -302,6 +302,35 @@ export class Library {
         last: (await this.storage.get('tt:last')) || null,
         unmatched: (await this.storage.get('tt:unmatched')) || [],
       });
+    }
+
+    // 📤 טיוטה לטיק-טוק (הבעלים או Claude): הסרטון נכנס לתיבת ההתראות בטיק-טוק, ומפרסמים משם ידנית
+    if (path === '/tiktok-draft') {
+      const id = String(body.id ?? '');
+      const raw = ID_RE.test(id) ? await this.storage.get(`item:${id}`) : null;
+      if (!raw) return json(404, { error: 'הסרטון לא נמצא' });
+      const item = safeItem(raw);
+      const video = item.videos[Number(body.video) || 0];
+      if (!video?.key) return json(400, { error: 'אין קובץ סרטון' });
+      try {
+        const { publishId } = await sendDraft(this.storage, this.fetchFn, this.env.FILES, { page: item.page, key: video.key }, this.now());
+        const drafts = [{ id, label: video.label, page: item.page, publishId, at: this.now(), status: 'sent' }, ...((await this.storage.get('tt:drafts')) || [])].slice(0, 30);
+        await this.storage.put('tt:drafts', drafts);
+        return json(200, { ok: true, publishId });
+      } catch (e) {
+        return json(400, { error: e.message || 'השליחה נכשלה' });
+      }
+    }
+
+    // הטיוטות האחרונות + המצב שלהן בטיק-טוק
+    if (path === '/tiktok-drafts') {
+      const drafts = (await this.storage.get('tt:drafts')) || [];
+      for (const d of drafts.slice(0, 10)) {
+        if (['PUBLISH_COMPLETE', 'FAILED'].includes(d.status) || this.now() - d.at > 7 * 24 * 3600e3) continue;
+        d.status = (await draftStatus(this.storage, this.fetchFn, d, this.now()).catch(() => '')) || d.status;
+      }
+      await this.storage.put('tt:drafts', drafts);
+      return json(200, { drafts: drafts.filter((d) => !body.id || d.id === body.id) });
     }
 
     if (path === '/tiktok-sync') {

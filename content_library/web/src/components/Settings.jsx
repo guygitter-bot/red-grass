@@ -174,7 +174,13 @@ function TiktokConnect({ items, onChanged }) {
             <div key={page} className="flex gap-2 mt-2 items-center flex-wrap">
               <span className="text-sm flex-1 min-w-0">
                 {name}: {accounts[page] ? <b>מחובר ✓ {accounts[page].name}</b> : <span className="text-muted">לא מחובר</span>}
+                {accounts[page] && !accounts[page].upload && <span className="block text-xs text-muted">כדי לשלוח סרטונים כטיוטה – "לחבר מחדש" ולאשר בטיק-טוק</span>}
               </span>
+              {accounts[page] && !accounts[page].upload && (
+                <button disabled={busy} onClick={() => run('tiktok-connect', { page })} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold disabled:opacity-50">
+                  לחבר מחדש
+                </button>
+              )}
               {accounts[page] ? (
                 <button disabled={busy} onClick={() => run('tiktok-disconnect', { page })} className="min-h-11 px-4 rounded-xl border border-line disabled:opacity-50">
                   לנתק

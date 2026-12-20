@@ -1,6 +1,6 @@
 // סרטון אחד: הסרטונים, הטקסטים להעתקה, סימון AI, והמספרים בכל רשת
 import { useEffect, useState } from 'react';
-import { downloadUrl, fileUrl } from '../lib/api';
+import { call, downloadUrl, fileUrl } from '../lib/api';
 import { heDate, today } from '../lib/format';
 import { COUNTS, PLATFORMS, safeStats } from '../lib/model';
 
@@ -66,6 +66,40 @@ const withUpdated = (f, b) => {
 };
 
 const inputCls = 'w-full min-w-0 min-h-11 rounded-xl border border-line bg-page px-2.5 text-base';
+
+// 📤 שליחה לטיק-טוק כטיוטה: הסרטון נכנס לתיבת ההתראות בטיק-טוק של העמוד, ומפרסמים משם בטלפון
+function TiktokDraft({ itemId, index }) {
+  const [step, setStep] = useState('idle');
+  const [msg, setMsg] = useState('');
+  const send = async () => {
+    setStep('sending');
+    setMsg('');
+    try {
+      await call('tiktok-draft', { id: itemId, video: index });
+      setStep('done');
+    } catch (e) {
+      setStep('idle');
+      setMsg(e.message);
+    }
+  };
+  if (step === 'done') return <p className="text-sm mt-2 font-semibold">נשלח לטיק-טוק ✓ – בטיק-טוק: תיבת ההתראות ← לפתוח את הטיוטה ← להדביק את התיאור לטיק-טוק מהדף הזה ← לפרסם</p>;
+  return (
+    <div className="mt-2">
+      {step === 'confirm' ? (
+        <div className="flex gap-2 flex-wrap items-center">
+          <span className="text-sm">לשלוח כטיוטה לטיק-טוק? (לא מתפרסם עד שתאשר שם)</span>
+          <button onClick={send} className="min-h-11 px-4 rounded-xl bg-red text-white font-semibold">לשלוח</button>
+          <button onClick={() => setStep('idle')} className="min-h-11 px-4 rounded-xl border border-line">ביטול</button>
+        </div>
+      ) : (
+        <button disabled={step === 'sending'} onClick={() => setStep('confirm')} className="min-h-11 px-4 rounded-xl border border-line font-semibold disabled:opacity-50">
+          {step === 'sending' ? 'שולח לטיק-טוק…' : 'לשלוח לטיק-טוק כטיוטה'}
+        </button>
+      )}
+      {msg && <p className="text-sm text-red mt-1">{msg}</p>}
+    </div>
+  );
+}
 
 // השדות של רשת אחת: תאריך, שעה, ומספרים אחרי יום / אחרי שבוע
 function PlatformFields({ platform, value, base, label, onSet, onDay }) {
@@ -201,7 +235,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
 
       <h2 className="text-xl font-bold mt-6 mb-2.5">הסרטונים</h2>
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {item.videos.map((v) => (
+        {item.videos.map((v, i) => (
           <div key={v.key} className="bg-card border border-line rounded-2xl p-2.5">
             <video src={fileUrl(v.key)} poster={item.thumb ? fileUrl(item.thumb) : undefined} controls playsInline preload="metadata" className="w-full max-h-[70vh] rounded-xl bg-black" />
             <div className="flex items-center justify-between gap-2 mt-2 flex-wrap">
@@ -210,6 +244,7 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
                 שמירה לטלפון
               </a>
             </div>
+            <TiktokDraft itemId={item.id} index={i} />
           </div>
         ))}
         {!item.videos.length && <p className="text-muted">אין קובץ סרטון.</p>}

@@ -7,6 +7,8 @@
 //   tt:acct:<page>  -> { access, refresh, expires, refreshExpires, openId, name, at }
 //   tt:last         -> { at, ok, note } | { at, error }
 //   tt:unmatched    -> [{ vid, title, page, published }]
+//   tt:drafts       -> [{ id, label, page, publishId, at, status }]   טיוטות שנשלחו לתיבה בטיק-טוק (האחרונות)
+//   tt:draftday:<d> -> מספר הטיוטות שנשלחו היום (תקרה יומית)
 import { PAGES, safeItem, safeStats } from './model.js';
 import { norm } from './youtube.js';
 
@@ -16,7 +18,7 @@ const MAX_AGE = 7 * 24 * HOUR;
 const UNMATCHED_DAYS = 14;
 const AUTH = 'https://www.tiktok.com/v2/auth/authorize/';
 const OPEN = 'https://open.tiktokapis.com/v2';
-export const SCOPES = 'user.info.basic,user.info.stats,video.list';
+export const SCOPES = 'user.info.basic,user.info.stats,video.list,video.upload';
 export const CLIENT_KEY = 'aw448kn4b6opu1m9';
 export const SECRET_RE = /^[A-Za-z0-9_-]{16,80}$/;
 const FIELDS = 'id,title,video_description,create_time,share_url,view_count,like_count,comment_count,share_count';
@@ -119,7 +121,11 @@ const account = (data, now, old = {}) => ({
   expires: now + (num(data.expires_in) || 86400) * 1000,
   refreshExpires: data.refresh_expires_in ? now + num(data.refresh_expires_in) * 1000 : old.refreshExpires || 0,
   openId: data.open_id || old.openId || '',
+  scope: String(data.scope || old.scope || ''),
 });
+
+// החשבון אישר שליחת טיוטות? (חשבון שחובר לפני שהוספנו video.upload – צריך לחבר מחדש)
+export const canUpload = (acct) => String(acct?.scope || '').split(/[,\s]+/).includes('video.upload');
 
 // החזרה מטיק-טוק אחרי האישור: מחליפים את הקוד בטוקן ושומרים לעמוד
 export async function finishConnect(storage, fetchFn, env, { code, state }, now) {
@@ -273,4 +279,74 @@ export async function linkTiktok(storage, { vid, id, part, url }) {
   target.tiktok.link = tiktokId(url) === vid ? url : `https://www.tiktok.com/@_/video/${vid}`;
   await storage.put(`stats:${id}`, stats);
   await storage.put('tt:unmatched', ((await storage.get('tt:unmatched')) || []).filter((u) => u.vid !== vid));
+}
+
+// 📤 טיוטה לטיק-טוק: הסרטון נשלח לתיבת ההתראות של החשבון (inbox), ומשם מפרסמים בעצמם בטלפון.
+// פרסום ישיר (בלי טיוטה) דורש בדיקה של טיק-טוק – לא כאן.
+const MB = 1024 * 1024;
+export const DAILY_DRAFTS = 10;
+
+// חלוקה לחלקים: עד 10MB – חלק אחד בגודל הקובץ; אחרת חלקים של 10MB, והשארית מצטרפת לחלק האחרון
+export function chunkPlan(size) {
+  const chunk = Math.min(size, 10 * MB);
+  return { chunk, count: Math.max(1, Math.floor(size / chunk)) };
+}
+
+async function openJson(fetchFn, access, path, body) {
+  let res;
+  try {
+    res = await fetchFn(`${OPEN}${path}`, { method: 'POST', headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json; charset=UTF-8' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error('אין חיבור לטיק-טוק כרגע');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || (data.error?.code && data.error.code !== 'ok')) {
+    const code = String(data.error?.code || '');
+    if (/scope/i.test(code)) throw new Error('צריך לחבר מחדש את טיק-טוק בהגדרות (לאשר גם העלאת סרטונים)');
+    if (/spam_risk_too_many_pending/i.test(code)) throw new Error('יש יותר מדי טיוטות שמחכות בטיק-טוק – לפרסם או למחוק אותן קודם');
+    throw new Error(`טיק-טוק: ${clean(data.error?.message || code) || res.status}`);
+  }
+  return data.data || {};
+}
+
+// שליחת סרטון מהספרייה (R2) כטיוטה לחשבון של העמוד. מחזיר { publishId }
+export async function sendDraft(storage, fetchFn, files, { page, key }, now) {
+  const acct = await storage.get(`tt:acct:${page}`);
+  if (!acct) throw new Error('החשבון של העמוד הזה לא מחובר לטיק-טוק');
+  if (!canUpload(acct)) throw new Error('צריך לחבר מחדש את טיק-טוק בהגדרות (לאשר גם העלאת סרטונים)');
+  const day = new Date(now + 2 * HOUR).toISOString().slice(0, 10);
+  const used = (await storage.get(`tt:draftday:${day}`)) || 0;
+  if (used >= DAILY_DRAFTS) throw new Error(`הגענו ל-${DAILY_DRAFTS} טיוטות היום – אפשר שוב מחר`);
+  if (!files) throw new Error('אין גישה לקבצים');
+  const head = await files.head(key);
+  if (!head?.size) throw new Error('קובץ הסרטון לא נמצא');
+  const size = head.size;
+  const access = await token(storage, fetchFn, page, now);
+  const { chunk, count } = chunkPlan(size);
+  const init = await openJson(fetchFn, access, '/post/publish/inbox/video/init/', { source_info: { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunk, total_chunk_count: count } });
+  if (!init.publish_id || !/^https:\/\//.test(String(init.upload_url || ''))) throw new Error('טיק-טוק לא החזיר כתובת העלאה');
+  for (let i = 0; i < count; i++) {
+    const start = i * chunk;
+    const end = i === count - 1 ? size - 1 : start + chunk - 1;
+    const obj = await files.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!obj) throw new Error('קובץ הסרטון לא נמצא');
+    const buf = await obj.arrayBuffer();
+    let res;
+    try {
+      res = await fetchFn(init.upload_url, { method: 'PUT', headers: { 'content-type': 'video/mp4', 'content-length': String(buf.byteLength), 'content-range': `bytes ${start}-${end}/${size}` }, body: buf });
+    } catch {
+      throw new Error('ההעלאה לטיק-טוק נקטעה – לנסות שוב');
+    }
+    if (![200, 201, 206].includes(res.status)) throw new Error(`ההעלאה לטיק-טוק נכשלה (${res.status})`);
+  }
+  await storage.put(`tt:draftday:${day}`, used + 1);
+  return { publishId: String(init.publish_id) };
+}
+
+// מצב טיוטה בטיק-טוק: SEND_TO_USER_INBOX = מחכה בתיבה; PUBLISH_COMPLETE = פורסם; FAILED
+export async function draftStatus(storage, fetchFn, { page, publishId }, now) {
+  const access = await token(storage, fetchFn, page, now);
+  if (!access) return '';
+  const data = await openJson(fetchFn, access, '/post/publish/status/fetch/', { publish_id: publishId });
+  return String(data.status || '');
 }
