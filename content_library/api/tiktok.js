@@ -286,10 +286,12 @@ export async function linkTiktok(storage, { vid, id, part, url }) {
 const MB = 1024 * 1024;
 export const DAILY_DRAFTS = 10;
 
-// חלוקה לחלקים: עד 10MB – חלק אחד בגודל הקובץ; אחרת חלקים של 10MB, והשארית מצטרפת לחלק האחרון
+// חלוקה לחלקים: עד 20MB – חלק אחד בגודל הקובץ (בחלק אחד טיק-טוק דורש chunk_size = גודל הקובץ);
+// אחרת חלקים של 10MB, והשארית מצטרפת לחלק האחרון
 export function chunkPlan(size) {
-  const chunk = Math.min(size, 10 * MB);
-  return { chunk, count: Math.max(1, Math.floor(size / chunk)) };
+  if (size < 20 * MB) return { chunk: size, count: 1 };
+  const chunk = 10 * MB;
+  return { chunk, count: Math.floor(size / chunk) };
 }
 
 async function openJson(fetchFn, access, path, body) {
