@@ -8,6 +8,12 @@
   python3 library.py plan <id>             # המועדים הנוכחיים של הסרטון
   python3 library.py draft <id> [n]        # לשלוח את הסרטון (מספר n, מ-0) כטיוטה לטיק-טוק של העמוד
 
+בנק תמונות (צילומים אמיתיים שהמשתמש מעלה, לכל עמוד):
+  python3 library.py photos [page]                         # רשימת התמונות (JSON: id, page, name, kind, key, w, h), חדשות קודם
+  python3 library.py photo <id|שם> <dest_dir> [page]       # מוריד תמונה לתיקייה ומדפיס את הנתיב (לפי id, אחרת שם שמכיל את הטקסט)
+  python3 library.py photo-add <file> <שם> <kind> <page>  # מעלה תמונה (jpg/png/webp, עד 8MB)
+  kind: player / coach / stadium / crest / fans / moment / other · page: united / haifa
+
 plan.json – רשימת מועדים: [{"video": "חלק 1", "platforms": ["tiktok"], "date": "2026-12-18", "time": "21:00", "note": "..."}]
   (platforms: tiktok / instagram / youtube / facebook. המשתמש משנה מהלוח – לקרוא לפני שמחליפים, כדי לא לדרוס שינוי שלו)
 
@@ -30,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = os.environ.get('SIFRIYA_API', 'https://sifriyat-tochen-api.guygitter.workers.dev')
@@ -100,6 +107,46 @@ def draft(item_id, video='0'):
     print(f"נשלח לטיק-טוק כטיוטה: {item_id} ({r['publishId']})")
 
 
+def photos(page=''):
+    body = {'page': page} if page else {}
+    keep = ('id', 'page', 'name', 'kind', 'key', 'w', 'h')
+    return [{k: p.get(k) for k in keep} for p in request('POST', '/photos', body)['photos']]
+
+
+def photo_list(page=''):
+    print(json.dumps(photos(page), ensure_ascii=False, indent=1))
+
+
+def photo_get(query, dest, page=''):
+    # לפי id מדויק; אחרת השם שמכיל את הטקסט (בלי רגישות לאותיות) – הראשונה (החדשה ביותר)
+    found = photos(page)
+    q = query.strip().lower()
+    hit = next((p for p in found if p['id'] == query), None) or next((p for p in found if q and q in (p['name'] or '').lower()), None)
+    if not hit:
+        sys.exit(f'אין תמונה בשם "{query}" בבנק התמונות')
+    req = urllib.request.Request(f"{API}/file/{hit['key']}", headers={'user-agent': 'sifriyat-tochen-tool/1.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read()
+    except urllib.error.URLError as e:
+        sys.exit(f'ההורדה נכשלה ({e})')
+    os.makedirs(dest, exist_ok=True)
+    out = os.path.join(dest, f"{hit['id']}.{hit['key'].rsplit('.', 1)[-1]}")
+    with open(out, 'wb') as f:
+        f.write(data)
+    print(out)
+
+
+def photo_add(path, name, kind, page):
+    with open(path, 'rb') as f:
+        data = f.read()
+    if len(data) > 8 * 1024 * 1024:
+        sys.exit(f'{path}: גדול מ-8MB')
+    q = urllib.parse.urlencode({'page': page, 'name': name, 'kind': kind})
+    r = request('PUT', f'/photo-upload?{q}', data, 'application/octet-stream')['photo']
+    print(f"נשמרה תמונה: {r['id']} ({r['name']}, {r['kind']}, {r['page']})")
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'add' and len(sys.argv) == 3:
@@ -108,6 +155,12 @@ def main():
         plan(*sys.argv[2:])
     elif cmd == 'draft' and len(sys.argv) in (3, 4):
         draft(*sys.argv[2:])
+    elif cmd == 'photos' and len(sys.argv) in (2, 3):
+        photo_list(*sys.argv[2:])
+    elif cmd == 'photo' and len(sys.argv) in (4, 5):
+        photo_get(*sys.argv[2:])
+    elif cmd == 'photo-add' and len(sys.argv) == 6:
+        photo_add(*sys.argv[2:])
     elif cmd == 'get':
         print(json.dumps(request('POST', '/get', {}), ensure_ascii=False, indent=1))
     elif cmd == 'check':

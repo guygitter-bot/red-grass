@@ -29,7 +29,7 @@ export const PAGES = [['united', 'מנצ׳סטר יונייטד'], ['haifa', 'מ
 export const COUNTS = ['views', 'likes', 'comments', 'shares'];
 
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-export const KEY_RE = /^[vt]\/[0-9a-f]{32}\.(mp4|jpg|png|webp)$/;
+export const KEY_RE = /^[vtp]\/[0-9a-f]{32}\.(mp4|jpg|png|webp)$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
@@ -199,4 +199,36 @@ export function safePlan(raw) {
     .filter((e) => e.date && e.platforms.length)
     .map((e, i) => ({ ...e, key: e.key || `e${i}${e.date.replace(/-/g, '')}` }))
     .slice(0, 40);
+}
+
+// ---- בנק תמונות: צילומים אמיתיים (שחקנים, מאמן, אצטדיון...) שהמשתמש מעלה, ו-Claude מוריד לפי שם לסרטונים ----
+// { id, page, name, kind, key (p/<אקראי>.jpg|png|webp), w, h, created }
+export const PHOTO_KINDS = [
+  ['player', 'שחקן'],
+  ['coach', 'מאמן'],
+  ['stadium', 'אצטדיון'],
+  ['crest', 'סמל'],
+  ['fans', 'אוהדים'],
+  ['moment', 'רגע ממשחק'],
+  ['other', 'אחר'],
+];
+export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const dim = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 && n <= 20000 ? n : 0;
+};
+
+// תמונה תקינה (גם רשומה ישנה / חסרת שדות)
+export function safePhoto(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  return {
+    id: /^[0-9a-f]{8,32}$/.test(String(r.id ?? '')) ? String(r.id) : '',
+    page: PAGES.some(([p]) => p === r.page) ? r.page : 'united',
+    name: str(r.name, 80),
+    kind: PHOTO_KINDS.some(([k]) => k === r.kind) ? r.kind : 'other',
+    key: key(r.key),
+    w: dim(r.w),
+    h: dim(r.h),
+    created: Number.isFinite(Number(r.created)) ? Number(r.created) : 0,
+  };
 }

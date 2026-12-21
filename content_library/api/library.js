@@ -1,7 +1,7 @@
 // Durable Object אחד לכל הספרייה: פריטים (item:<id>), מספרים (stats:<id>), סיסמה, כניסות ו"המפתח ל-Claude".
 // הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
-import { ID_RE, PAGES, keepFilled, patchStats, safeItem, safeStats, safePlan } from './model.js';
+import { ID_RE, PAGES, PHOTO_KINDS, keepFilled, safePhoto, patchStats, safeItem, safeStats, safePlan } from './model.js';
 import { EVERY_MS, HANDLE_RE, KEY_RE_YT, syncYoutube } from './youtube.js';
 import { CLIENT_KEY, SECRET_RE, authorizeUrl, canUpload, draftStatus, finishConnect, linkTiktok, sendDraft, syncTiktok } from './tiktok.js';
 
@@ -367,6 +367,42 @@ export class Library {
     }
 
     // מחיקה – רק הבעלים
+    // ---- בנק תמונות (photo:<id>). הבעלים ו-Claude מעלים ומעדכנים; מחיקה רק לבעלים ----
+    // /photo-add מגיע מ-worker.js אחרי שהקובץ כבר בדלי (PUT /photo-upload)
+    if (path === '/photo-add') {
+      const photo = safePhoto({ ...body.photo, id: newSecret(8), created: this.now() });
+      if (!photo.key) return json(400, { error: 'קובץ לא תקין' });
+      await this.storage.put(`photo:${photo.id}`, photo);
+      return json(200, { photo });
+    }
+
+    if (path === '/photos') {
+      const page = String(body.page ?? '');
+      const photos = [...(await this.storage.list({ prefix: 'photo:' })).values()]
+        .map(safePhoto)
+        .filter((p) => p.id && (!page || p.page === page))
+        .sort((a, b) => b.created - a.created);
+      return json(200, { photos });
+    }
+
+    if (path === '/photo-update') {
+      const id = String(body.id ?? '');
+      const old = await this.storage.get(`photo:${id}`);
+      if (!old) return json(404, { error: 'התמונה לא נמצאה' });
+      const photo = safePhoto({ ...old, name: body.name ?? old.name, kind: PHOTO_KINDS.some(([k]) => k === body.kind) ? body.kind : old.kind });
+      await this.storage.put(`photo:${id}`, photo);
+      return json(200, { photo });
+    }
+
+    if (path === '/photo-delete') {
+      if (role !== 'owner') return json(403, { error: 'רק הבעלים מוחק' });
+      const id = String(body.id ?? '');
+      const old = await this.storage.get(`photo:${id}`);
+      if (!old) return json(404, { error: 'התמונה לא נמצאה' });
+      await this.storage.delete(`photo:${id}`);
+      return json(200, { removed: [safePhoto(old).key].filter(Boolean) });
+    }
+
     if (path === '/delete') {
       if (role !== 'owner') return json(403, { error: 'רק הבעלים מוחק' });
       const id = String(body.id ?? '');
