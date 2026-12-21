@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { deps } from './worker.js';
 import { hashPassword } from './accounts.js';
-import { runBackup } from './backup.js';
+import { runBackup, putWithRetry } from './backup.js';
 import { fakeEnv } from './fake-env.js';
 import { RECIPE_TOOL } from './extract.js';
 import { RecipeBook } from './store.js';
@@ -1116,6 +1116,15 @@ function fakeBucket() {
     },
   };
 }
+
+test('backup put retries a transient R2 error', async () => {
+  let n = 0;
+  const bucket = { put: async () => { if (++n < 3) throw new Error('put: internal error (10001)'); return 'ok'; } };
+  assert.equal(await putWithRetry(bucket, 'k', 'v'), 'ok');
+  assert.equal(n, 3);
+  const bad = { put: async () => { throw new Error('boom'); } };
+  await assert.rejects(putWithRetry(bad, 'k', 'v'), /boom/);
+});
 
 test('nightly backup to R2: every book and its images; the owner restores a book; old days are pruned', async () => {
   env.BACKUPS = fakeBucket();
