@@ -6,6 +6,7 @@ import { PAGES, isPosted, totalViews } from '../lib/model';
 export default function Header({ lib, page = 'united', wide = false }) {
   const name = PAGES.find(([p]) => p === page)?.[1] || '';
   const onPlan = location.hash.startsWith(`#/p/${page}/plan`);
+  const onPhotos = location.hash.startsWith(`#/p/${page}/photos`);
   const posted = lib.items.filter((i) => isPosted(lib.stats[i.id])).length;
   const views = lib.items.reduce((a, i) => a + totalViews(lib.stats[i.id]), 0);
   const kpi = [
@@ -28,10 +29,11 @@ export default function Header({ lib, page = 'united', wide = false }) {
             <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </a>
         </div>
-        <nav className="flex gap-2 mt-4" aria-label="מסכים">
+        <nav className="flex flex-wrap gap-2 mt-4" aria-label="מסכים">
           {[
-            [`#/p/${page}`, 'ספרייה', !onPlan],
+            [`#/p/${page}`, 'ספרייה', !onPlan && !onPhotos],
             [`#/p/${page}/plan`, 'לוח תכנון', onPlan],
+            [`#/p/${page}/photos`, 'בנק תמונות', onPhotos],
           ].map(([href, label, on]) => (
             <a key={href} href={href} aria-current={on ? 'page' : undefined} className={`min-h-11 px-4 rounded-full inline-flex items-center font-bold ${on ? 'bg-white text-red2' : 'bg-black/15'}`}>
               {label}

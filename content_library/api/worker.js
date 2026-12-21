@@ -19,10 +19,11 @@
 //   POST /team/stats {id, platform, phase, counts, posted, time}  -> מ"צוות" בלבד: כותרת x-team-link = TEAM_LINK (סוד)
 //   POST /logout
 //   PUT  /upload?type=mp4|jpg|png|webp  (גוף = הקובץ) -> {key}
+//   PUT  /photo-upload?page&name&kind&w&h (גוף = JPG/PNG/WEBP עד 8MB) -> {photo}   POST /photos {page?} · /photo-update {id, name, kind} · /photo-delete {id} (רק הבעלים) – בנק תמונות
 //   GET  /file/<key>[?dl=<שם>]      -> הקובץ (עם Range לנגן). המפתח אקראי וארוך – מי שאין לו אותו לא יכול לנחש.
 // מהדפדפן מקבלים רק מהאתר של האפליקציה; בלי origin (Claude) – רק עם מפתח.
 import { Library } from './library.js';
-import { KEY_RE } from './model.js';
+import { KEY_RE, MAX_PHOTO_BYTES, PAGES, PHOTO_KINDS } from './model.js';
 import { newSecret, safeEqual } from './library.js';
 
 export { Library };
@@ -30,7 +31,7 @@ export { Library };
 const MAX_BODY_BYTES = 64 * 1024;
 // מגבלת Workers היא 100MB לבקשה
 export const MAX_FILE_BYTES = 95 * 1024 * 1024;
-const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync', '/youtube-channel', '/youtube-link', '/tiktok-app', '/tiktok-connect', '/tiktok-disconnect', '/tiktok-info', '/tiktok-sync', '/tiktok-link', '/tiktok-draft', '/tiktok-drafts'];
+const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync', '/youtube-channel', '/youtube-link', '/tiktok-app', '/tiktok-connect', '/tiktok-disconnect', '/tiktok-info', '/tiktok-sync', '/tiktok-link', '/tiktok-draft', '/tiktok-drafts', '/photos', '/photo-update', '/photo-delete'];
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 // כתובת מותרת? (* בהגדרה = כל רצף אותיות)
@@ -141,6 +142,28 @@ export default {
       const key = `${ext === 'mp4' ? 'v' : 't'}/${newSecret(16)}.${ext}`;
       await env.FILES.put(key, bytes, { httpMetadata: { contentType: TYPES[ext] } });
       return reply(200, { key, size: bytes.byteLength });
+    }
+
+    // בנק תמונות: תמונה לדלי (p/…) + רשומה. עד 8MB, רק JPG / PNG / WEBP (לפי התוכן)
+    if (request.method === 'PUT' && pathname === '/photo-upload') {
+      const who = await ask(env, '/whoami', {}, authorization);
+      if (who.status !== 200) return reply(who.status, who.data);
+      if (!env.FILES) return reply(503, { error: 'אין דלי קבצים' });
+      const q = url.searchParams;
+      const page = q.get('page') || '';
+      const kind = q.get('kind') || 'other';
+      if (!PAGES.some(([p]) => p === page)) return reply(400, { error: 'עמוד לא מוכר' });
+      if (!PHOTO_KINDS.some(([k]) => k === kind)) return reply(400, { error: 'סוג לא מוכר' });
+      if (Number(request.headers.get('content-length') || 0) > MAX_PHOTO_BYTES) return reply(413, { error: 'התמונה גדולה מ-8MB' });
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.byteLength > MAX_PHOTO_BYTES) return reply(413, { error: 'התמונה גדולה מ-8MB' });
+      const ext = sniff(bytes);
+      if (!['jpg', 'png', 'webp'].includes(ext)) return reply(400, { error: 'צריך JPG, PNG או WEBP' });
+      const key = `p/${newSecret(16)}.${ext}`;
+      await env.FILES.put(key, bytes, { httpMetadata: { contentType: TYPES[ext] } });
+      const res = await ask(env, '/photo-add', { photo: { page, kind, name: q.get('name') || '', w: q.get('w'), h: q.get('h'), key } }, authorization);
+      if (res.status !== 200) await env.FILES.delete([key]);
+      return reply(res.status, res.data);
     }
 
     // "צוות" ממלא את המספרים של אינסטגרם ופייסבוק לבד (tsevet/api/stats.js). הסוד נגזר במשותף ב-workflow

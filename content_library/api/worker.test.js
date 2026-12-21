@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
 import { itemTitles, norm, similar } from './youtube.js';
 import { captionScore, itemCaptions, tiktokId } from './tiktok.js';
-import { dayViews, safePlan, safeItem, safeStats, topicAverages, totalViews, youtubeId } from './model.js';
+import { dayViews, safePhoto, safePlan, safeItem, safeStats, topicAverages, totalViews, youtubeId } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
 function fakeEnv(opts = {}) {
@@ -553,4 +553,68 @@ test('טיק-טוק: חלוקה לחלקים', async () => {
   assert.deepEqual(chunkPlan(20565663), { chunk: 20565663, count: 1 });
   assert.deepEqual(chunkPlan(25 * MB), { chunk: 10 * MB, count: 2 });
   assert.deepEqual(chunkPlan(95 * MB), { chunk: 10 * MB, count: 9 });
+});
+
+// ---- בנק תמונות ----
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+async function photoUp(env, bytes, params, token = env.token) {
+  const q = new URLSearchParams(params).toString();
+  const res = await worker.fetch(new Request(`https://api/photo-upload?${q}`, { method: 'PUT', headers: { authorization: `Bearer ${token}` }, body: bytes }), env);
+  return { status: res.status, data: await res.json() };
+}
+
+test('בנק תמונות: העלאה, רשימה לפי עמוד ועדכון', async () => {
+  const env = await ownerEnv();
+  const claudeKey = (await call(env, '/claude-key')).data.key;
+  const a = await photoUp(env, JPG, { page: 'united', name: 'שחקן א', kind: 'player', w: '800', h: '600' });
+  assert.equal(a.status, 200);
+  assert.match(a.data.photo.key, /^p\/[0-9a-f]{32}\.jpg$/);
+  assert.equal(a.data.photo.w, 800);
+  assert.ok(env.FILES.files.has(a.data.photo.key));
+  // Claude יכול להעלות
+  const b = await photoUp(env, PNG, { page: 'haifa', name: 'אצטדיון', kind: 'stadium' }, claudeKey);
+  assert.equal(b.status, 200);
+  assert.match(b.data.photo.key, /\.png$/);
+  assert.equal((await call(env, '/photos')).data.photos.length, 2);
+  const haifa = (await call(env, '/photos', { page: 'haifa' })).data.photos;
+  assert.deepEqual(haifa.map((p) => p.name), ['אצטדיון']);
+  // עדכון שם וסוג (גם Claude); סוג לא מוכר לא משנה
+  const up = await call(env, '/photo-update', { id: a.data.photo.id, name: 'שם חדש', kind: 'coach' }, { origin: null, token: claudeKey });
+  assert.equal(up.data.photo.name, 'שם חדש');
+  assert.equal(up.data.photo.kind, 'coach');
+  assert.equal((await call(env, '/photo-update', { id: a.data.photo.id, kind: 'nope' })).data.photo.kind, 'coach');
+  assert.equal((await call(env, '/photo-update', { id: 'ffffffff' })).status, 404);
+  // הקובץ מוגש
+  const file = await worker.fetch(new Request(`https://api/file/${a.data.photo.key}`), env);
+  assert.equal(file.status, 200);
+});
+
+test('בנק תמונות: Claude לא מוחק, הבעלים מוחק (והקובץ יוצא מהדלי)', async () => {
+  const env = await ownerEnv();
+  const claudeKey = (await call(env, '/claude-key')).data.key;
+  const { photo } = (await photoUp(env, JPG, { page: 'united', name: 'x', kind: 'fans' })).data;
+  assert.equal((await call(env, '/photo-delete', { id: photo.id }, { origin: null, token: claudeKey })).status, 403);
+  assert.equal((await call(env, '/photos')).data.photos.length, 1);
+  assert.equal((await call(env, '/photo-delete', { id: photo.id })).status, 200);
+  assert.equal((await call(env, '/photos')).data.photos.length, 0);
+  assert.equal(env.FILES.files.has(photo.key), false);
+  assert.equal((await call(env, '/photo-delete', { id: photo.id })).status, 404);
+});
+
+test('בנק תמונות: סוג קובץ, גודל, עמוד וסיסמה', async () => {
+  const env = await ownerEnv();
+  assert.equal((await photoUp(env, MP4, { page: 'united', kind: 'player' })).status, 400);
+  assert.equal((await photoUp(env, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]), { page: 'united', kind: 'player' })).status, 400);
+  const big = new Uint8Array(8 * 1024 * 1024 + 1);
+  big.set([0xff, 0xd8, 0xff]);
+  assert.equal((await photoUp(env, big, { page: 'united', kind: 'player' })).status, 413);
+  assert.equal((await photoUp(env, JPG, { page: 'nowhere', kind: 'player' })).status, 400);
+  assert.equal((await photoUp(env, JPG, { page: 'united', kind: 'nope' })).status, 400);
+  assert.equal((await photoUp(env, JPG, { page: 'united', kind: 'player' }, 'bad')).status, 401);
+  assert.equal(env.FILES.files.size, 0);
+});
+
+test('safePhoto: רשומה חסרה מקבלת ברירות מחדל', () => {
+  assert.deepEqual(safePhoto({ id: 'abcdef12', name: ' x ' }), { id: 'abcdef12', page: 'united', name: 'x', kind: 'other', key: '', w: 0, h: 0, created: 0 });
+  assert.equal(safePhoto(null).id, '');
 });

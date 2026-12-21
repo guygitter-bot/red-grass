@@ -1,4 +1,4 @@
-// ספריית תוכן: בית עם שני עמודים (#/), רשימה לפי נושאים (#/p/<עמוד>), לוח תכנון (#/p/<עמוד>/plan), סרטון אחד (#/v/<id>), הגדרות (#/settings). בלי כניסה – מסך סיסמה.
+// ספריית תוכן: בית עם שני עמודים (#/), רשימה לפי נושאים (#/p/<עמוד>), לוח תכנון (#/p/<עמוד>/plan), בנק תמונות (#/p/<עמוד>/photos), סרטון אחד (#/v/<id>), הגדרות (#/settings). בלי כניסה – מסך סיסמה.
 import { useCallback, useEffect, useState } from 'react';
 import { AuthError, cached, call, hasToken, safeLibrary } from './lib/api';
 import Login from './components/Login';
@@ -6,6 +6,7 @@ import Library from './components/Library';
 import Detail from './components/Detail';
 import Settings from './components/Settings';
 import Plan from './components/Plan';
+import Photos from './components/Photos';
 import Home from './components/Home';
 import { PAGES } from './lib/model';
 
@@ -15,8 +16,8 @@ const route = () => {
   if (h === 'settings') return { view: 'settings' };
   // קישור ישן #/plan = הלוח של יונייטד
   if (h === 'plan') return { view: 'plan', page: 'united' };
-  const m = h.match(/^p\/([a-z]+)(\/plan)?\/?$/);
-  if (m && PAGES.some(([p]) => p === m[1])) return { view: m[2] ? 'plan' : 'list', page: m[1] };
+  const m = h.match(/^p\/([a-z]+)(\/plan|\/photos)?\/?$/);
+  if (m && PAGES.some(([p]) => p === m[1])) return { view: m[2] === '/plan' ? 'plan' : m[2] === '/photos' ? 'photos' : 'list', page: m[1] };
   return { view: 'home' };
 };
 
@@ -97,6 +98,7 @@ export default function App() {
   if (where.view === 'home') return <Home lib={lib} loading={loading} error={error} onRetry={load} />;
   // לכל עמוד ספרייה מסוננת: הספירות, הממוצעים ו"מה עובד" רק של העמוד
   const pageLib = { ...lib, items: lib.items.filter((i) => i.page === where.page) };
+  if (where.view === 'photos') return <Photos lib={pageLib} page={where.page} onLogout={() => setAuthed(false)} />;
   if (where.view === 'plan') return <Plan lib={pageLib} page={where.page} error={error} onRetry={load} onSavePlan={savePlan} />;
   return <Library lib={pageLib} page={where.page} loading={loading} error={error} onRetry={load} />;
 }

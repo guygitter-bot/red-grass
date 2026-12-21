@@ -75,3 +75,22 @@ export const forget = () => {
   write(TOKEN_KEY, '');
   write(CACHE_KEY, '');
 };
+
+// בנק תמונות: תמונה אחת (Blob של JPEG) + פרטיה. מחזיר את הרשומה שנשמרה
+export async function uploadPhoto(blob, { page, name, kind, w, h }) {
+  const token = read(TOKEN_KEY);
+  const q = new URLSearchParams({ page, name, kind, w: String(w), h: String(h) });
+  let res;
+  try {
+    res = await fetch(`${API}/photo-upload?${q}`, { method: 'PUT', headers: token ? { authorization: `Bearer ${token}` } : {}, body: blob });
+  } catch {
+    throw new Error('אין חיבור לשרת');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    write(TOKEN_KEY, '');
+    throw new AuthError(data.error || 'צריך להיכנס');
+  }
+  if (!res.ok) throw new Error(data.error || 'ההעלאה נכשלה');
+  return data.photo;
+}
