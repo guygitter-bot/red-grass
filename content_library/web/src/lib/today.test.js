@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partText, resolvePlatform, splitTitle, textsFor, todayTasks } from './today';
+import { copyGroups, partText, resolvePlatform, splitTitle, textsFor, todayTasks } from './today';
 
 const item = (o = {}) => ({ id: 'a', title: 'A', videos: [{ label: 'קצר', key: 'k' }], texts: [], ...o });
 const e = (o = {}) => ({ key: 'aaaa', video: '', platforms: ['tiktok', 'youtube'], date: '2026-12-22', time: '19:00', done: false, note: '', ...o });
@@ -43,5 +43,27 @@ describe('מסך היום', () => {
     const i = item({ videos: [{ label: 'קצר לאורך' }, { label: 'ארוך ליוטיוב' }], texts: [{ label: 'יוטיוב – כותרת ותיאור', text: 'Title: Long\n\nDescription:\nLD' }, { label: 'רילס / טיקטוק / שורטס', text: 'short text' }] });
     expect(textsFor(i, e({ video: 'קצר לאורך' }), 'youtube')).toEqual([{ label: 'תיאור', text: 'short text' }]);
     expect(textsFor(i, e({ video: 'ארוך ליוטיוב' }), 'youtube')[0].text).toBe('Long');
+  });
+  it('דף הסרטון: כותרת, תיאור ותגובה – כל אחד בתיבה משלו', () => {
+    const g = copyGroups([{ label: 'טיקטוק / אינסטגרם', text: 'cap' }, { label: 'יוטיוב', text: 'כותרת: T\n\nתיאור:\nD' }, { label: 'תגובה ראשונה (להצמיד)', text: 'c?' }]);
+    expect(g).toEqual([
+      { name: 'טיק-טוק / אינסטגרם', boxes: [{ label: 'תיאור', text: 'cap' }] },
+      { name: 'יוטיוב', boxes: [{ label: 'כותרת', text: 'T' }, { label: 'תיאור', text: 'D' }] },
+      { name: 'תגובה ראשונה', boxes: [{ label: 'תגובה ראשונה', text: 'c?' }] },
+    ]);
+    // תוויות ישנות: כותרת ותיאור כבר בשני טקסטים
+    expect(copyGroups([{ label: 'כותרת ליוטיוב', text: 'T' }, { label: 'תיאור ליוטיוב', text: 'D' }])[0].boxes.map((b) => b.label)).toEqual(['כותרת', 'תיאור']);
+    // תווית לא מוכרת – עדיין מוצגת
+    expect(copyGroups([{ label: 'אחר', text: 'x' }])).toEqual([{ name: 'אחר', boxes: [{ label: 'תיאור', text: 'x' }] }]);
+  });
+  it('דף הסרטון: סדרה מחולקת לפי חלק, וההוראות בנפרד בסוף', () => {
+    const g = copyGroups([{ label: 'כיתובים לכל החלקים', text: 'inside\n\nPart 1/2\nA\n\nPart 2/2\nB' }, { label: 'יוטיוב שורטס – כותרות', text: 'Part 1/2\nTitle: T1\nDescription:\nD1\n\nPart 2/2\nTitle: T2\nDescription:\nD2' }]);
+    expect(g.map((x) => [x.name, x.boxes.map((b) => b.text)])).toEqual([
+      ['חלק 1 · טיק-טוק', ['A']],
+      ['חלק 1 · יוטיוב', ['T1', 'D1']],
+      ['חלק 2 · טיק-טוק', ['B']],
+      ['חלק 2 · יוטיוב', ['T2', 'D2']],
+      ['הערות פנימיות – לא להעתיק לפוסט', ['inside']],
+    ]);
   });
 });
