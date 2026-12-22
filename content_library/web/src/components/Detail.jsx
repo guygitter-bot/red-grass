@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { call, downloadUrl, fileUrl } from '../lib/api';
 import { heDate, today } from '../lib/format';
 import { COUNTS, PLATFORMS, safeStats } from '../lib/model';
+import { copyGroups } from '../lib/today';
+import CopyBox from './CopyBox';
 
 const LABELS = { views: 'צפיות', likes: 'לייקים', comments: 'תגובות', shares: 'שיתופים' };
 
@@ -11,32 +13,6 @@ function Back({ page }) {
     <a href={page ? `#/p/${page}` : '#/'} className="inline-flex items-center min-h-11 text-red2 font-semibold">
       → חזרה לרשימה
     </a>
-  );
-}
-
-function CopyBox({ label, text }) {
-  const [done, setDone] = useState('');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setDone('הועתק ✓');
-    } catch {
-      setDone('לסמן ולהעתיק ידנית');
-    }
-    setTimeout(() => setDone(''), 2000);
-  };
-  return (
-    <div className="bg-card border border-line rounded-2xl p-3 mb-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <b>{label}</b>
-        <button onClick={copy} className="min-h-11 px-4 rounded-xl bg-line font-semibold">
-          {done || 'העתקה'}
-        </button>
-      </div>
-      <pre dir="ltr" className="whitespace-pre-wrap break-words mt-2 text-[15px] leading-relaxed text-left font-[inherit]" style={{ unicodeBidi: 'plaintext' }}>
-        {text}
-      </pre>
-    </div>
   );
 }
 
@@ -250,10 +226,19 @@ export default function Detail({ item, stats, loading, onSave, onDelete }) {
         {!item.videos.length && <p className="text-muted">אין קובץ סרטון.</p>}
       </div>
 
-      {!!item.texts.length && <h2 className="text-xl font-bold mt-7 mb-2.5">טקסטים להעתקה</h2>}
-      {item.texts.map((t, k) => (
-        <CopyBox key={k} label={t.label} text={t.text} />
-      ))}
+      {!!item.texts.length && <h2 className="text-xl font-bold mt-7">טקסטים להעתקה</h2>}
+      <div className="grid gap-x-3.5 lg:grid-cols-2 items-start mb-2.5">
+        {copyGroups(item.texts).map((g) => (
+          <section key={g.name} aria-label={g.name} className="mt-3">
+            <h3 className="text-lg font-bold mb-2">{g.name}</h3>
+            <div className="grid gap-2.5">
+              {g.boxes.map((b, k) => (
+                <CopyBox key={k} {...b} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
       {item.ai && (
         <div className="bg-card border border-line rounded-2xl p-3">
           <b>סימון AI</b>

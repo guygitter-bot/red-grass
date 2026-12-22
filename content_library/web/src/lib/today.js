@@ -40,18 +40,23 @@ export function resolvePlatform(plan, key, p, how, newKey) {
 export const videoOf = (item, entry) => item.videos.find((v) => v.label === entry.video) || item.videos[0] || null;
 
 const isComment = (t) => /תגובה|comment/i.test(t.label);
+const NETS = [[/טיקטוק|טיק-טוק|tiktok/i, 'טיק-טוק'], [/אינסטגרם|instagram|רילס/i, 'אינסטגרם'], [/שורטס|shorts/i, 'יוטיוב שורטס']];
 const PART = /^(?:part|חלק)\s*(\d+)/i;
 const TITLE = /^(?:title|כותרת)\s*:\s*/i;
 const DESC = /^(?:description|תיאור)\s*:\s*/i;
 
 // טקסט של סדרה (כותרת "Part 2/5" לפני כל חלק) -> רק החלק הזה, בלי שורת הכותרת ובלי ההוראות שלמעלה
-export function partText(text, n) {
+const partHeads = (text) => {
   const lines = text.split('\n');
   const heads = lines.map((l, i) => [i, l.trim().match(PART), l.trim().length]).filter(([, m, len]) => m && len < 30);
+  return { lines, heads: heads.map(([i, m]) => ({ i, n: Number(m[1]) })) };
+};
+export function partText(text, n) {
+  const { lines, heads } = partHeads(text);
   if (!heads.length) return text;
-  const at = heads.findIndex(([, m]) => Number(m[1]) === n);
+  const at = heads.findIndex((h) => h.n === n);
   if (at < 0) return '';
-  return lines.slice(heads[at][0] + 1, heads[at + 1]?.[0]).join('\n').trim();
+  return lines.slice(heads[at].i + 1, heads[at + 1]?.i).join('\n').trim();
 }
 
 // "Title: … / Description: …" (או בעברית) -> כותרת ותיאור נפרדים. בלי תיאור מסומן – הכול כותרת
@@ -93,4 +98,39 @@ export function textsFor(item, entry, p) {
   const comment = item.texts.find(isComment);
   if (comment && (p === 'youtube' || p === 'tiktok')) out.push({ label: 'תגובה ראשונה', text: comment.text.trim() });
   return out;
+}
+
+// לדף הסרטון: כל הטקסטים, מחולקים לפי רשת (ובסדרה – לפי חלק), כל דבר בתיבה משלו. [{ name, boxes: [{ label, text }] }]
+// כל טקסט מוצג; מה שלמעלה בסדרה (הוראות לכל החלקים) – בקבוצה נפרדת בסוף, כדי שלא יועתק עם התיאור
+export function copyGroups(texts) {
+  const groups = new Map();
+  const add = (name, label, text) => {
+    if (!text.trim()) return;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push({ label, text: text.trim() });
+  };
+  const place = (name, t, text) => {
+    const both = splitTitle(text);
+    if (both) {
+      add(name, 'כותרת', both.title);
+      add(name, 'תיאור', both.desc);
+    } else add(name, isComment(t) ? 'תגובה ראשונה' : /כותרת|title/i.test(t.label) && !/תיאור|description/i.test(t.label) ? 'כותרת' : 'תיאור', text);
+  };
+  const notes = [];
+  for (const t of texts) {
+    const yt = /יוטיוב|youtube/i.test(t.label);
+    const name = isComment(t) ? 'תגובה ראשונה' : yt ? 'יוטיוב' : NETS.filter(([re]) => re.test(t.label)).map(([, n]) => n).join(' / ') || t.label;
+    const { lines, heads } = partHeads(t.text);
+    if (!heads.length) {
+      place(name, t, t.text);
+      continue;
+    }
+    for (const { n } of heads) place(`חלק ${n} · ${/^כיתוב/.test(name) ? 'טיק-טוק' : name}`, t, partText(t.text, n));
+    const top = lines.slice(0, heads[0].i).join('\n');
+    if (top.trim()) notes.push([t.label, top]);
+  }
+  for (const [label, text] of notes) add('הערות פנימיות – לא להעתיק לפוסט', label, text);
+  const list = [...groups].map(([name, boxes]) => ({ name, boxes }));
+  const part = (g) => Number(g.name.match(/^חלק (\d+)/)?.[1] || (g.name.startsWith('הערות') ? 999 : 0));
+  return list.sort((a, b) => part(a) - part(b));
 }

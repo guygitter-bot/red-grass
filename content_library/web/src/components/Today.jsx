@@ -6,27 +6,10 @@ import { today } from '../lib/format';
 import { PAGES } from '../lib/model';
 import { PLATFORM_NAME, dayLabel, newKey } from '../lib/plan';
 import { resolvePlatform, textsFor, todayTasks, videoOf } from '../lib/today';
+import CopyBox from './CopyBox';
 
 const COLOR = { tiktok: '#25f4ee', instagram: '#d62976', youtube: '#ff0000', facebook: '#1877f2' };
 const TSEVET = 'https://tsevet-ai.pages.dev';
-
-function Copy({ label, text }) {
-  const [msg, setMsg] = useState('');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setMsg('הועתק ✓');
-    } catch {
-      setMsg('לא הועתק – לפתוח את הסרטון');
-    }
-    setTimeout(() => setMsg(''), 2000);
-  };
-  return (
-    <button onClick={copy} className="min-h-11 px-3 rounded-xl bg-line font-semibold text-sm">
-      {msg || `להעתיק ${label}`}
-    </button>
-  );
-}
 
 function Task({ t, late, draft, onResolve }) {
   const { item, entry, p, manual } = t;
@@ -66,14 +49,14 @@ function Task({ t, late, draft, onResolve }) {
       {manual ? (
         <>
           {draft && p === 'tiktok' && <p className="text-sm mt-2 font-semibold">הסרטון כבר מחכה בטיק-טוק, בתיבת ההתראות.</p>}
-          <div className="flex flex-wrap gap-2 mt-3">
-            {video?.key && (
-              <a href={downloadUrl(video.key, video.file)} download={video.file} className="min-h-11 px-4 rounded-xl bg-red text-white font-bold inline-flex items-center">
-                להוריד סרטון
-              </a>
-            )}
-            {textsFor(item, entry, p).map((x) => (
-              <Copy key={x.label + x.text.slice(0, 20)} {...x} />
+          {video?.key && (
+            <a href={downloadUrl(video.key, video.file)} download={video.file} className="mt-3 min-h-11 px-4 rounded-xl bg-red text-white font-bold flex items-center justify-center">
+              להוריד סרטון
+            </a>
+          )}
+          <div className="grid gap-2 mt-2">
+            {textsFor(item, entry, p).map((x, k) => (
+              <CopyBox key={k} compact {...x} />
             ))}
           </div>
           <div className="flex gap-2 mt-2">
