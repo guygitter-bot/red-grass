@@ -201,6 +201,28 @@ export function safePlan(raw) {
     .slice(0, 40);
 }
 
+// רשת אחת במועד עלתה? לפי מה שנרשם בסרטון ("עלה" + תאריך, ידנית / מ"צוות" / מהבדיקה האוטומטית).
+// אם יש לסרטון כמה מועדים באותה רשת (למשל קצר וארוך) – רק כשתאריך ההעלאה הוא תאריך המועד.
+// סדרה בהמשכים: מועד של חלק מסוים – לפי מה שנרשם לאותו חלק.
+const partOf = (stats, label) => (label && Array.isArray(stats?.parts) ? stats.parts.find((x) => x.label === label) : null);
+export function platformDone(entry, p, stats, plan) {
+  const part = partOf(stats, entry.video);
+  if (part?.[p]?.posted) return true;
+  const posted = stats?.[p]?.posted;
+  if (!posted) return false;
+  const same = (plan || []).filter((e) => e.platforms.includes(p)).length;
+  return same <= 1 || posted === entry.date;
+}
+
+// עלה? מסומן ידנית, או שכל הרשתות שלו רשומות כ"עלה"
+export const isDone = (e, stats, plan = [e]) => e.done || e.platforms.every((p) => platformDone(e, p, stats, plan));
+
+// סימון אוטומטי: כל מועד שכל הרשתות שלו כבר עלו הופך ל"עלה". מחזיר null אם אין מה לשנות
+export function tickPlan(plan, stats) {
+  const next = plan.map((e) => (!e.done && isDone(e, stats, plan) ? { ...e, done: true } : e));
+  return next.some((e, i) => e !== plan[i]) ? next : null;
+}
+
 // ---- בנק תמונות: צילומים אמיתיים (שחקנים, מאמן, אצטדיון...) שהמשתמש מעלה, ו-Claude מוריד לפי שם לסרטונים ----
 // { id, page, name, kind, key (p/<אקראי>.jpg|png|webp), w, h, created }
 export const PHOTO_KINDS = [

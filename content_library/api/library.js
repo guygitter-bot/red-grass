@@ -1,13 +1,15 @@
 // Durable Object אחד לכל הספרייה: פריטים (item:<id>), מספרים (stats:<id>), סיסמה, כניסות ו"המפתח ל-Claude".
 // הכול נעול: רק מי שנכנס עם הסיסמה (owner) או Claude עם המפתח שלו (claude) קורא וכותב.
 // Claude מוסיף ומעדכן פריטים ומספרים; רק הבעלים מוחק, ורק הבעלים רואה/מחליף את המפתח ל-Claude.
-import { ID_RE, PAGES, PHOTO_KINDS, keepFilled, safePhoto, patchStats, safeItem, safeStats, safePlan } from './model.js';
+import { ID_RE, PAGES, PHOTO_KINDS, keepFilled, safePhoto, patchStats, safeItem, safeStats, safePlan, tickPlan } from './model.js';
 import { EVERY_MS, HANDLE_RE, KEY_RE_YT, syncYoutube } from './youtube.js';
 import { CLIENT_KEY, SECRET_RE, authorizeUrl, canUpload, draftStatus, finishConnect, linkTiktok, sendDraft, syncTiktok } from './tiktok.js';
 
 const MAX_SESSIONS = 10;
 const MAX_FAILS = 10;
 const LOCK_MS = 15 * 60 * 1000;
+// כל כמה זמן פתיחה של "היום" בודקת שוב מה עלה
+const REFRESH_MS = 5 * 60 * 1000;
 // PBKDF2 ב-Cloudflare Workers מוגבל ל-100,000 סבבים
 const ITERATIONS = 100000;
 
@@ -60,13 +62,23 @@ export class Library {
   async youtube() {
     const r = await syncYoutube(this.storage, this.fetchFn, this.now()).catch(() => ({ error: 'תקלה בבדיקה' }));
     await this.storage.put('yt:last', { at: this.now(), ...r });
+    await this.tick();
     return r;
   }
 
   async tiktok() {
     const r = await syncTiktok(this.storage, this.fetchFn, this.now()).catch(() => ({ error: 'תקלה בבדיקה' }));
     await this.storage.put('tt:last', { at: this.now(), ...r });
+    await this.tick();
     return r;
+  }
+
+  // הלוח מתעדכן לבד: מועד שכל הרשתות שלו כבר עלו (גם אם הועלה ידנית) נשמר כ"עלה"
+  async tick() {
+    for (const [k, v] of await this.storage.list({ prefix: 'plan:' })) {
+      const next = tickPlan(safePlan(v), safeStats(await this.storage.get(`stats:${k.slice(5)}`)));
+      if (next) await this.storage.put(k, next);
+    }
   }
 
   async alarm() {
@@ -147,6 +159,7 @@ export class Library {
       const stats = patchStats(await this.storage.get(`stats:${id}`), body);
       if (!stats) return json(400, { error: 'רשת לא מוכרת' });
       await this.storage.put(`stats:${id}`, stats);
+      await this.tick();
       return json(200, { id, stats });
     }
 
@@ -168,6 +181,19 @@ export class Library {
 
     if (path === '/whoami') return json(200, { role });
     if (path === '/get') return json(200, { role, ...(await this.all()) });
+
+    // פתיחת מסך "היום": בדיקה מול יוטיוב וטיק-טוק מה כבר עלה – רק אם עברו 5 דקות מהבדיקה הקודמת – והספרייה המעודכנת
+    if (path === '/refresh') {
+      const stale = async (k) => this.now() - ((await this.storage.get(k))?.at || 0) > REFRESH_MS;
+      const jobs = [];
+      if ((await this.storage.get('yt:key')) && (await stale('yt:last'))) jobs.push(() => this.youtube());
+      if ((await this.storage.list({ prefix: 'tt:acct:' })).size && (await stale('tt:last'))) jobs.push(() => this.tiktok());
+      // אחד אחרי השני: שניהם כותבים לאותם מספרים
+      for (const job of jobs) await job();
+      if (!jobs.length) await this.tick();
+      const drafts = ((await this.storage.get('tt:drafts')) || []).filter((d) => this.now() - d.at < 7 * 24 * 3600e3 && !['PUBLISH_COMPLETE', 'FAILED'].includes(d.status));
+      return json(200, { role, ...(await this.all()), drafts: drafts.map((d) => ({ id: d.id, label: d.label })) });
+    }
 
     if (path === '/logout') {
       if (role !== 'owner') return json(403, { error: 'אסור' });
@@ -197,6 +223,7 @@ export class Library {
       // שדה ריק בטופס לא מוחק מספר שכבר נשמר (צוות ממלא אינסטגרם ופייסבוק לבד)
       const stats = keepFilled(body.stats, await this.storage.get(`stats:${id}`));
       await this.storage.put(`stats:${id}`, stats);
+      await this.tick();
       await this.arm();
       return json(200, { id, stats });
     }

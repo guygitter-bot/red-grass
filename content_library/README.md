@@ -5,7 +5,7 @@
 ליד כל סרטון המשתמש רושם מתי עלה ואת הצפיות, הלייקים, התגובות והשיתופים בכל רשת – ו-Claude קורא את זה כדי ללמוד איזה תוכן עובד
 (גם המסך "מה עובד": ממוצע צפיות לסרטון לכל נושא).
 
-- `web` → https://sifriyat-tochen.pages.dev (React + Vite + Tailwind). מסכים: בית (`#/`), רשימה (`#/p/<עמוד>`), לוח תכנון (`#/p/<עמוד>/plan`), בנק תמונות (`#/p/<עמוד>/photos`), סרטון (`#/v/<id>`), הגדרות (`#/settings`).
+- `web` → https://sifriyat-tochen.pages.dev (React + Vite + Tailwind). מסכים: בית = "היום" (`#/`), רשימה (`#/p/<עמוד>`), לוח תכנון (`#/p/<עמוד>/plan`), בנק תמונות (`#/p/<עמוד>/photos`), סרטון (`#/v/<id>`), הגדרות (`#/settings`).
 - `api` → Worker `sifriyat-tochen-api`: Durable Object `Library` אחד (פריטים `item:<id>`, מספרים `stats:<id>`, סיסמה) + דלי R2 `sifriyat-tochen-files` (סרטונים `v/…`, תמונות `t/…`).
 - עלייה: `.github/workflows/sifriyat-tochen.yml` אחרי מיזוג ל-main (יוצר את הדלי בפעם הראשונה).
 - בדיקה: `cd content_library/api && npm test` · `cd content_library/web && npm test && npm run build`.
@@ -26,6 +26,11 @@
   `PUT /photo-upload?page&name&kind&w&h`, `POST /photos {page?}`, `/photo-update`, `/photo-delete` (**רק הבעלים** – Claude לא מוחק).
 - Claude (הסרטון היומי): `library.py photos <page>` ← רשימה, `library.py photo <שם|id> <תיקייה>` ← מוריד, `photo-add` ← מעלה. כך לא צריך לבקש תמונות בכל יום – רק מה שחסר.
 - המאגר ציבורי: התמונות רק בדלי, לא בקוד ולא בבדיקות.
+
+## היום (מסך הבית)
+לכל עמוד: מה להעלות היום (סרטון × רשת), מה לא עלה בזמן (14 ימים אחורה, רק טיק-טוק / יוטיוב) והבא בתור. לכל משימה: הורדה, העתקת כותרת / תיאור / תגובה ראשונה, "העליתי" ו"לדלג".
+החישובים ב-`web/src/lib/today.js` (טהור + בדיקות): `todayTasks`, `textsFor` (לפי תוויות הטקסטים; בסדרה רק `Part N`), `resolvePlatform`.
+סימון אוטומטי: `POST /refresh` בפתיחה (וגם ה-alarm) בודק מול יוטיוב וטיק-טוק, ו-`tickPlan` (`model.js`) שומר `done` במועד שכל הרשתות שלו עלו. אינסטגרם ופייסבוק עולות מ"צוות" ומסומנות אחרי יום.
 
 ## לוח תכנון
 מתי מעלים כל סרטון: לכל פריט רשימת מועדים (`plan:<id>`, נפרד מהפריט ומהמספרים) – סרטון מהפריט (לפי התווית), רשתות, תאריך, שעה, "עלה", הערה.

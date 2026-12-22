@@ -67,7 +67,7 @@ export async function call(path, body = {}) {
     write(TOKEN_KEY, '');
     write(CACHE_KEY, '');
   }
-  if (path === 'get') write(CACHE_KEY, JSON.stringify(data));
+  if (path === 'get' || path === 'refresh') write(CACHE_KEY, JSON.stringify(data));
   return data;
 }
 

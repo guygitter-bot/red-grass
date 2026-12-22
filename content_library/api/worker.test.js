@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import worker, { Library, originAllowed, sniff } from './worker.js';
 import { itemTitles, norm, similar } from './youtube.js';
 import { captionScore, itemCaptions, tiktokId } from './tiktok.js';
-import { dayViews, safePhoto, safePlan, safeItem, safeStats, topicAverages, totalViews, youtubeId } from './model.js';
+import { dayViews, safePhoto, safePlan, safeItem, safeStats, tickPlan, topicAverages, totalViews, youtubeId } from './model.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object ובמקום הדלי
 function fakeEnv(opts = {}) {
@@ -617,4 +617,30 @@ test('בנק תמונות: סוג קובץ, גודל, עמוד וסיסמה', as
 test('safePhoto: רשומה חסרה מקבלת ברירות מחדל', () => {
   assert.deepEqual(safePhoto({ id: 'abcdef12', name: ' x ' }), { id: 'abcdef12', page: 'united', name: 'x', kind: 'other', key: '', w: 0, h: 0, created: 0 });
   assert.equal(safePhoto(null).id, '');
+});
+
+test('סימון אוטומטי בלוח: סרטון שנרשם שעלה נסגר לבד, ומועד שחסרה בו רשת נשאר פתוח', async () => {
+  const plan = safePlan([
+    { key: 'aaaa', platforms: ['tiktok'], date: '2026-12-22' },
+    { key: 'bbbb', platforms: ['youtube', 'instagram'], date: '2026-12-22' },
+  ]);
+  const next = tickPlan(plan, safeStats({ tiktok: { posted: '2026-12-22' }, youtube: { posted: '2026-12-22' } }));
+  assert.deepEqual(next.map((e) => e.done), [true, false]);
+  assert.equal(tickPlan(next, safeStats({ tiktok: { posted: '2026-12-22' } })), null);
+  // קצר וארוך באותה רשת: רק המועד של יום ההעלאה
+  const two = safePlan([{ key: 'aaaa', video: 'ארוך', platforms: ['youtube'], date: '2026-12-20' }, { key: 'bbbb', video: 'קצר', platforms: ['youtube'], date: '2026-12-22' }]);
+  assert.deepEqual(tickPlan(two, safeStats({ youtube: { posted: '2026-12-20' } })).map((e) => e.done), [true, false]);
+});
+
+test('/refresh: נעול, מחזיר את הספרייה, והלוח נשמר מסומן', async () => {
+  const env = fakeEnv();
+  assert.equal((await call(env, '/refresh')).status, 401);
+  env.token = (await call(env, '/setup', { password: '1234' })).data.token;
+  await call(env, '/item', { item: { id: 'x', title: 'X' } });
+  await call(env, '/plan', { id: 'x', plan: [{ key: 'aaaa', platforms: ['tiktok'], date: '2026-12-22' }] });
+  await call(env, '/stats', { id: 'x', stats: { tiktok: { posted: '2026-12-22' } } });
+  const r = (await call(env, '/refresh')).data;
+  assert.equal(r.plans.x[0].done, true);
+  assert.equal(r.items.length, 1);
+  assert.deepEqual(r.drafts, []);
 });
