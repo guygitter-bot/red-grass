@@ -1,5 +1,7 @@
 // לוח תכנון: חישובים טהורים (בלי מסך) – ימים, מועדים לכל יום, ומה כבר עלה
-import { PLATFORMS } from './model';
+import { PLATFORMS, isDone, platformDone } from './model';
+
+export { isDone, platformDone };
 
 const pad = (n) => String(n).padStart(2, '0');
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -22,22 +24,6 @@ export const dayLabel = (s) => `${DAYS[parse(s).getDay()]} ${Number(s.slice(8))}
 
 export const PLATFORM_NAME = Object.fromEntries(PLATFORMS);
 export const SHORT = { tiktok: 'טיקטוק', instagram: 'אינסטגרם', youtube: 'יוטיוב', facebook: 'פייסבוק' };
-
-// רשת אחת במועד עלתה? לפי מה שנרשם בסרטון ("עלה" + תאריך, ידנית או מ"צוות").
-// אם יש לסרטון כמה מועדים באותה רשת (למשל סדרה בחלקים) – רק כשתאריך ההעלאה הוא תאריך המועד.
-// סדרה בהמשכים: מועד של חלק מסוים – לפי מה שנרשם לאותו חלק.
-const partOf = (stats, label) => (label && Array.isArray(stats?.parts) ? stats.parts.find((x) => x.label === label) : null);
-export function platformDone(entry, p, stats, plan) {
-  const part = partOf(stats, entry.video);
-  if (part?.[p]?.posted) return true;
-  const posted = stats?.[p]?.posted;
-  if (!posted) return false;
-  const same = (plan || []).filter((e) => e.platforms.includes(p)).length;
-  return same <= 1 || posted === entry.date;
-}
-
-// עלה? מסומן ידנית, או שכל הרשתות שלו רשומות כ"עלה"
-export const isDone = (e, stats, plan = [e]) => e.done || e.platforms.every((p) => platformDone(e, p, stats, plan));
 
 // העלאות שנרשמו בסרטון ואין להן מועד בלוח – מופיעות בלוח לבד, ביום שבו עלו
 export function autoEntries(plan, stats) {

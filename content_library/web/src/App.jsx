@@ -26,6 +26,8 @@ export default function App() {
   const [lib, setLib] = useState(cached);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [drafts, setDrafts] = useState([]);
+  const [checking, setChecking] = useState(false);
   const [where, setWhere] = useState(route);
 
   useEffect(() => {
@@ -47,8 +49,20 @@ export default function App() {
     } catch (e) {
       if (e instanceof AuthError) setAuthed(false);
       else setError(e.message);
+      return;
     } finally {
       setLoading(false);
+    }
+    // ואז בודקים מול טיק-טוק ויוטיוב מה כבר עלה (לוקח כמה שניות; אם נכשל – נשאר מה שיש)
+    setChecking(true);
+    try {
+      const r = await call('refresh');
+      setLib(safeLibrary(r));
+      setDrafts(Array.isArray(r.drafts) ? r.drafts : []);
+    } catch (e) {
+      if (e instanceof AuthError) setAuthed(false);
+    } finally {
+      setChecking(false);
     }
   }, []);
 
@@ -95,7 +109,7 @@ export default function App() {
     const item = lib.items.find((i) => i.id === where.id);
     return <Detail item={item} stats={lib.stats[where.id]} loading={loading} onSave={saveStats} onDelete={remove} />;
   }
-  if (where.view === 'home') return <Home lib={lib} loading={loading} error={error} onRetry={load} />;
+  if (where.view === 'home') return <Home lib={lib} drafts={drafts} loading={loading} checking={checking} error={error} onRetry={load} onSavePlan={savePlan} />;
   // לכל עמוד ספרייה מסוננת: הספירות, הממוצעים ו"מה עובד" רק של העמוד
   const pageLib = { ...lib, items: lib.items.filter((i) => i.page === where.page) };
   if (where.view === 'photos') return <Photos lib={pageLib} page={where.page} onLogout={() => setAuthed(false)} />;

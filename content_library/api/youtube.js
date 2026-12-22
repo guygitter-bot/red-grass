@@ -86,14 +86,14 @@ export function itemTitles(item) {
     // טקסט של תיאור בלבד – לא כותרת ("כותרות ותיאורים" כן נכנס)
     if (!/יוטיוב|youtube/i.test(t.label) || (/תיאור|description/i.test(t.label) && !/כותר|title/i.test(t.label))) continue;
     const lines = t.text.split('\n').map((l) => l.trim()).filter(Boolean);
-    const titled = lines.filter((l) => /^title\s*:/i.test(l));
+    const titled = lines.filter((l) => /^(?:title|כותרת)\s*:/i.test(l));
     let current = 0;
     const pick = titled.length ? lines : [lines[0] || ''];
     for (const line of pick) {
       const head = line.match(/^(?:part|חלק)\s*(\d+)/i);
       if (head) current = Number(head[1]);
-      if (titled.length && !/^title\s*:/i.test(line)) continue;
-      const title = line.replace(/^title\s*:/i, '').trim();
+      if (titled.length && !/^(?:title|כותרת)\s*:/i.test(line)) continue;
+      const title = line.replace(/^(?:title|כותרת)\s*:/i, '').trim();
       const inTitle = title.match(/(?:part|חלק)\s*(\d+)/i);
       const n = inTitle ? Number(inTitle[1]) : current;
       const parted = labels.length >= 2 && n ? partOf(n) : '';

@@ -13,6 +13,7 @@
 //   POST /youtube-key {key}         -> המפתח של גוגל ליוטיוב (רק הבעלים; ריק = מחיקה)   POST /youtube-info -> {has, at, last}
 //   POST /youtube-channel {page, handle} -> ערוץ לעמוד (סרטון חדש מתחבר לבד לפי הכותרת)   POST /youtube-link {vid, id, part}
 //   POST /youtube-sync              -> לבדוק עכשיו את המספרים ביוטיוב (youtube.js; וגם לבד כל 3 שעות)
+//   POST /refresh -> כמו /get, אחרי בדיקה מול יוטיוב וטיק-טוק (לכל היותר פעם ב-5 דקות) וסימון הלוח · { drafts }
 //   POST /tiktok-app {secret} · /tiktok-connect {page} -> {url} · /tiktok-info · /tiktok-sync · /tiktok-link · /tiktok-disconnect (tiktok.js)
 //   POST /tiktok-draft {id, video} -> שליחת הסרטון כטיוטה לתיבה בטיק-טוק · /tiktok-drafts {id?} -> הטיוטות והמצב שלהן
 //   GET  /tiktok/callback?code&state -> חזרה מטיק-טוק אחרי האישור, ואז לאפליקציה
@@ -31,7 +32,7 @@ export { Library };
 const MAX_BODY_BYTES = 64 * 1024;
 // מגבלת Workers היא 100MB לבקשה
 export const MAX_FILE_BYTES = 95 * 1024 * 1024;
-const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync', '/youtube-channel', '/youtube-link', '/tiktok-app', '/tiktok-connect', '/tiktok-disconnect', '/tiktok-info', '/tiktok-sync', '/tiktok-link', '/tiktok-draft', '/tiktok-drafts', '/photos', '/photo-update', '/photo-delete'];
+const ROUTES = ['/status', '/setup', '/login', '/logout', '/get', '/refresh', '/item', '/stats', '/delete', '/plan', '/claude-key', '/claude-key-info', '/youtube-key', '/youtube-info', '/youtube-sync', '/youtube-channel', '/youtube-link', '/tiktok-app', '/tiktok-connect', '/tiktok-disconnect', '/tiktok-info', '/tiktok-sync', '/tiktok-link', '/tiktok-draft', '/tiktok-drafts', '/photos', '/photo-update', '/photo-delete'];
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 // כתובת מותרת? (* בהגדרה = כל רצף אותיות)
