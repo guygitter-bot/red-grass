@@ -1,7 +1,7 @@
 // משחק העיר: מחבר את העיר, המכונית, המשימות והמסך
 import * as THREE from './lib/three.js';
 import { buildCity, stopPoints, pickStops, pushOut, streetName, nearestRoad, groundHeight, PITCH, HALF, EDGE, LANES, ROADS } from './city.js';
-import { MISSIONS, PAINTS, newMission, current, answer, result, safeSave, buyPaint } from './mission.js';
+import { MISSIONS, PAINTS, newMission, current, answer, result, roundOf, safeSave, buyPaint } from './mission.js';
 import { createSky } from './sky.js';
 import { buildWorld, createMirror } from './world.js';
 import { loadAssets, createCar, createTraffic, createPerson, createCrowd, signalFor, HERO } from './cars.js';
@@ -219,7 +219,16 @@ function hit(b) {
   setTimeout(() => { if (token !== turnToken || !mission) return; if (r.done) finish(); else ask(); }, 1900);
 }
 
+// משימה שעוזבים באמצע נשלחת לניהול. אם חוזרים וממשיכים – השליחה הבאה מחליפה את הקודמת (אותו run)
+function saveStopped() {
+  const r = mission && roundOf(mission);
+  if (!r || mission.sent === r.total) return;
+  mission.sent = r.total;
+  report(r);
+}
+
 function begin(id) {
+  saveStopped();
   turnToken++;
   mission = newMission(id, { learned: read('ew2-learned', {}) || {} });
   if (!mission) return;
@@ -238,7 +247,7 @@ function finish() {
   keep();
   const best = read('ew-best', {}) || {};
   if (!(best['j2-game'] >= r.percent)) write('ew-best', { ...best, 'j2-game': r.percent });
-  report({ mode: 'j2-game', correct: r.correct, total: r.total, wrong: [...new Set(r.wrong)], at: Date.now() });
+  report(roundOf(mission));
   $('endTitle').textContent = title;
   $('endPct').textContent = `${r.percent}%`; $('endPct').className = r.passed ? 'ok' : '';
   $('endMsg').textContent = r.passed ? `המשימה עברה! ${r.correct} מתוך ${r.total} בניסיון הראשון` : `${r.correct} מתוך ${r.total} בניסיון הראשון. צריך 80% כדי לעבור`;
@@ -285,7 +294,7 @@ $('quality').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; sa
 $('time').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.time = v; keep(); setTime(v); renderMenu(); };
 $('soundSeg').onclick = (e) => { const k = e.target.dataset.k; if (!k) return; save[k] = !save[k]; keep(); audio.init(); audio.apply(); renderMenu(); };
 document.querySelector('.tabs').onclick = (e) => { const t = e.target.dataset.tab; if (!t) return; for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b === e.target); for (const p of document.querySelectorAll('[data-panel]')) p.hidden = p.dataset.panel !== t; };
-$('free').onclick = () => { turnToken++; mission = null; freeOn = true; beacons.clear(); $('quest').hidden = true; $('progress').textContent = ''; audio.init(); setState('play'); };
+$('free').onclick = () => { saveStopped(); turnToken++; mission = null; freeOn = true; beacons.clear(); $('quest').hidden = true; $('progress').textContent = ''; audio.init(); setState('play'); };
 $('resume').onclick = () => { audio.init(); setState('play'); };
 $('toMenu').onclick = () => setState('menu');
 $('pause').onclick = () => tap('pause');
@@ -293,8 +302,8 @@ $('enter').onclick = () => tap('enter');
 $('horn').onclick = () => tap('horn');
 $('hear').onclick = () => tap('hear');
 $('qMore').onclick = () => { $('qText').hidden = !$('qText').hidden; $('qMore').textContent = $('qText').hidden ? 'להציג את הטקסט' : 'להסתיר את הטקסט'; };
-addEventListener('pagehide', () => { if (trying) write('ew-game-try', false); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setState('menu'); audio.pause(document.hidden); });
+addEventListener('pagehide', () => { saveStopped(); if (trying) write('ew-game-try', false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveStopped(); if (document.hidden && state === 'play') setState('menu'); audio.pause(document.hidden); });
 
 function tap(k) {
   if (k === 'pause') { if (state === 'play') { audio.play('ui'); setState('menu'); } else if (state === 'menu' && (mission || freeOn)) setState('play'); return; }

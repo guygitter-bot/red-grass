@@ -30,7 +30,8 @@ export function setKidName(name) {
 }
 
 export function report(round) {
-  const outbox = load('ew-outbox', []);
+  // אותו משחק (run) שנשלח שוב מחליף את הקודם
+  const outbox = load('ew-outbox', []).filter((r) => !round.run || r.run !== round.run);
   outbox.push(round);
   save('ew-outbox', outbox.slice(-50));
   flush();
@@ -42,16 +43,22 @@ export async function flush() {
   const rounds = load('ew-outbox', []);
   if (!kidName() && !rounds.length) return;
   sending = true;
+  let more = false;
   try {
     const res = await fetch(`${API_URL}/round`, {
       method: 'POST',
+      keepalive: true, // ממשיך גם אם סוגרים את האפליקציה באמצע השליחה
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kid: { id: kidId(), name: kidName() }, rounds }),
     });
     if (res.ok) {
       // מוחקים רק את מה שנשלח (אולי נוסף סיבוב בינתיים)
-      save('ew-outbox', load('ew-outbox', []).slice(rounds.length));
+      const sent = new Set(rounds.map((r) => JSON.stringify(r)));
+      const left = load('ew-outbox', []).filter((r) => !sent.has(JSON.stringify(r)));
+      save('ew-outbox', left);
+      more = left.length > 0;
     }
   } catch { /* אין רשת – ננסה בפעם הבאה */ }
   sending = false;
+  if (more) flush();
 }

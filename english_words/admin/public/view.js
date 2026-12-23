@@ -4,9 +4,19 @@ export const PASS = 80;
 export const TESTS = [
   {
     id: 't2', title: '📗 מבחן 26.12', stages: [
-      ['j2-words', 'פירוש מילים'], ['j2-exam', '🎓 מבחן לדוגמה'], ['j2-game', '🎮 משחק העיר'], ['j2-digraph', '🎧 Sh / Ph / Ch / Th'],
+      ['j2-words', 'פירוש מילים'], ['j2-exam', '🎓 מבחן לדוגמה'], ['j2-digraph', '🎧 Sh / Ph / Ch / Th'],
       ['j2-bank', '📦 מחסן מילים'], ['j2-picsent', '🧩 משפט ותמונה'], ['j2-qa', '❓ שאלה ותשובה'],
       ['j2-translate', '📖 תרגום משפטים'], ['j2-reading', '📄 טקסט קצר'],
+      // משחק העיר – כל משימה בנפרד
+      ['j2-game-exam', '🎮 משחק העיר: המשימה הגדולה'],
+      ['j2-game-words', '🎮 משחק העיר: מונית המילים'],
+      ['j2-game-digraph', '🎮 משחק העיר: רדיו Sh Ph Ch Th'],
+      ['j2-game-bank', '🎮 משחק העיר: שליח המילים'],
+      ['j2-game-picsent', '🎮 משחק העיר: צלם העיר'],
+      ['j2-game-qa', '🎮 משחק העיר: אנשים ברחוב'],
+      ['j2-game-translate', '🎮 משחק העיר: סוכן התרגום'],
+      ['j2-game-reading', '🎮 משחק העיר: הודעה מחבר'],
+      ['j2-game', '🎮 משחק העיר (לפני ההפרדה למשימות)'],
     ],
   },
   {
@@ -37,18 +47,20 @@ function stage(s, title) {
   if (!s || !s.attempts) return `<div class="stage"><h3>${title}</h3><p class="muted">עוד לא שיחק</p></div>`;
   const status = s.passed
     ? `<span class="badge good">✅ עבר 80% אחרי ${s.attemptsToPass === 1 ? 'ניסיון אחד' : `${s.attemptsToPass} ניסיונות`}</span>`
-    : `<span class="badge wait">⏳ עוד לא הגיע ל-80%</span>`;
+    : `<span class="badge wait">${s.stopped === s.attempts ? '⏸️ הופסק באמצע, עוד לא סיים' : '⏳ עוד לא הגיע ל-80%'}</span>`;
   const missed = s.missed.length
     ? `<p class="muted">הכי קשה לו:</p><div class="chips">${s.missed.map((m) => `<span class="chip"><b dir="ltr">${esc(m.en)}</b> ×${m.times}</span>`).join('')}</div>`
     : '';
+  const pct = (n) => (n === null || n === undefined ? '–' : `${n}%`);
   return `<div class="stage">
     <h3>${title}</h3>
     ${status}
+    ${s.stopped && s.stopped < s.attempts ? `<p class="muted">מתוך הניסיונות, הופסקו באמצע: ${s.stopped}</p>` : ''}
     <div class="nums">
       <div><b>${s.attempts}</b><span>ניסיונות</span></div>
-      <div><b>${s.best}%</b><span>הכי טוב</span></div>
-      <div><b>${s.average}%</b><span>ממוצע</span></div>
-      <div><b>${s.last}%</b><span>אחרון</span></div>
+      <div><b>${pct(s.best)}</b><span>הכי טוב</span></div>
+      <div><b>${pct(s.average)}</b><span>ממוצע</span></div>
+      <div><b>${pct(s.last)}</b><span>אחרון</span></div>
     </div>
     ${missed}
   </div>`;
@@ -58,8 +70,8 @@ export function kidHtml(k) {
   const rounds = (k.rounds || []).slice(0, 20).map((r) => `<tr>
       <td>${when(r.at)}</td>
       <td>${(TITLE[r.mode] || r.mode).replace(/^שלב \d – /, '')}<small class="muted"> · ${TEST_OF[r.mode]?.title.replace(/^\S+ מבחן /, '') || ''}</small></td>
-      <td>${r.correct}/${r.total}</td>
-      <td class="${r.percent >= PASS ? 'ok' : 'no'}">${r.percent}%</td>
+      <td>${r.correct}/${r.total}${r.stopped ? `<small class="muted"> · הופסק, מתוך ${r.planned}</small>` : ''}</td>
+      <td class="${r.stopped ? '' : r.percent >= PASS ? 'ok' : 'no'}">${r.percent}%</td>
     </tr>`).join('');
   // סגור כברירת מחדל – רק לחיצה על השם פותחת את כל הנתונים
   return `<details class="card kid" data-id="${esc(k.id)}">

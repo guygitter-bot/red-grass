@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { Tracker, originAllowed, LOCK_AFTER, MAX_KIDS } from './worker.js';
-import { summarize, cleanRound } from './stats.js';
+import { summarize, cleanRound, addRounds } from './stats.js';
 
 // זיכרון מדומה במקום האחסון של Durable Object
 function fakeStorage() {
@@ -107,9 +107,25 @@ test('סיכום: עד שעבר 80%', () => {
 
 import { J2_MODES } from '../web/public/jet2.js';
 import { SECTIONS } from '../web/public/exam.js';
+import { GAME_MODES } from '../web/public/game/mission.js';
 import { MODES } from './stats.js';
 
 test('השרת מכיר כל סוג תרגול באפליקציה (אחרת הסיבוב נמחק בשקט)', () => {
-  const appModes = ['words', 'sentences', ...SECTIONS.map((s) => s.mode), 'exam', ...J2_MODES];
+  const appModes = ['words', 'sentences', ...SECTIONS.map((s) => s.mode), 'exam', ...J2_MODES, ...GAME_MODES];
   for (const m of appModes) assert.ok(MODES.includes(m), m);
+});
+
+test('משימה שהופסקה: נספרת כניסיון, לא כ"עבר", ומשחק שהמשיך מחליף את עצמו', () => {
+  const mode = 'j2-game-words', run = 'abcd1234abcd1234';
+  const part = cleanRound({ mode, run, correct: 2, total: 2, stopped: true, planned: 10, at: 1 }, 5);
+  assert.equal(part.stopped, true);
+  assert.equal(cleanRound({ mode, correct: 2, total: 2, stopped: true }, 5), null);
+  let all = addRounds([], [part]);
+  let s = summarize(all)[mode];
+  assert.deepEqual([s.attempts, s.stopped, s.passed, s.best, s.average], [1, 1, false, null, 100]);
+  const full = cleanRound({ mode, run, correct: 5, total: 10, at: 2 }, 5);
+  all = addRounds(all, [full, part]);
+  assert.equal(all.length, 1);
+  s = summarize([...all, { ...part, run: 'x' }])[mode];
+  assert.deepEqual([s.attempts, s.stopped, s.best, s.average], [2, 1, 50, 58]);
 });

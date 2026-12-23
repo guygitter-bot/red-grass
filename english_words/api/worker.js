@@ -1,5 +1,5 @@
 // שרת קטן ל"מילים באנגלית": האפליקציה שולחת תוצאות סיבובים, אפליקציית הניהול קוראת אותן (עם סיסמה)
-import { summarize, cleanRound, cleanName } from './stats.js';
+import { summarize, cleanRound, addRounds, cleanName } from './stats.js';
 
 export const KID_RE = /^[a-z0-9]{8,32}$/;
 export const MAX_KIDS = 30;
@@ -111,7 +111,7 @@ export class Tracker {
     info.lastSeen = now;
     await this.storage.put(`kid:${kid.id}`, info);
     if (rounds.length) {
-      const all = [...((await this.storage.get(`rounds:${kid.id}`)) || []), ...rounds].slice(-MAX_ROUNDS);
+      const all = addRounds((await this.storage.get(`rounds:${kid.id}`)) || [], rounds).slice(-MAX_ROUNDS);
       await this.storage.put(`rounds:${kid.id}`, all);
     }
     return reply(200, { ok: true, saved: rounds.length });
