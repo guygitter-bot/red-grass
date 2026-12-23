@@ -218,3 +218,26 @@ main > div > .btn:not(.btn-main), main > header .btn:not(.btn-main), main div > 
 
 :root { --copy-blue: #9fc0ff; --copy-pink: #f0a6ff; --copy-green: #6fe8ae; --copy-peach: #ffb27a; }
 .dark { --copy-blue: #2f6bff; --copy-pink: #b02be0; --copy-green: #0c8a55; --copy-peach: #c4500f; }
+
+/* צבעי האתר: כחול, טורקיז של זכוכית, לבן, וענבר רק לסימון */
+:root { --primary: #0b5fe0; --on-primary: #ffffff; --ticket: #ffc93c; --deck-1: #0f8fb8; --deck-2: #0b6d94; --copy-blue: #a9c8ff; --copy-pink: #d3c6ff; --copy-green: #86e3b8; --copy-peach: #ffcf9e; }
+.dark { --primary: #4c9bff; --on-primary: #04142e; --copy-blue: #1f5fd0; --copy-pink: #5a49b8; --copy-green: #0c7a52; --copy-peach: #a35a14; }
+.pass { --on-ticket: #ffffff; filter: drop-shadow(0 18px 30px rgb(2 20 60 / 0.35)); }
+.pass-a { background: linear-gradient(180deg, #0a2f7a, #0b55d6 75%, #0b68e2); }
+.pass-b { background: linear-gradient(180deg, #0b68e2, #12a3c4); }
+.pass-b::before { background: repeating-linear-gradient(to left, rgb(255 255 255 / 0.55) 0 7px, #0000 7px 14px); }
+.pass .btn:not(.btn-main) { background: rgb(255 255 255 / 0.18) !important; color: #fff; }
+.pass .btn-main { background: #fff; color: #0a2f7a; }
+.late-chip { background: #ffc93c; color: #0a1f44; margin-bottom: 4px; }
+[data-pass='white'] { --deck-1: #cfe0f7; --deck-2: #9fc0ea; }
+[data-pass='white'] .pass { --on-ticket: #0a1f44; }
+[data-pass='white'] .pass-a { background: #fff; }
+[data-pass='white'] .pass-b { background: linear-gradient(180deg, #fff, #dcebff); }
+[data-pass='white'] .pass-b::before { background: repeating-linear-gradient(to left, #9fb6d8 0 7px, #0000 7px 14px); }
+[data-pass='white'] .pass .num-big { background: linear-gradient(180deg, #0b5fe0, #0fa0bf); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-pass='white'] .pass .btn:not(.btn-main) { background: #e6effb !important; color: #0a1f44; }
+[data-pass='white'] .pass .btn-main { background: #0b5fe0; color: #fff; }
+[data-pass='white'] .pass .num-big { padding-inline: 0.12em; margin-inline: -0.12em; }
+[data-pass='white'] .pass-b { background: linear-gradient(180deg, #e3eefd, #cfe1fa); }
+[data-pass='white'] .pass-b .btn:not(.btn-main) { background: #fff !important; }
+[data-pass='white'] { --deck-1: #a9c8f0; --deck-2: #7fa9de; }
