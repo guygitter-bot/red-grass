@@ -82,7 +82,7 @@ export default function Lead(desk) {
     <>
       <a href="#/leads" className="-ms-2 mb-3 inline-flex min-h-11 items-center gap-1 px-2 no-underline hover:underline"><Icon name="back" size={20} />לכל הלידים</a>
       <header className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-4">
-        <span className="num num-big rounded-[28px] bg-ticket px-5 py-6 text-[4rem] text-on-ticket">{lead.no}</span>
+        <span className="num num-big pass-tile rounded-[28px] px-5 py-6 text-[4rem]">{lead.no}</span>
         <div className="min-w-0 grow">
           <h1 className="text-[2.1rem] break-words sm:text-[2.5rem]">{lead.name || 'בלי שם'}</h1>
           <p className="mt-1 text-muted">{lead.formTitle || 'נוסף ידנית'}{lead.formTitle && lead.source ? `, דרך ${sourceName(lead.source)}` : ''}. {when(lead.createdAt)}</p>
@@ -136,7 +136,7 @@ export default function Lead(desk) {
           <form className="mb-5" onSubmit={(e) => { e.preventDefault(); run(async () => { if (await patch({ note, kind })) { setNote(''); setKind('note'); } }); }}>
             <textarea aria-label="הערה חדשה" className="input" placeholder="מה סוכם? מה חשוב לזכור?" value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {LOG_AS.map(([k, name]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-full px-4 font-medium transition-colors ${kind === k ? 'bg-ink text-page' : 'bg-card hover:bg-soft'}`}>{name}</button>)}
+              {LOG_AS.map(([k, name]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-full px-4 font-medium transition-colors ${kind === k ? 'picked' : 'bg-card hover:bg-soft'}`}>{name}</button>)}
               <button type="submit" className="btn btn-sm btn-main ms-auto" disabled={busy || !note.trim()}>לרשום</button>
             </div>
           </form>

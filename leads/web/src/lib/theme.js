@@ -15,7 +15,7 @@ export function isDark(theme = getTheme()) {
 
 export function applyTheme(theme = getTheme()) {
   document.documentElement.classList.toggle('dark', isDark(theme));
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = isDark(theme) ? '#071a33' : '#a9d8ff'; });
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = isDark(theme) ? '#06142e' : '#174f9c'; });
 }
 
 export function setTheme(theme) {

@@ -6,7 +6,7 @@ function Shell({ title, intro, children }) {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-[430px]">
-        <div><div className="ticket ticket-form py-10!">
+        <div><div className="panel py-10!">
           <h1 className="text-[2.1rem]">{title}</h1>
           {intro && <p className="mt-2 text-muted">{intro}</p>}
           <div className="mt-6">{children}</div>

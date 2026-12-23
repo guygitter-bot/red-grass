@@ -32,12 +32,12 @@ function Ticket({ lead, desk, now, more }) {
 
   return (
     <div className="deck" data-more={more ? Math.min(more, 2) : undefined}>
-      <article className={`ticket ${torn ? 'torn' : 'printed'}`}>
-        <div className="grid gap-x-8 gap-y-6 sm:grid-cols-[auto_1fr] sm:items-end">
+      <article className={`pass ${torn ? 'torn' : 'printed'}`}>
+        <div className="pass-a"><div className="grid gap-x-8 gap-y-6 sm:grid-cols-[auto_1fr] sm:items-end">
           <p className="num num-big w-fit text-[8.2rem] sm:text-[11rem]" aria-label={`מספר ${lead.no}`}>{lead.no}</p>
           <div className="min-w-0 sm:pb-1">
             <h2 className="text-3xl break-words">{lead.name || prettyPhone(lead.phone) || lead.email}</h2>
-            <p className={`mt-2 font-medium ${reason.late ? 'text-[#a80f2b]' : ''}`}>{reason.text}</p>
+            <p className={`mt-2 font-medium ${reason.late ? 'late-chip' : ''}`}>{reason.text}</p>
             {lead.followUp?.text && <p>{lead.followUp.text}</p>}
             <p className="mt-1">{lead.formTitle || 'נוסף ידנית'}{lead.source && lead.formTitle ? `, דרך ${sourceName(lead.source)}` : ''}</p>
             {lead.earlier > 0 && <p className="mt-1 font-medium">כבר פנה בעבר</p>}
@@ -49,13 +49,13 @@ function Ticket({ lead, desk, now, more }) {
           {!lead.phone && lead.email && <a className="btn btn-main" href={`mailto:${lead.email}`}><Icon name="mail" />לכתוב מייל</a>}
           <a className="btn col-span-2" href={`#/lead/${lead.id}`}>לכל הפרטים</a>
         </div>
-        <div className="tear-line my-6" />
-        <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="מה קרה?">
+        </div>
+        <div className="pass-b"><div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="מה קרה?">
           <span className="w-full font-medium sm:me-2 sm:w-auto">מה קרה?</span>
           <button type="button" className="btn btn-sm grow sm:grow-0" onClick={talked}>דיברנו</button>
           <button type="button" className="btn btn-sm grow sm:grow-0" onClick={noAnswer}>לא ענו</button>
           {lost && <button type="button" className="btn btn-sm grow sm:grow-0" onClick={() => finish({ status: lost.id, followUp: null }, `הועבר ל"${lost.name}"`)}>{lost.name}</button>}
-        </div>
+        </div></div>
       </article>
       {wa && <WhatsApp lead={lead} settings={settings} me={desk.me} update={update} onClose={() => setWa(false)} />}
     </div>

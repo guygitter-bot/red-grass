@@ -79,10 +79,11 @@ export default function PublicForm({ id, src }) {
       {state.form && !done && <FormView form={state.form} business={state.business} values={values} setValues={change} errors={errors} busy={busy} problem={problem} onSubmit={submit} />}
       {done && (
         <div className="mx-auto max-w-[460px] px-5 pt-14" role="status">
-          <div><div className="ticket ticket-form printed py-12! text-center">
+          <div className="pass printed text-center"><div className="pass-a pt-10! pb-11!">
             {state.business && <p className="font-medium">{state.business}</p>}
             {done.no > 0 && <><p className="mt-6 text-muted">הפנייה שלך היא מספר</p><p className="num num-big mt-5 text-[9rem]">{done.no}</p></>}
-            <div className="tear-line my-9" />
+            </div>
+          <div className="pass-b pt-9! pb-11!">
             <h1 className="text-2xl">הפרטים התקבלו</h1>
             <p className="mt-2 text-lg whitespace-pre-line">{done.thanks}</p>
           </div></div>

@@ -17,7 +17,7 @@ function Board({ leads, desk }) {
         const list = leads.filter((l) => l.status === s.id);
         const sum = list.reduce((n, l) => n + l.value, 0);
         return (
-          <section key={s.id} aria-label={s.name} className={`w-[270px] shrink-0 snap-start rounded-[28px] p-2 lg:w-auto lg:min-w-[190px] lg:flex-1 ${over === s.id ? 'bg-ink/12' : 'bg-ink/5 dark:bg-transparent'}`}
+          <section key={s.id} aria-label={s.name} className={`w-[270px] shrink-0 snap-start rounded-[28px] p-2 lg:w-auto lg:min-w-[190px] lg:flex-1 ${over === s.id ? 'bg-[rgb(6_28_72/0.8)]' : 'bg-[rgb(6_28_72/0.45)]'}`}
             onDragOver={(e) => { e.preventDefault(); setOver(s.id); }} onDragLeave={() => setOver('')}
             onDrop={(e) => { e.preventDefault(); setOver(''); const id = e.dataTransfer.getData('text/plain'); if (leads.some((l) => l.id === id && l.status !== s.id)) update(id, { status: s.id }); }}>
             <h2 className={`flex items-center justify-between rounded-full px-4 py-2 text-base ${stageTint(settings, s)}`}>{s.name}<span className="num text-base">{list.length}</span></h2>
@@ -85,7 +85,7 @@ export default function Leads(desk) {
         <>
           <div className="mb-4 flex gap-2">
             <div className="relative grow">
-              <Icon name="search" className="pointer-events-none absolute top-4 right-4 text-muted" />
+              <Icon name="search" className="pointer-events-none absolute top-4 right-4 text-[#4b5f80] [text-shadow:none] dark:text-[#b3c4de]" />
               <input type="search" aria-label="חיפוש" className="input rounded-full! border-transparent! ps-12!" placeholder="שם, טלפון, מספר או תגית" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
             </div>
             <button type="button" className="btn" aria-expanded={more} onClick={() => setMore(!more)}><Icon name="filter" /><span className="hidden sm:inline">סינון</span></button>
@@ -104,7 +104,7 @@ export default function Leads(desk) {
                 {[{ id: '', name: 'הכול' }, ...settings.stages].map((s) => {
                   const n = s.id ? base.filter((l) => l.status === s.id).length : base.length;
                   const on = f.status === s.id;
-                  return <button key={s.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, status: s.id })} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 font-medium transition-colors ${on ? 'bg-ink text-page' : 'bg-card hover:bg-soft'}`}>{s.name}<span className="num text-sm opacity-65">{n}</span></button>;
+                  return <button key={s.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, status: s.id })} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 font-medium transition-colors ${on ? 'picked' : 'bg-card hover:bg-soft'}`}>{s.name}<span className="num text-sm opacity-65">{n}</span></button>;
                 })}
               </div>
               <ul className="rounded-[28px] bg-card p-2">

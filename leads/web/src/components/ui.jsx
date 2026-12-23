@@ -18,7 +18,7 @@ export function ToastProvider({ children }) {
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--bar,0px)+env(safe-area-inset-top))] lg:top-auto z-50 flex justify-center px-4 lg:bottom-6">
         {toast && (
-          <div key={toast.key} className={`pointer-events-auto flex max-w-md items-center gap-4 rounded-full px-5 py-3 font-medium shadow-(--lift) ${toast.bad ? 'bg-[#cf1f3c] text-[#fff]' : 'bg-ink text-page'}`}>
+          <div key={toast.key} className={`pointer-events-auto flex max-w-md items-center gap-4 rounded-full px-5 py-3 font-medium shadow-(--lift) ${toast.bad ? 'bg-[#cf1f3c] text-[#fff]' : 'bg-[#06142e] text-[#fff] ring-1 ring-[#fff]/25'}`}>
             <span>{toast.text}</span>
             {toast.action && <button type="button" className="min-h-9 font-bold underline" onClick={() => { setToast(null); toast.action.run(); }}>{toast.action.label}</button>}
           </div>
@@ -110,8 +110,8 @@ export function useBusy() {
 }
 
 // ---------- שלב: תווית בצבע ----------
-const TINT = { won: 'bg-copy-green', lost: 'bg-ink/10' };
-const OPEN_TINTS = ['bg-ticket text-on-ticket', 'bg-copy-blue', 'bg-copy-pink', 'bg-copy-peach'];
+const TINT = { won: 'tint bg-copy-green', lost: 'tint bg-copy-grey' };
+const OPEN_TINTS = ['bg-ticket text-on-ticket', 'tint bg-copy-blue', 'tint bg-copy-pink', 'tint bg-copy-peach'];
 export function stageTint(settings, stage) {
   if (TINT[stage.kind]) return TINT[stage.kind];
   const i = settings.stages.filter((s) => s.kind === 'open').findIndex((s) => s.id === stage.id);
