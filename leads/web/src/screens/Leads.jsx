@@ -17,20 +17,20 @@ function Board({ leads, desk }) {
         const list = leads.filter((l) => l.status === s.id);
         const sum = list.reduce((n, l) => n + l.value, 0);
         return (
-          <section key={s.id} aria-label={s.name} className={`w-[270px] shrink-0 snap-start rounded-md p-2 lg:w-auto lg:min-w-[190px] lg:flex-1 ${over === s.id ? 'bg-ink/15' : 'bg-ink/5'}`}
+          <section key={s.id} aria-label={s.name} className={`w-[270px] shrink-0 snap-start rounded-[28px] p-2 lg:w-auto lg:min-w-[190px] lg:flex-1 ${over === s.id ? 'bg-ink/12' : 'bg-ink/5 dark:bg-transparent'}`}
             onDragOver={(e) => { e.preventDefault(); setOver(s.id); }} onDragLeave={() => setOver('')}
             onDrop={(e) => { e.preventDefault(); setOver(''); const id = e.dataTransfer.getData('text/plain'); if (leads.some((l) => l.id === id && l.status !== s.id)) update(id, { status: s.id }); }}>
-            <h2 className={`flex items-center justify-between rounded-sm px-2.5 py-1.5 text-base ${stageTint(settings, s)}`}>{s.name}<span className="dots text-2xl">{list.length}</span></h2>
+            <h2 className={`flex items-center justify-between rounded-full px-4 py-2 text-base ${stageTint(settings, s)}`}>{s.name}<span className="num text-base">{list.length}</span></h2>
             {sum > 0 && <p className="px-2.5 pt-1.5 text-sm text-muted">{money(sum)}</p>}
             <ul className="mt-2 grid gap-2">
               {list.slice(0, PAGE).map((l) => (
-                <li key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} className="cursor-grab rounded-sm bg-card p-3 active:cursor-grabbing">
+                <li key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} className="cursor-grab rounded-md bg-card p-4 active:cursor-grabbing">
                   <a href={`#/lead/${l.id}`} className="block no-underline" draggable={false}>
-                    <span className="flex items-start justify-between gap-2"><span className="font-medium break-words">{l.name || prettyPhone(l.phone)}</span><span className="dots mt-1 text-xl text-muted">{l.no}</span></span>
+                    <span className="flex items-start justify-between gap-2"><span className="font-medium break-words">{l.name || prettyPhone(l.phone)}</span><span className="num mt-1 text-sm text-muted">{l.no}</span></span>
                     <span className="mt-0.5 block text-sm text-muted">{l.followUp ? `לחזור ${when(l.followUp.at)}` : before(l.createdAt)}</span>
                     {l.assignee && <span className="block text-sm text-muted">{members.find((m) => m.id === l.assignee)?.name}</span>}
                   </a>
-                  <select aria-label={`השלב של ${l.name}`} className="mt-2 min-h-10 w-full rounded-sm border border-line bg-card px-2 text-sm lg:hidden" value={l.status} onChange={(e) => update(l.id, { status: e.target.value })}>
+                  <select aria-label={`השלב של ${l.name}`} className="mt-2 min-h-11 w-full rounded-full bg-soft px-3 text-sm lg:hidden" value={l.status} onChange={(e) => update(l.id, { status: e.target.value })}>
                     {settings.stages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select>
                 </li>
@@ -68,7 +68,7 @@ export default function Leads(desk) {
 
   const sources = [...new Set(leads.map((l) => l.source || 'direct'))];
   const pick = (key, label, options) => (
-    <select key={key} aria-label={label} className="input min-h-11! py-1.5! sm:w-auto!" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
+    <select key={key} aria-label={label} className="input min-h-12! py-2! sm:w-auto!" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
       <option value="">{label}</option>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
     </select>
   );
@@ -85,8 +85,8 @@ export default function Leads(desk) {
         <>
           <div className="mb-4 flex gap-2">
             <div className="relative grow">
-              <Icon name="search" className="pointer-events-none absolute top-3 right-3 text-muted" />
-              <input type="search" aria-label="חיפוש" className="input ps-11!" placeholder="שם, טלפון, מספר או תגית" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+              <Icon name="search" className="pointer-events-none absolute top-4 right-4 text-muted" />
+              <input type="search" aria-label="חיפוש" className="input rounded-full! border-transparent! ps-12!" placeholder="שם, טלפון, מספר או תגית" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
             </div>
             <button type="button" className="btn" aria-expanded={more} onClick={() => setMore(!more)}><Icon name="filter" /><span className="hidden sm:inline">סינון</span></button>
           </div>
@@ -104,16 +104,16 @@ export default function Leads(desk) {
                 {[{ id: '', name: 'הכול' }, ...settings.stages].map((s) => {
                   const n = s.id ? base.filter((l) => l.status === s.id).length : base.length;
                   const on = f.status === s.id;
-                  return <button key={s.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, status: s.id })} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3.5 font-medium ${on ? 'bg-ink text-page' : 'bg-card hover:bg-soft'}`}>{s.name}<span className="dots text-xl">{n}</span></button>;
+                  return <button key={s.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, status: s.id })} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 font-medium transition-colors ${on ? 'bg-ink text-page' : 'bg-card hover:bg-soft'}`}>{s.name}<span className="num text-sm opacity-65">{n}</span></button>;
                 })}
               </div>
-              <ul className="rounded-md bg-card px-3 sm:px-5">
+              <ul className="rounded-[28px] bg-card p-2">
                 {shown.slice(0, limit).map((l) => {
                   const late = l.followUp && l.followUp.at <= now && stageOf(settings, l.status).kind === 'open';
                   return (
-                    <li key={l.id} className="border-b border-line last:border-0">
-                      <a href={`#/lead/${l.id}`} className="-mx-3 grid min-h-[72px] grid-cols-[3.4rem_1fr_auto] items-center gap-x-3 px-3 py-2.5 no-underline hover:bg-soft sm:-mx-5 sm:px-5 lg:grid-cols-[4rem_1.3fr_1fr_1fr_9rem_9rem] lg:gap-x-5">
-                        <span className="dots text-[2.3rem]">{l.no}</span>
+                    <li key={l.id}>
+                      <a href={`#/lead/${l.id}`} className="grid min-h-[76px] grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-md px-3 py-2.5 no-underline transition-colors hover:bg-soft lg:grid-cols-[3.4rem_1.3fr_1fr_1fr_9rem_9rem] lg:gap-x-5">
+                        <span className="num num-chip">{l.no}</span>
                         <span className="min-w-0"><span className="block truncate font-medium">{l.name || 'בלי שם'}</span><span className="block truncate text-sm text-muted"><bdi dir="ltr">{prettyPhone(l.phone) || l.email}</bdi></span></span>
                         <span className="hidden min-w-0 lg:block"><span className="block truncate">{l.formTitle || 'נוסף ידנית'}</span><span className="block truncate text-sm text-muted">{sourceName(l.source)}</span></span>
                         <span className="hidden min-w-0 truncate lg:block">{members.find((m) => m.id === l.assignee)?.name || <span className="text-muted">בלי שיוך</span>}{l.value > 0 && <span className="block text-sm text-muted">{money(l.value)}</span>}</span>

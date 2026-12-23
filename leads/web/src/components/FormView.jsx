@@ -21,7 +21,7 @@ function Question({ f, value, set, error }) {
 
   if (f.type === 'heading') {
     return (
-      <div className="border-t-2 border-dashed border-line pt-6">
+      <div className="border-t border-line pt-7">
         <h2 className="text-xl">{f.label}</h2>
         {f.help && <p className="mt-1 text-muted">{f.help}</p>}
       </div>
@@ -77,7 +77,7 @@ function Question({ f, value, set, error }) {
         <div className="grid grid-cols-5 gap-2" dir="ltr">
           {[1, 2, 3, 4, 5].map((n) => (
             <label key={n} className="choice justify-center has-checked:bg-ink! has-checked:text-card!">
-              <input type="radio" className="sr-only" name={id} checked={Number(value) === n} onChange={() => set(n)} /><span className="dots text-3xl">{n}</span>
+              <input type="radio" className="sr-only" name={id} checked={Number(value) === n} onChange={() => set(n)} /><span className="num text-xl">{n}</span>
             </label>
           ))}
         </div>
@@ -90,12 +90,12 @@ function Question({ f, value, set, error }) {
 export default function FormView({ form, business, values, setValues, errors = {}, busy, onSubmit, problem }) {
   return (
     <div className="mx-auto w-full max-w-[600px]">
-      <header className="px-5 pt-8 pb-6 sm:px-8">
+      <header className="px-6 pt-10 pb-8 sm:px-9 sm:pt-14">
         {business && <p className="mb-3 font-medium">{business}</p>}
-        <h1 className="text-[clamp(1.9rem,8cqw,2.7rem)] leading-[1.12]">{form.title || 'כותרת הטופס'}</h1>
+        <h1 className="text-[clamp(2.2rem,10cqw,3.4rem)] leading-[1.02] tracking-[-0.03em]">{form.title || 'כותרת הטופס'}</h1>
         {form.intro && <p className="mt-3 max-w-[52ch] text-[17px] whitespace-pre-line">{form.intro}</p>}
       </header>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit?.(); }} className="ticket ticket-form relative grid gap-7 px-5! pt-9! pb-10! sm:px-8!">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit?.(); }} className="ticket ticket-form relative mx-3 grid gap-8 px-5! pt-8! pb-5! sm:mb-6 sm:px-8! sm:pt-10! sm:pb-8!">
         {visibleFields(form, values).map((f) => (
           <Question key={f.id} f={f} value={values[f.id]} error={errors[f.id]} set={(v) => setValues({ ...values, [f.id]: v })} />
         ))}
@@ -103,7 +103,7 @@ export default function FormView({ form, business, values, setValues, errors = {
         <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" value={values.website || ''} onChange={(e) => setValues({ ...values, website: e.target.value })} />
         <div>
           {problem && <p role="alert" className="mb-3 font-medium text-late">{problem}</p>}
-          <button type="submit" className="btn btn-main min-h-14! w-full text-lg" disabled={busy}>{busy ? 'שולח…' : form.button}</button>
+          <button type="submit" className="btn btn-main min-h-16! w-full text-lg" disabled={busy}>{busy ? 'שולח…' : form.button}</button>
         </div>
       </form>
     </div>

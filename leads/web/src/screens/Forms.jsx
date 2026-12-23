@@ -7,7 +7,7 @@ import { SOURCES, formLink, sourceName } from '../lib/desk';
 import { cleanSource } from '../lib/model';
 import { STARTERS } from '../lib/starters';
 
-const SHEET = { blue: 'bg-[#cddcff]', pink: 'bg-[#f9d3de]', yellow: 'bg-[#ffe788]', green: 'bg-[#c6ebd2]', white: 'bg-[#eeedf6]' };
+const SHEET = { blue: 'bg-[#b5ccff]', pink: 'bg-[#ffc2d9]', yellow: 'bg-[#ffd52e]', green: 'bg-[#a9e6c3]', white: 'bg-[#e4e7ee]' };
 
 function Qr({ url, name }) {
   const ref = useRef(null);
@@ -22,7 +22,7 @@ function Qr({ url, name }) {
     const g = c.getContext('2d');
     g.fillStyle = '#fff';
     g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#221f7a';
+    g.fillStyle = '#14161b';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x + 4) * px, (y + 4) * px, px, px);
   }, [url]);
   const save = () => Object.assign(document.createElement('a'), { href: ref.current.toDataURL('image/png'), download: `ברקוד ${name}.png` }).click();
@@ -65,7 +65,7 @@ export default function Forms({ forms, refresh, leads }) {
   const toggle = (f) => run(async () => { await api('/form/save', { ...f, active: !f.active }); await refresh(); toast(f.active ? 'הטופס נסגר. הלידים נשארו' : 'הטופס פתוח שוב'); });
   const picker = (
     <ul className="grid gap-2 sm:grid-cols-2">
-      {STARTERS.map((s) => <li key={s.id}><a href={`#/form/new-${s.id}`} className={`paper flex min-h-24 flex-col justify-end rounded-sm p-4 no-underline outline-offset-2 hover:outline-3 hover:outline-ink ${SHEET[s.form.color]}`}><span className="text-lg font-bold">{s.name}</span><span>{s.note}</span></a></li>)}
+      {STARTERS.map((s) => <li key={s.id}><a href={`#/form/new-${s.id}`} className={`paper flex min-h-28 flex-col justify-end rounded-[24px] p-5 no-underline outline-offset-2 hover:outline-3 hover:outline-ink ${SHEET[s.form.color]}`}><span className="text-lg font-bold">{s.name}</span><span>{s.note}</span></a></li>)}
     </ul>
   );
   return (
@@ -77,14 +77,14 @@ export default function Forms({ forms, refresh, leads }) {
           const s = f.stats;
           const rate = s.views ? Math.min(100, Math.round((s.submits / s.views) * 100)) : 0;
           return (
-            <li key={f.id} className="grid overflow-hidden rounded-md bg-card sm:grid-cols-[150px_1fr]">
-              <a href={`#/form/${f.id}`} aria-label={`עריכת ${f.title}`} className={`paper hidden place-items-center p-4 sm:grid ${SHEET[f.color]}`}>
-                <span aria-hidden="true" className="ticket ticket-form grid w-20 gap-2 px-2.5! py-4!" style={{ '--r': '2px' }}>{f.fields.slice(0, 5).map((x) => <span key={x.id} className={`block h-1.5 ${x.type === 'heading' ? 'w-1/2 bg-ink' : 'bg-line'}`} />)}<span className="block h-3 bg-ink" /></span>
+            <li key={f.id} className="grid overflow-hidden rounded-[28px] bg-card sm:grid-cols-[150px_1fr]">
+              <a href={`#/form/${f.id}`} aria-label={`עריכת ${f.title}`} className={`paper m-2 hidden place-items-center rounded-[22px] p-4 sm:grid ${SHEET[f.color]}`}>
+                <span aria-hidden="true" className="grid w-20 gap-2 rounded-sm bg-card px-3 py-4">{f.fields.slice(0, 5).map((x) => <span key={x.id} className={`block h-1.5 rounded-full ${x.type === 'heading' ? 'w-1/2 bg-ink' : 'bg-ink/15'}`} />)}<span className="mt-1 block h-3.5 rounded-full bg-ink" /></span>
               </a>
               <div className="min-w-0 p-4 sm:p-5">
-                <div className="flex items-start justify-between gap-3"><h2 className="text-xl break-words"><a href={`#/form/${f.id}`} className="no-underline hover:underline">{f.title}</a></h2><span className={`shrink-0 text-sm font-medium ${f.active ? 'text-done' : 'text-late'}`}>{f.active ? 'פתוח' : 'סגור'}</span></div>
+                <div className="flex items-start justify-between gap-3"><h2 className="text-xl break-words"><a href={`#/form/${f.id}`} className="no-underline hover:underline">{f.title}</a></h2><span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${f.active ? 'bg-copy-green' : 'bg-soft text-late'}`}>{f.active ? 'פתוח' : 'סגור'}</span></div>
                 <p className="mt-1 text-muted">{s.views ? `${s.views} פתחו, ${s.submits} מילאו (${rate}%)` : s.submits ? `${s.submits} מילאו` : 'עוד לא נפתח. שולחים את הקישור ומתחילים'}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-1.5 sm:gap-2">
                   <button type="button" className="btn btn-sm btn-main" onClick={() => setShare(f)}><Icon name="share" size={18} />לשתף</button>
                   <a className="btn btn-sm" href={`#/form/${f.id}`}>לערוך</a>
                   {leads.some((l) => l.formId === f.id) && <a className="btn btn-sm" href={`#/leads?form=${f.id}`}>הלידים</a>}

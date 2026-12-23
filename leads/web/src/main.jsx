@@ -3,10 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { applyTheme } from './lib/theme';
 import { parseRoute } from './lib/route';
-import '@fontsource-variable/handjet/wght.css';
-import '@fontsource/ibm-plex-sans-hebrew/400.css';
-import '@fontsource/ibm-plex-sans-hebrew/500.css';
-import '@fontsource/ibm-plex-sans-hebrew/700.css';
+import '@fontsource-variable/google-sans/wght.css';
 import './index.css';
 
 applyTheme();
