@@ -10,7 +10,7 @@ const roleName = (r) => (r === 'owner' ? 'מנהל ראשי' : ROLES.find((x) =>
 const inviteLink = (code) => `${window.location.href.split('#')[0]}#/invite/${code}`;
 
 function Section({ title, note, children }) {
-  return <section className="grid gap-4 border-t-2 border-ink pt-5 pb-9 lg:grid-cols-[230px_1fr] lg:gap-10"><div><h2 className="text-xl">{title}</h2>{note && <p className="mt-1 text-muted">{note}</p>}</div><div className="min-w-0 max-w-2xl">{children}</div></section>;
+  return <section className="mb-4 grid gap-5 rounded-[28px] bg-card p-5 sm:p-7 lg:grid-cols-[230px_1fr] lg:gap-10"><div><h2 className="text-xl">{title}</h2>{note && <p className="mt-1 text-muted">{note}</p>}</div><div className="min-w-0 max-w-2xl">{children}</div></section>;
 }
 
 function Notifications() {
@@ -48,7 +48,7 @@ function Team({ members, me, refresh }) {
   const again = (m) => run(async () => setLink({ name: m.name, url: inviteLink((await api('/member/invite', { id: m.id })).code) }));
   return (
     <>
-      <ul className="rounded-md bg-card px-4">
+      <ul>
         {members.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-3 last:border-0">
             <div className="min-w-0 grow"><p className="font-medium">{m.name}{m.id === me.id ? ' (אני)' : ''}</p><p className="text-sm text-muted">{roleName(m.role)}{m.pending ? ', עוד לא נכנס' : ''}</p></div>

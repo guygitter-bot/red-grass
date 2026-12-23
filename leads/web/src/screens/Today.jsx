@@ -8,7 +8,7 @@ import { go } from '../lib/route';
 
 const why = (l, now) => (l.followUp ? { late: true, text: `הבטחנו לחזור ${when(l.followUp.at, now)}` } : { text: now - l.createdAt < 60000 ? 'הגיע ממש עכשיו' : `מחכה כבר ${ago(l.createdAt, now)}` });
 
-function Ticket({ lead, desk, now }) {
+function Ticket({ lead, desk, now, more }) {
   const toast = useToast();
   const [torn, setTorn] = useState(false);
   const [wa, setWa] = useState(false);
@@ -31,25 +31,25 @@ function Ticket({ lead, desk, now }) {
   const reason = why(lead, now);
 
   return (
-    <div className={`ticket-wrap ${torn ? 'torn' : 'printed'}`}>
-      <article className="ticket px-6! sm:px-9!">
+    <div className="deck" data-more={more ? Math.min(more, 2) : undefined}>
+      <article className={`ticket ${torn ? 'torn' : 'printed'}`}>
         <div className="grid gap-x-8 gap-y-6 sm:grid-cols-[auto_1fr] sm:items-end">
-          <p className="dots w-fit text-[8.5rem] sm:text-[10.5rem]" aria-label={`מספר ${lead.no}`}>{lead.no}</p>
+          <p className="num num-big w-fit text-[8.2rem] sm:text-[11rem]" aria-label={`מספר ${lead.no}`}>{lead.no}</p>
           <div className="min-w-0 sm:pb-1">
             <h2 className="text-3xl break-words">{lead.name || prettyPhone(lead.phone) || lead.email}</h2>
-            <p className={`mt-2 font-medium ${reason.late ? 'text-[#a3122a]' : ''}`}>{reason.text}</p>
+            <p className={`mt-2 font-medium ${reason.late ? 'text-[#a80f2b]' : ''}`}>{reason.text}</p>
             {lead.followUp?.text && <p>{lead.followUp.text}</p>}
             <p className="mt-1">{lead.formTitle || 'נוסף ידנית'}{lead.source && lead.formTitle ? `, דרך ${sourceName(lead.source)}` : ''}</p>
             {lead.earlier > 0 && <p className="mt-1 font-medium">כבר פנה בעבר</p>}
           </div>
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:flex">
+        <div className="mt-7 grid grid-cols-2 gap-2 sm:flex">
           {lead.phone && <a className="btn btn-main" href={`tel:${lead.phone}`}><Icon name="phone" /><span dir="ltr">{prettyPhone(lead.phone)}</span></a>}
           {lead.phone && <button type="button" className="btn" onClick={() => setWa(true)}><Icon name="chat" />וואטסאפ</button>}
           {!lead.phone && lead.email && <a className="btn btn-main" href={`mailto:${lead.email}`}><Icon name="mail" />לכתוב מייל</a>}
           <a className="btn col-span-2" href={`#/lead/${lead.id}`}>לכל הפרטים</a>
         </div>
-        <div className="tear-line my-5" />
+        <div className="tear-line my-6" />
         <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="מה קרה?">
           <span className="w-full font-medium sm:me-2 sm:w-auto">מה קרה?</span>
           <button type="button" className="btn btn-sm grow sm:grow-0" onClick={talked}>דיברנו</button>
@@ -66,8 +66,8 @@ export function QueueRow({ lead, now, later }) {
   const r = later ? { text: when(lead.followUp.at, now) } : why(lead, now);
   return (
     <li>
-      <a href={`#/lead/${lead.id}`} className="grid min-h-16 grid-cols-[3.6rem_1fr_auto] items-center gap-3 border-b border-line py-2 no-underline hover:bg-soft">
-        <span className="dots text-[2.4rem]">{lead.no}</span>
+      <a href={`#/lead/${lead.id}`} className="grid min-h-[72px] grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md px-3 py-2 no-underline transition-colors hover:bg-soft">
+        <span className="num num-chip">{lead.no}</span>
         <span className="min-w-0"><span className="block truncate font-medium">{lead.name || prettyPhone(lead.phone)}</span><span className="block truncate text-sm text-muted">{lead.followUp?.text || lead.formTitle}</span></span>
         <span className={`text-end text-sm ${r.late ? 'font-medium text-late' : 'text-muted'}`}>{r.late ? when(lead.followUp.at, now) : later ? r.text : ago(lead.createdAt, now)}</span>
       </a>
@@ -92,7 +92,7 @@ export default function Today(desk) {
       <Head title={next ? 'הבא בתור' : 'התור ריק'} />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)] lg:gap-10">
         <div>
-          {next && <Ticket key={next.id} lead={next} desk={desk} now={now} />}
+          {next && <Ticket key={next.id} lead={next} desk={desk} now={now} more={rest.length} />}
           {!next && leads.length > 0 && <Empty title="אף אחד לא מחכה">כשתגיע פנייה חדשה, או כשיגיע הזמן לחזור למישהו, היא תופיע כאן.</Empty>}
           {!leads.length && (
             manager
@@ -100,9 +100,9 @@ export default function Today(desk) {
               : <Empty title="עוד לא שויכו אליך לידים">כשהמנהל ישייך אליך פנייה, היא תופיע כאן.</Empty>
           )}
         </div>
-        <div className="grid content-start gap-8">
-          {rest.length > 0 && <section><h2 className="mb-1 text-xl">אחריו</h2><ul>{rest.slice(0, 8).map((l) => <QueueRow key={l.id} lead={l} now={now} />)}</ul>{rest.length > 8 && <p className="pt-3 text-muted">ועוד {rest.length - 8} בתור</p>}</section>}
-          {later.length > 0 && <section><h2 className="mb-1 text-xl">לחזור בהמשך</h2><ul>{later.slice(0, 6).map((l) => <QueueRow key={l.id} lead={l} now={now} later />)}</ul></section>}
+        <div className="grid content-start gap-8 pt-2 lg:pt-0">
+          {rest.length > 0 && <section><h2 className="mb-3 text-xl">אחריו</h2><ul className="rounded-[28px] bg-card p-2">{rest.slice(0, 8).map((l) => <QueueRow key={l.id} lead={l} now={now} />)}</ul>{rest.length > 8 && <p className="pt-3 text-muted">ועוד {rest.length - 8} בתור</p>}</section>}
+          {later.length > 0 && <section><h2 className="mb-3 text-xl">לחזור בהמשך</h2><ul className="rounded-[28px] bg-card p-2">{later.slice(0, 6).map((l) => <QueueRow key={l.id} lead={l} now={now} later />)}</ul></section>}
           {week.length > 0 && <p className="text-muted">בשבוע האחרון {week.length === 1 ? 'נכנס ליד אחד' : `נכנסו ${week.length} לידים`}{won ? `, ומהם ${won === 1 ? 'אחד כבר נסגר' : `${won} כבר נסגרו`} בהצלחה` : ''}. <a href="#/reports">לסיכום המלא</a></p>}
         </div>
       </div>

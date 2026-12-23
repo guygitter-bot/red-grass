@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icon';
 
-// ---------- הודעה קצרה בתחתית ----------
+// ---------- הודעה קצרה (בטלפון למעלה, כדי לא לכסות את כפתורי הכרטיס) ----------
 const ToastCtx = createContext(() => {});
 export const useToast = () => useContext(ToastCtx);
 
@@ -16,9 +16,9 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--bar,0px)+env(safe-area-inset-top))] lg:top-auto z-50 flex justify-center px-4 lg:bottom-6">
         {toast && (
-          <div key={toast.key} className={`pointer-events-auto flex max-w-md items-center gap-4 rounded-md px-4 py-3 font-medium shadow-[0_8px_24px_rgb(20_18_47/0.28)] ${toast.bad ? 'bg-[#b9152f] text-[#fff]' : 'bg-ink text-page'}`}>
+          <div key={toast.key} className={`pointer-events-auto flex max-w-md items-center gap-4 rounded-full px-5 py-3 font-medium shadow-(--lift) ${toast.bad ? 'bg-[#cf1f3c] text-[#fff]' : 'bg-ink text-page'}`}>
             <span>{toast.text}</span>
             {toast.action && <button type="button" className="min-h-9 font-bold underline" onClick={() => { setToast(null); toast.action.run(); }}>{toast.action.label}</button>}
           </div>
@@ -36,7 +36,7 @@ export function Sheet({ title, onClose, children, wide }) {
   }, []);
   return (
     <dialog ref={ref} className="sheet" style={wide ? { maxWidth: 760 } : undefined} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
-      <div className="p-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <div className="p-6 pb-[calc(20px+env(safe-area-inset-bottom))]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-xl">{title}</h2>
           <button type="button" className="btn-icon -me-2" onClick={onClose} aria-label="סגירה"><Icon name="close" /></button>
@@ -109,16 +109,16 @@ export function useBusy() {
   return [busy, run];
 }
 
-// ---------- שלב: חותמת בצבע של דף העתק ----------
-const TINT = { won: 'bg-copy-green', lost: 'bg-soft text-muted' };
-const OPEN_TINTS = ['bg-ticket text-on-ticket', 'bg-copy-blue', 'bg-copy-pink'];
+// ---------- שלב: תווית בצבע ----------
+const TINT = { won: 'bg-copy-green', lost: 'bg-ink/10' };
+const OPEN_TINTS = ['bg-ticket text-on-ticket', 'bg-copy-blue', 'bg-copy-pink', 'bg-copy-peach'];
 export function stageTint(settings, stage) {
   if (TINT[stage.kind]) return TINT[stage.kind];
   const i = settings.stages.filter((s) => s.kind === 'open').findIndex((s) => s.id === stage.id);
-  return i <= 0 ? OPEN_TINTS[0] : OPEN_TINTS[1 + ((i - 1) % 2)];
+  return i <= 0 ? OPEN_TINTS[0] : OPEN_TINTS[1 + ((i - 1) % 3)];
 }
 export function StageTag({ settings, stage }) {
-  return <span className={`inline-block rounded-sm px-2 py-0.5 text-sm font-medium whitespace-nowrap ${stageTint(settings, stage)}`}>{stage.name}</span>;
+  return <span className={`inline-block rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap ${stageTint(settings, stage)}`}>{stage.name}</span>;
 }
 
 export function Empty({ title, children, action }) {
@@ -134,7 +134,7 @@ export function Empty({ title, children, action }) {
 export function Head({ title, children }) {
   return (
     <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[1.75rem]">{title}</h1>
+      <h1 className="text-[2.1rem] sm:text-[2.5rem]">{title}</h1>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
   );

@@ -8,7 +8,7 @@ import { go } from '../lib/route';
 import { newFieldId, startForm } from '../lib/starters';
 
 const COLOR_NAME = { blue: 'כחול', pink: 'ורוד', yellow: 'צהוב', green: 'ירוק', white: 'לבן' };
-const DOT = { blue: '#cddcff', pink: '#f9d3de', yellow: '#ffe788', green: '#c6ebd2', white: '#eeedf6' };
+const DOT = { blue: '#b5ccff', pink: '#ffc2d9', yellow: '#ffd52e', green: '#a9e6c3', white: '#e4e7ee' };
 const LABELS = { name: 'שם מלא', phone: 'טלפון', email: 'מייל', consent: 'אפשר לחזור אליי בנוגע לפנייה הזאת' };
 
 function Editor({ f, i, all, set, open, onOpen, move, remove, copy }) {
@@ -96,7 +96,7 @@ export default function FormEditor({ route, forms, members, settings, refresh })
   };
 
   const preview = (
-    <div className={`paper paper-${clean.color} @container relative overflow-hidden rounded-md pb-8`}>
+    <div className={`paper paper-${clean.color} @container relative overflow-hidden rounded-[32px]`}>
       <FormView form={clean} business={settings.business} values={values} setValues={setValues} onSubmit={() => toast('זו רק תצוגה. שום דבר לא נשלח')} />
     </div>
   );
@@ -104,8 +104,8 @@ export default function FormEditor({ route, forms, members, settings, refresh })
     <>
       <button type="button" className="-ms-2 mb-3 inline-flex min-h-11 items-center gap-1 px-2 hover:underline" onClick={() => (dirty ? setLeaving(true) : go('forms'))}><Icon name="back" size={20} />לכל הטפסים</button>
       <div className="sticky top-0 z-30 -mx-4 mb-5 flex items-center gap-2 bg-page px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-        <div className="flex rounded-md bg-card p-1" role="group" aria-label="חלקי העורך">
-          {[['questions', 'שאלות'], ['settings', 'עיצוב ונוסח'], ['preview', 'תצוגה']].map(([id, name]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`min-h-10 rounded-sm px-2.5 font-medium whitespace-nowrap sm:px-3 ${tab === id ? 'bg-ink text-page' : ''} ${id === 'preview' ? 'lg:hidden' : ''}`}>{name}</button>)}
+        <div className="seg" role="group" aria-label="חלקי העורך">
+          {[['questions', 'שאלות'], ['settings', 'עיצוב ונוסח'], ['preview', 'תצוגה']].map(([id, name]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={id === 'preview' ? 'lg:hidden' : ''}>{name}</button>)}
         </div>
         <button type="button" className="btn btn-sm btn-main ms-auto" onClick={save} disabled={busy || !dirty}>{busy ? 'שומר…' : 'לשמור'}</button>
       </div>
@@ -124,7 +124,7 @@ export default function FormEditor({ route, forms, members, settings, refresh })
                     remove={() => setFields(form.fields.filter((x) => x.id !== f.id))} />
                 ))}
               </ol>
-              <button type="button" className="btn border-dashed!" onClick={() => setAdding(true)}><Icon name="plus" />להוסיף שאלה</button>
+              <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" />להוסיף שאלה</button>
             </div>
           )}
           {tab === 'settings' && (
@@ -133,7 +133,7 @@ export default function FormEditor({ route, forms, members, settings, refresh })
               <TextField label="הכיתוב על הכפתור" value={form.button || ''} onChange={(button) => change({ button })} />
               <TextField area label="מה כותבים אחרי השליחה" value={form.thanks || ''} placeholder="תודה! קיבלנו את הפרטים ונחזור אליך בהקדם." onChange={(thanks) => change({ thanks })} />
               <fieldset><legend className="mb-2 font-medium">צבע הדף</legend><div className="flex flex-wrap gap-2">
-                {COLORS.map((c) => <label key={c} className="choice pe-5"><input type="radio" name="color" className="sr-only" checked={clean.color === c} onChange={() => change({ color: c })} /><span className="h-7 w-7 rounded-sm border border-[#221f7a]" style={{ background: DOT[c] }} />{COLOR_NAME[c]}</label>)}
+                {COLORS.map((c) => <label key={c} className="choice pe-5"><input type="radio" name="color" className="sr-only" checked={clean.color === c} onChange={() => change({ color: c })} /><span className="h-7 w-7 rounded-full border border-ink/20" style={{ background: DOT[c] }} />{COLOR_NAME[c]}</label>)}
               </div></fieldset>
               <SelectField label="מי מטפל בלידים מהטופס" value={form.assign || ''} onChange={(assign) => change({ assign })} hint="לפי תור: כל ליד עובר לסוכן הבא"
                 options={[['', 'בלי שיוך, אני אחלק'], ['round', 'לפי תור בין הסוכנים'], ...members.map((m) => [m.id, m.name])]} />

@@ -67,7 +67,7 @@ export default function PublicForm({ id, src }) {
 
   const color = state.form?.color || 'blue';
   return (
-    <main className={`paper paper-${color} @container min-h-dvh pb-[calc(48px+env(safe-area-inset-bottom))]`}>
+    <main className={`paper paper-${color} @container min-h-dvh pb-[calc(12px+env(safe-area-inset-bottom))]`}>
       {state.loading && <div className="mx-auto max-w-[600px] px-5 pt-10" aria-label="טוען"><div className="h-9 w-2/3 rounded-sm bg-card/60" /><div className="mt-10 h-[60vh] rounded-sm bg-card/60" /></div>}
       {(state.error || state.closed) && (
         <div className="mx-auto max-w-[600px] px-5 pt-20">
@@ -79,10 +79,10 @@ export default function PublicForm({ id, src }) {
       {state.form && !done && <FormView form={state.form} business={state.business} values={values} setValues={change} errors={errors} busy={busy} problem={problem} onSubmit={submit} />}
       {done && (
         <div className="mx-auto max-w-[460px] px-5 pt-14" role="status">
-          <div className="ticket-wrap"><div className="ticket ticket-form printed px-7! py-12! text-center">
+          <div><div className="ticket ticket-form printed py-12! text-center">
             {state.business && <p className="font-medium">{state.business}</p>}
-            {done.no > 0 && <><p className="mt-6 text-muted">הפנייה שלך היא מספר</p><p className="dots mt-3 text-[9rem]">{done.no}</p></>}
-            <div className="tear-line my-7" />
+            {done.no > 0 && <><p className="mt-6 text-muted">הפנייה שלך היא מספר</p><p className="num num-big mt-5 text-[9rem]">{done.no}</p></>}
+            <div className="tear-line my-9" />
             <h1 className="text-2xl">הפרטים התקבלו</h1>
             <p className="mt-2 text-lg whitespace-pre-line">{done.thanks}</p>
           </div></div>

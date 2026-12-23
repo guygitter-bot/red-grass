@@ -101,7 +101,7 @@ function Desk({ route }) {
     return (
       <main className="mx-auto max-w-xl px-5 pt-24">
         {error ? <><h1 className="text-2xl">האפליקציה לא נטענה</h1><p className="mt-2 text-muted">{error}</p><button type="button" className="btn btn-main mt-5" onClick={() => window.location.reload()}>לנסות שוב</button></>
-          : <div aria-label="טוען"><div className="h-9 w-40 rounded-sm bg-card" /><div className="mt-8 h-72 rounded-sm bg-card" /></div>}
+          : <div aria-label="טוען"><div className="h-9 w-40 rounded-full bg-card" /><div className="mt-8 h-72 rounded-lg bg-card" /></div>}
       </main>
     );
   }
@@ -115,22 +115,22 @@ function Desk({ route }) {
     ...(manager && { forms: <Forms {...props} />, form: <FormEditor key={route.id} {...props} /> }),
   };
   return (
-    <div className="lg:grid lg:grid-cols-[212px_1fr]">
-      <nav aria-label="ראשי" className="fixed inset-x-0 bottom-0 z-40 flex border-t-2 border-ink bg-card pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:gap-1 lg:border-t-0 lg:border-e-2 lg:p-4">
-        <p className="hidden pb-6 pt-2 text-lg leading-tight font-bold lg:block">{data.settings.appName}</p>
+    <div className="lg:grid lg:grid-cols-[232px_1fr]">
+      <nav aria-label="ראשי" className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md rounded-full bg-card p-1.5 shadow-(--lift) lg:sticky lg:inset-x-auto lg:top-3 lg:bottom-auto lg:m-3 lg:h-[calc(100dvh-24px)] lg:max-w-none lg:flex-col lg:gap-1 lg:rounded-lg lg:p-3 lg:shadow-none">
+        <p className="hidden px-3 pt-4 pb-7 text-xl leading-tight font-bold lg:block">{data.settings.appName}</p>
         {nav.map((n) => {
           const on = here === n.id;
           return (
             <a key={n.id} href={`#/${n.path}`} aria-current={on ? 'page' : undefined}
-              className={`relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[13px] font-medium no-underline lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:rounded-md lg:px-3 lg:text-base ${on ? 'bg-ink text-page' : 'text-ink hover:bg-soft'}`}>
+              className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[12px] transition-colors font-medium no-underline lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-base ${on ? 'bg-ink text-page' : 'text-ink hover:bg-soft'}`}>
               <Icon name={n.icon} />{n.name}
-              {n.id === 'today' && waiting > 0 && <span className="dots absolute top-1 start-[calc(50%-34px)] rounded-sm bg-ticket px-1 py-0.5 text-lg text-on-ticket lg:static lg:ms-auto lg:px-1.5">{waiting}</span>}
+              {n.id === 'today' && waiting > 0 && <span className="num absolute top-1 start-[calc(50%-30px)] grid h-5 min-w-5 place-items-center rounded-full bg-ticket px-1 text-[12px] text-on-ticket lg:static lg:ms-auto lg:h-6 lg:min-w-6 lg:text-sm">{waiting}</span>}
             </a>
           );
         })}
-        <p className="mt-auto hidden text-sm text-muted lg:block">{data.me.name}</p>
+        <p className="mt-auto hidden px-3 pb-2 text-sm text-muted lg:block">{data.me.name}</p>
       </nav>
-      <main className="mx-auto w-full max-w-[1240px] min-w-0 overflow-x-clip px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-9 lg:pt-8 lg:pb-12">
+      <main className="mx-auto w-full max-w-[1240px] min-w-0 overflow-x-clip px-4 pt-7 pb-[calc(116px+env(safe-area-inset-bottom))] sm:px-6 lg:px-9 lg:pt-8 lg:pb-12">
         {screens[route.screen] || screens.today}
       </main>
     </div>

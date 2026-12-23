@@ -7,10 +7,7 @@ import { getToken, setToken, useDemoServer } from '../lib/api';
 import { useRoute } from '../lib/route';
 import { applyTheme } from '../lib/theme';
 import { open, restart, send } from './server';
-import '@fontsource-variable/handjet/wght.css';
-import '@fontsource/ibm-plex-sans-hebrew/400.css';
-import '@fontsource/ibm-plex-sans-hebrew/500.css';
-import '@fontsource/ibm-plex-sans-hebrew/700.css';
+import '@fontsource-variable/google-sans/wght.css';
 import '../index.css';
 
 function Demo({ first }) {
@@ -62,7 +59,7 @@ function Demo({ first }) {
   const isPublic = route.screen === 'public';
   return (
     <>
-      <aside aria-label="מערכת לדוגמה" className="flex flex-wrap items-center gap-x-5 bg-ink px-4 text-sm sm:py-1 text-page sm:px-6">
+      <aside aria-label="מערכת לדוגמה" className="flex flex-wrap items-center gap-x-5 bg-ink px-4 text-sm sm:py-1 text-page sm:px-6 dark:bg-soft dark:text-ink">
         <p className="grow pt-2 sm:pb-2">{isPublic ? 'טופס לדוגמה. מה שממלאים כאן לא נשלח לאף אחד.' : <>מערכת לדוגמה, הלקוחות מומצאים.<span className="hidden sm:inline"> השינויים נשמרים רק במכשיר הזה.</span></>}</p>
         {isPublic ? <a className="flex min-h-11 items-center font-medium underline" href="#/">למערכת לדוגמה</a> : (
           <div className="flex gap-5">
@@ -72,7 +69,7 @@ function Demo({ first }) {
         )}
       </aside>
       <App key={round} />
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 lg:bottom-6 flex justify-center px-4">{notice && <p className="rounded-md bg-ink px-4 py-3 font-medium text-page shadow-[0_8px_24px_rgb(20_18_47/0.28)]">{notice}</p>}</div>
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--bar,0px)+env(safe-area-inset-top))] lg:top-auto z-50 lg:bottom-6 flex justify-center px-4">{notice && <p className="rounded-full bg-ink px-5 py-3 font-medium text-page shadow-(--lift)">{notice}</p>}</div>
       {asking && (
         <Sheet title="להתחיל את הדוגמה מחדש?" onClose={() => setAsking(false)}>
           <p>הטפסים והלקוחות לדוגמה יחזרו למצב ההתחלתי, וכל מה ששינית כאן יימחק.</p>
@@ -86,5 +83,6 @@ function Demo({ first }) {
 applyTheme();
 open().then((tokens) => {
   useDemoServer(send, tokens.owner);
+  document.documentElement.style.setProperty('--bar', '72px'); // הודעות קופצות – מתחת לפס של הדוגמה
   createRoot(document.getElementById('root')).render(<StrictMode><Demo first={tokens} /></StrictMode>);
 });

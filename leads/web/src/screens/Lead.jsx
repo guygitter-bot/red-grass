@@ -82,9 +82,9 @@ export default function Lead(desk) {
     <>
       <a href="#/leads" className="-ms-2 mb-3 inline-flex min-h-11 items-center gap-1 px-2 no-underline hover:underline"><Icon name="back" size={20} />לכל הלידים</a>
       <header className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-4">
-        <span className="dots rounded-sm bg-ticket px-4 py-4 text-[4.4rem] text-on-ticket">{lead.no}</span>
+        <span className="num num-big rounded-[28px] bg-ticket px-5 py-6 text-[4rem] text-on-ticket">{lead.no}</span>
         <div className="min-w-0 grow">
-          <h1 className="text-3xl break-words">{lead.name || 'בלי שם'}</h1>
+          <h1 className="text-[2.1rem] break-words sm:text-[2.5rem]">{lead.name || 'בלי שם'}</h1>
           <p className="mt-1 text-muted">{lead.formTitle || 'נוסף ידנית'}{lead.formTitle && lead.source ? `, דרך ${sourceName(lead.source)}` : ''}. {when(lead.createdAt)}</p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -106,7 +106,7 @@ export default function Lead(desk) {
           <section>
             <h2 className="mb-2 text-xl">תזכורת</h2>
             {lead.followUp ? (
-              <div className="rounded-md bg-card p-4">
+              <div className="rounded-[28px] bg-card p-5">
                 <p className={`font-medium ${late ? 'text-late' : ''}`}>{late ? 'היה צריך לחזור ' : 'לחזור '}{when(lead.followUp.at)}</p>
                 {lead.followUp.text && <p>{lead.followUp.text}</p>}
                 <div className="mt-3 flex gap-2"><button type="button" className="btn btn-sm" onClick={() => patch({ followUp: null }, 'התזכורת טופלה')}><Icon name="check" size={18} />טופל</button><button type="button" className="btn btn-sm" onClick={() => setOpen('follow')}>לדחות או לשנות</button></div>
@@ -116,7 +116,7 @@ export default function Lead(desk) {
 
           <section>
             <div className="mb-1 flex items-center justify-between"><h2 className="text-xl">הפרטים</h2><button type="button" className="btn-icon" onClick={() => setOpen('edit')} aria-label="עריכת פרטים"><Icon name="edit" /></button></div>
-            <dl className="rounded-md bg-card px-4">
+            <dl className="rounded-[28px] bg-card px-5 py-1">
               {[...(lead.value ? [['שווי משוער', money(lead.value)]] : []), ...(lead.tags.length ? [['תגיות', lead.tags.join(', ')]] : []), ...(lead.answers.length ? lead.answers.map((a) => [a.label, answerText(a), a.type]) : [['טלפון', prettyPhone(lead.phone)], ['מייל', lead.email]].filter((x) => x[1]))].map(([label, value, type], i) => (
                 <div key={i} className="border-b border-line py-3 last:border-0"><dt className="text-sm text-muted">{label}</dt><dd className="font-medium break-words whitespace-pre-line">{['phone', 'email'].includes(type) ? <bdi dir="ltr">{value}</bdi> : value}</dd></div>
               ))}
@@ -125,7 +125,7 @@ export default function Lead(desk) {
 
           {related.length > 0 && (
             <section><h2 className="mb-1 text-xl">פניות נוספות מאותו טלפון</h2>
-              <ul>{related.map((l) => <li key={l.id} className="border-b border-line"><a href={`#/lead/${l.id}`} className="flex min-h-14 items-center gap-3 no-underline hover:bg-soft"><span className="dots text-3xl">{l.no}</span><span className="grow truncate">{l.formTitle || 'נוסף ידנית'}<span className="block text-sm text-muted">{when(l.createdAt)}</span></span><StageTag settings={settings} stage={stageOf(settings, l.status)} /></a></li>)}</ul>
+              <ul className="rounded-[28px] bg-card p-2">{related.map((l) => <li key={l.id}><a href={`#/lead/${l.id}`} className="flex min-h-16 items-center gap-3 rounded-md px-3 py-2 no-underline transition-colors hover:bg-soft"><span className="num num-chip">{l.no}</span><span className="grow truncate">{l.formTitle || 'נוסף ידנית'}<span className="block text-sm text-muted">{when(l.createdAt)}</span></span><StageTag settings={settings} stage={stageOf(settings, l.status)} /></a></li>)}</ul>
             </section>
           )}
           {manager && <button type="button" className="btn btn-sm btn-danger justify-self-start" onClick={() => setOpen('delete')}><Icon name="trash" size={18} />למחוק את הליד</button>}
@@ -136,11 +136,11 @@ export default function Lead(desk) {
           <form className="mb-5" onSubmit={(e) => { e.preventDefault(); run(async () => { if (await patch({ note, kind })) { setNote(''); setKind('note'); } }); }}>
             <textarea aria-label="הערה חדשה" className="input" placeholder="מה סוכם? מה חשוב לזכור?" value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {LOG_AS.map(([k, name]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-10 rounded-md px-3 font-medium ${kind === k ? 'bg-ink text-page' : 'bg-card hover:bg-soft'}`}>{name}</button>)}
+              {LOG_AS.map(([k, name]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-full px-4 font-medium transition-colors ${kind === k ? 'bg-ink text-page' : 'bg-card hover:bg-soft'}`}>{name}</button>)}
               <button type="submit" className="btn btn-sm btn-main ms-auto" disabled={busy || !note.trim()}>לרשום</button>
             </div>
           </form>
-          <ol>
+          <ol className="rounded-[28px] bg-card px-5 py-1">
             {[...lead.log].reverse().map((x, i) => (
               <li key={`${x.at}-${i}`} className="flex gap-3 border-b border-line py-3 last:border-0">
                 <Icon name={KIND[x.kind] || 'edit'} size={20} className="mt-0.5 text-muted" />

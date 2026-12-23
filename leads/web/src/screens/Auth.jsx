@@ -6,8 +6,8 @@ function Shell({ title, intro, children }) {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-[430px]">
-        <div className="ticket-wrap"><div className="ticket ticket-form px-6! py-10! sm:px-9!">
-          <h1 className="text-3xl">{title}</h1>
+        <div><div className="ticket ticket-form py-10!">
+          <h1 className="text-[2.1rem]">{title}</h1>
           {intro && <p className="mt-2 text-muted">{intro}</p>}
           <div className="mt-6">{children}</div>
         </div></div>
