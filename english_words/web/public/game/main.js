@@ -16,6 +16,7 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* מצב פרטי */ } };
 const save = safeSave(read('ew-game', null));
 const keep = () => write('ew-game', save);
+if (read('ew-game-try', false)) { save.quality = 'auto'; keep(); write('ew-game-try', false); }
 const touchy = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 body.classList.toggle('touch', touchy);
 
@@ -62,7 +63,13 @@ const SOFT = {
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.); float m = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(m > 1. ? c * (1. + (1. - exp(-(m - 1.) * .45)) * 1.9) / m : c, 1.); }',
 };
 
+// איכות שנבחרה ביד מסומנת כ"בניסיון" עד שציירה 60 תמונות. אם הדפדפן קרס באמצע – בפתיחה הבאה חוזרים לאוטומטי
+let trying = 0;
+function tryQuality() { trying = /high|4k/.test(save.quality) ? 60 : 0; write('ew-game-try', trying > 0); }
+$('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); save.quality = /high|4k/.test(save.quality) ? 'auto' : 'low'; keep(); write('ew-game-try', false); setTimeout(() => location.reload(), 300); });
+
 function setupQuality() {
+  tryQuality();
   eco = 0;
   renderer.shadowMap.autoUpdate = true;
   const q = level();
@@ -104,7 +111,7 @@ function adapt(dt) {
   fastT = ema < 1 / 56 ? fastT + dt : 0;
   if (slowT > 1.6) {
     // לפי הסדר: קצת פחות חד, בלי השתקפות, פחות חד, צללים כל פריים שני, בלי זוהר, ואז הכי מהיר
-    const steps = [() => { scale = 0.85; }, () => { mirror.enabled = false; shared.uMirrorOn.value = 0; scale = 0.8; }, () => { scale = 0.65; }, () => { renderer.shadowMap.autoUpdate = false; }, () => { if (bloom) bloom.enabled = false; }, () => { scale = 0.5; }];
+    const steps = [() => { scale = 0.85; }, () => { mirror.enabled = false; shared.uMirrorOn.value = 0; scale = 0.8; }, () => { scale = 0.65; }, () => { renderer.shadowMap.autoUpdate = false; }, () => { if (bloom) bloom.enabled = false; }, () => { scale = 0.5; }, () => { composer?.dispose(); target?.dispose(); composer = null; bloom = null; target = null; }];
     if (eco < steps.length) { steps[eco](); eco++; resize(); }
     slowT = -1; ema = 1 / 50;
   }
@@ -117,7 +124,9 @@ const beacons = createBeacons(scene, shared), sparks = createSparks(scene);
 let world, car, traffic, crowd, hero;
 // אור אמיתי מהפנסים הכי קרובים (על המכונית והאנשים)
 const glow = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffb066', 0, 26, 1.6); scene.add(l); return l; });
+let lampT = 0;
 function lampLight(p) {
+  if (lampT++ % 12) return;
   const n = shared.uNight.value, near = n > 0.3 ? shared.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) })).sort((a, b) => a.d - b.d) : [];
   glow.forEach((g, i) => { const q = near[i]; if (!q) { g.intensity = 0; return; } g.position.set(q.l.x, 7.4, q.l.z); g.intensity = 95 * n * Math.max(0, 1 - q.d / 32); });
 }
@@ -181,9 +190,8 @@ async function ask() {
   $('qAsk').dir = q.askEn ? 'ltr' : 'rtl';
   $('opts').innerHTML = q.options.map((o, i) => `<div class="opt" style="--c:${COLORS[i]}"><em>${LETTERS[i]}</em><span dir="${isHe(o) ? 'rtl' : 'ltr'}">${pic(o)}</span><div class="dir"><svg viewBox="0 0 20 20"><path d="M10 1 17 18 10 14 3 18z"/></svg><u style="text-decoration:none"></u></div></div>`).join('');
   $('progress').textContent = `${mission.index + 1} מתוך ${mission.questions.length}`;
-  await beacons.show(q, stops);
+  try { await beacons.show(q, stops); } catch (e) { console.error(e); } finally { if (token === turnToken) busy = false; }
   if (token !== turnToken) return;
-  busy = false;
   if (q.speak) setTimeout(() => { if (token === turnToken) audio.speak(q.speak); }, 350);
 }
 
@@ -285,6 +293,7 @@ $('enter').onclick = () => tap('enter');
 $('horn').onclick = () => tap('horn');
 $('hear').onclick = () => tap('hear');
 $('qMore').onclick = () => { $('qText').hidden = !$('qText').hidden; $('qMore').textContent = $('qText').hidden ? 'להציג את הטקסט' : 'להסתיר את הטקסט'; };
+addEventListener('pagehide', () => { if (trying) write('ew-game-try', false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setState('menu'); audio.pause(document.hidden); });
 
 function tap(k) {
@@ -475,6 +484,7 @@ function loop(now) {
   if (state === 'play') { drawHud(dt); adapt(raw); }
   draw();
   lamps++;
+  if (trying > 0 && --trying === 0) write('ew-game-try', false);
 }
 
 // לבדיקות אוטומטיות בלבד (?debug)

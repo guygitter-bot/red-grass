@@ -422,11 +422,12 @@ function makePlants(scene, shared, parks) {
   // כתר של כפות
   const frond = frondGeometry();
   const crown = [];
-  for (let i = 0; i < 17; i++) {
+  const F = lite ? 11 : 17;
+  for (let i = 0; i < F; i++) {
     const g = frond.clone();
     g.rotateZ(i < 9 ? 0.12 + (i % 3) * 0.16 : -0.45 + (i % 2) * 0.3);
     g.scale(1, 1, 1);
-    g.rotateY((i / 17) * Math.PI * 2 * 2.03 + i * 0.13);
+    g.rotateY((i / F) * Math.PI * 2 * 2.03 + i * 0.13);
     g.translate(1.15, H + 0.05, 0);
     crown.push(g);
   }
@@ -458,7 +459,7 @@ function makePlants(scene, shared, parks) {
   }
   scene.add(instanced(new THREE.CylinderGeometry(0.11, 0.2, 3.4, 7).translate(0, 1.7, 0), new THREE.MeshStandardMaterial({ color: '#4b3a2c', roughness: 1 }), trees));
   const lm = leafMat('#4d7a2a', shared, 0.4);
-  scene.add(instanced(crownGeo.clone().scale(1.9, 1.75, 1.9).translate(0, 4.5, 0), lm, trees, { grid: 140, far: lite ? 230 : 0, shared }));
+  scene.add(instanced(crownGeo.clone().scale(1.9, 1.75, 1.9).translate(0, 4.5, 0), lm, trees, { grid: 140, far: lite ? 230 : 0, shared, cast: !lite }));
   scene.add(instanced(THREE.mergeGeometries(leaf.filter((_, i) => i % (lite ? 5 : 2) === 0)).scale(1.05, 1.05, 1.05), lm, bushes, { grid: 90, far: lite ? 90 : 220, shared, cast: !lite }));
 }
 
@@ -476,7 +477,7 @@ function makeStreet(scene, shared) {
   const metal = new THREE.MeshStandardMaterial({ color: '#23272c', roughness: 0.45, metalness: 0.75 });
   const arm = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(0, 6.4, 0), v3(0.15, 7.4, 0), v3(0.9, 7.9, 0), v3(2.4, 8, 0)]), 14, 0.055, 7);
   const pole = THREE.mergeGeometries([new THREE.CylinderGeometry(0.07, 0.11, 6.5, 9).translate(0, 3.25, 0), new THREE.CylinderGeometry(0.17, 0.2, 0.8, 10).translate(0, 0.4, 0), arm, box(1, 0.12, 0.34, 2.5, 8, 0)].map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; }));
-  scene.add(instanced(pole, metal, poles, { grid: 180, far: shared.lite ? 200 : 0, shared }));
+  scene.add(instanced(pole, metal, poles, { grid: 180, far: shared.lite ? 200 : 0, shared, cast: !shared.lite }));
   const lamp = patched({ color: '#000' }, { uniforms: { uNight: shared.uNight }, pars: 'uniform float uNight;', emissive: 'totalEmissiveRadiance += vec3(1., .68, .34) * (uNight * uNight * 9. + .25);' });
   scene.add(instanced(box(0.86, 0.04, 0.26, 2.5, 7.92, 0), lamp, poles, { cast: false, receive: false }));
   // קונוס אור עדין מתחת לפנס

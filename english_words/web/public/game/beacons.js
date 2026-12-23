@@ -13,8 +13,10 @@ async function label(text, style, letter, color) {
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   c.fillStyle = 'rgba(9,12,20,.93)'; c.strokeStyle = color; c.lineWidth = 16;
-  c.beginPath(); c.roundRect(10, 10, W - 20, H - 20, 60); c.fill(); c.stroke();
-  c.fillStyle = color; c.beginPath(); c.roundRect(10, 10, 170, H - 20, [60, 0, 0, 60]); c.fill();
+  // ציור פינות עגולות ביד (roundRect לא קיים באייפון ישן)
+  const round = (x0, y0, x1, y1, l, r) => { c.beginPath(); c.moveTo(x0 + l, y0); c.arcTo(x1, y0, x1, y1, r); c.arcTo(x1, y1, x0, y1, r); c.arcTo(x0, y1, x0, y0, l); c.arcTo(x0, y0, x1, y0, l); c.closePath(); };
+  round(10, 10, W - 10, H - 10, 60, 60); c.fill(); c.stroke();
+  c.fillStyle = color; round(10, 10, 180, H - 10, 60, 0); c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = '#0a0d14'; c.font = '900 150px "Rubik", system-ui, sans-serif'; c.fillText(letter, 95, H / 2 + 8);
   const x = 600, max = W - 180 - 90;
@@ -28,11 +30,11 @@ async function label(text, style, letter, color) {
     c.direction = /[֐-׿]/.test(text) ? 'rtl' : 'ltr';
     const emoji = /pic/.test(style || '') || /^\p{Extended_Pictographic}/u.test(text);
     const fam = emoji ? '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif' : '"Rubik", system-ui, sans-serif';
-    for (let size = emoji ? 220 : 190; size >= 50; size -= 8) {
+    for (let size = emoji ? 220 : 190; size > 0; size -= 8) {
       c.font = `800 ${size}px ${fam}`;
       const lines = [''];
-      for (const w of text.split(' ')) { const t = `${lines.at(-1)} ${w}`.trim(); if (lines.at(-1) && c.measureText(t).width > max) lines.push(w); else lines[lines.length - 1] = t; }
-      if (lines.length * size * 1.12 <= H - 60 && lines.every((l) => c.measureText(l).width <= max)) { lines.forEach((l, i) => c.fillText(l, x, H / 2 + 8 + (i - (lines.length - 1) / 2) * size * 1.12)); break; }
+      for (const w of text.split(' ')) { const l = lines[lines.length - 1], t = `${l} ${w}`.trim(); if (l && c.measureText(t).width > max) lines.push(w); else lines[lines.length - 1] = t; }
+      if (size < 50 || (lines.length * size * 1.12 <= H - 60 && lines.every((l) => c.measureText(l).width <= max))) { lines.forEach((l, i) => c.fillText(l, x, H / 2 + 8 + (i - (lines.length - 1) / 2) * size * 1.12)); break; }
     }
   }
   const t = new THREE.CanvasTexture(cv);
@@ -62,7 +64,9 @@ export function createBeacons(scene, shared) {
       });
       list = mine;
       await Promise.all(mine.map(async (b) => {
-        const map = await label(b.option, q.style, LETTERS[b.i], COLORS[b.i]);
+        // גם אם ציור השלט נכשל – העיגול והתשובה בלוח ממשיכים לעבוד
+        const map = await label(b.option, q.style, LETTERS[b.i], COLORS[b.i]).catch((e) => { console.error(e); return null; });
+        if (!map) return;
         const m = new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, fog: false, toneMapped: false });
         b.sprite = new THREE.Sprite(m); b.sprite.renderOrder = 20 + b.i; b.mats.push(m);
         b.group.add(b.sprite);

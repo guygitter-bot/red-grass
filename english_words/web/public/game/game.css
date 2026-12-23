@@ -59,8 +59,8 @@ footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } foote
 #qMore { display: block; margin: 0 auto; padding: 8px 14px; min-height: 40px; border-radius: 10px; background: rgba(255,255,255,.14); font-weight: 600; font-size: 15px; }
 #qAsk { text-align: center; color: var(--dim); font-size: 15px; margin: 6px 0 8px; } #qAsk.en { color: var(--t); font-weight: 700; font-size: 18px; }
 #opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; direction: ltr; }
-.opt { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 9px; background: rgba(255,255,255,.08); font-weight: 600; font-size: 16px; line-height: 1.2; min-width: 0; }
-.opt em { font-style: normal; font-weight: 900; color: #10131a; background: var(--c); border-radius: 6px; text-align: center; line-height: 26px; } .opt svg.pic, .opt span svg { height: 30px; width: auto; display: block; } .opt span { overflow-wrap: anywhere; }
+.opt { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 9px; background: rgba(255,255,255,.08); font-weight: 600; font-size: 16px; line-height: 1.2; min-width: 0; }
+.opt em { font-style: normal; font-weight: 900; color: #10131a; background: var(--c); border-radius: 6px; text-align: center; line-height: 26px; } .opt svg.pic, .opt span svg { height: 30px; width: auto; display: block; } .opt span { overflow-wrap: break-word; min-width: 0; }
 .opt .dir { display: flex; align-items: center; gap: 3px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--dim); } .opt .dir svg { width: 16px; height: 16px; fill: var(--c); } .opt.dead { opacity: .3; text-decoration: line-through; }
 #toast { position: absolute; top: 46%; left: 50%; transform: translate(-50%, -50%) scale(.9); opacity: 0; text-align: center; font-weight: 900; font-size: clamp(28px, 5vw, 58px); line-height: 1.15; text-shadow: 0 2px 14px rgba(0,0,0,.75); transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1); width: 90vw; }
 #toast.on { opacity: 1; transform: translate(-50%, -50%); } #toast.ok { color: var(--ok); } #toast.bad { color: #ffb3a7; } #toast small { display: block; font-size: .5em; font-weight: 700; color: var(--t); }
@@ -84,9 +84,10 @@ footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } foote
 /* טלפון שוכב */
 @media (max-height: 520px) {
   #quest { width: min(480px, calc(100vw - 340px - var(--sl) - var(--sr))); padding: 7px 10px 8px; border-radius: 12px; } #qText { font-size: 23px; } #qText.sentence { font-size: 17px; } #qText.passage { font-size: 14px; max-height: 46vh; } #qPic { font-size: 34px; } #qPic svg { height: 40px; } #qAsk { font-size: 13px; margin: 2px 0 5px; } #qAsk.en { font-size: 15px; }
-  .opt { font-size: 14px; padding: 3px 6px; } .opt em { line-height: 22px; } .opt { grid-template-columns: 22px 1fr auto; } #hear { width: 38px; height: 38px; } #topbar .cash { font-size: 20px; } .touch #topbar { flex-wrap: wrap; width: 150px; gap: 4px 10px; } #progress { font-size: 14px; }
+  .opt { font-size: 14px; padding: 3px 6px; } .opt em { line-height: 22px; } .opt { grid-template-columns: 22px minmax(0, 1fr) auto; } #hear { width: 38px; height: 38px; } #topbar .cash { font-size: 20px; } .touch #topbar { flex-wrap: wrap; width: 150px; gap: 4px 10px; } #progress { font-size: 14px; }
   .menuIn { padding-top: calc(12px + var(--st)); gap: 10px; }
 }
+@media (max-height: 400px) { .touch #stick { width: 116px; height: 116px; } .touch #gas { height: 100px; } .touch .big { bottom: calc(130px + var(--sb)) !important; } }
 /* טלפון עומד */
 @media (max-aspect-ratio: 4/5) {
   #menu { background: linear-gradient(to bottom, rgba(10,12,20,.75), rgba(10,12,20,.93) 40%); } .menuIn { padding-inline: calc(18px + var(--sr)) calc(18px + var(--sl)); }
@@ -96,3 +97,5 @@ footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } foote
 @media (max-width: 460px) { #missionList { grid-template-columns: 1fr; } }
 @media (min-width: 1800px) and (min-height: 1000px) { body:not(.touch) #map { width: 270px; height: 270px; } }
 @media (prefers-reduced-motion: reduce) { #toast, .loadbar i { transition: none; } }
+/* בטלפון: רק חץ בלי מרחק, כדי שהתשובות יהיו רחבות */
+.touch .opt .dir u { display: none; } .touch .opt { gap: 6px; }
