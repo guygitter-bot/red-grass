@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildCity, stopPoints, pickStops, pushOut, onRoad, groundHeight, streetName, LIMIT, PITCH, HALF } from '../public/game/city.js';
 import { MISSIONS, PAINTS, newMission, current, answer, result, safeSave, buyPaint } from '../public/game/mission.js';
 import { J2_MODES } from '../public/jet2.js';
@@ -68,4 +69,20 @@ test('שמירה: נתונים שבורים לא מפילים, וצבע קוני
   assert.equal(buyPaint(s, 'red'), true); assert.equal(buyPaint(s, 'blue'), true); assert.equal(s.money, 100);
   assert.equal(safeSave(JSON.parse(JSON.stringify(s))).paint, 'blue');
   assert.equal(new Set(PAINTS.map((p) => p.id)).size, PAINTS.length);
+});
+
+test('הגלגל ישר: הדגם המקורי מופנה הצידה, ואסור שההטיה תישאר בקובץ', () => {
+  const buf = readFileSync(new URL('../public/game/assets/wheel.glb', import.meta.url));
+  const g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString());
+  let half = 0;
+  for (const n of g.nodes) {
+    if (n.mesh === undefined) continue;
+    const [, ry, rz] = n.rotation || [0, 0, 0];
+    assert.ok(!n.matrix && Math.abs(ry) < 1e-3 && Math.abs(rz) < 1e-3, 'מותר סיבוב רק סביב ציר הגלגל');
+    for (const p of g.meshes[n.mesh].primitives) {
+      const a = g.accessors[p.attributes.POSITION], unit = a.normalized ? { 5120: 127, 5122: 32767 }[a.componentType] : 1;
+      for (const v of [a.min[0], a.max[0]]) half = Math.max(half, Math.abs((v / unit) * (n.scale?.[0] ?? 1) + (n.translation?.[0] ?? 0)));
+    }
+  }
+  assert.ok(half > 0.1 && half < 0.16, `חצי רוחב הגלגל: ${half}`);
 });
