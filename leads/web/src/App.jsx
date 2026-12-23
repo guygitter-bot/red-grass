@@ -130,7 +130,7 @@ function Desk({ route }) {
         })}
         <p className="mt-auto hidden text-sm text-muted lg:block">{data.me.name}</p>
       </nav>
-      <main className="mx-auto w-full max-w-[1240px] min-w-0 px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-9 lg:pt-8 lg:pb-12">
+      <main className="mx-auto w-full max-w-[1240px] min-w-0 overflow-x-clip px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-9 lg:pt-8 lg:pb-12">
         {screens[route.screen] || screens.today}
       </main>
     </div>

@@ -147,4 +147,13 @@
 
 /* הטופס הציבורי: דף נייר עם שוליים קרועים על רקע צבעוני */
 .ticket-form { background: var(--card); color: var(--ink); --r: 6px; }
-.paper .ticket-form .btn-main { background: var(--primary); color: #fff; }
+/* דף (לא הפתק הצהוב): הכפתורים בצבעי האפליקציה, גם בלילה */
+.ticket-form .btn { border-color: var(--ink); color: var(--ink); }
+.ticket-form .btn-main, .ticket-form .btn-main:hover:not(:disabled) { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.ticket-form :focus-visible { outline-color: var(--ink); }
+
+/* מי שביקש פחות תנועה: הפתק רק מתעמעם במקום להיתלש */
+@media (prefers-reduced-motion: reduce) {
+  .torn, .printed { animation: none !important; }
+  .torn { opacity: 0.4; transform: none !important; }
+}
