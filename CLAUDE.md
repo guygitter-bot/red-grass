@@ -435,6 +435,10 @@
 - **תמלול עברית / כתוביות:** `video-tools/transcribe_he.py` – המודל של ivrit.ai (מדויק בעברית, תזמון לכל מילה), יורד מ-Hugging Face פעם בשיחה (1.6GB, ~דקה).
 - טקסט בעברית: רק דרך `text_png` / `pill_png` (Pillow עם raqm) או Chromium – `drawtext` של ffmpeg הופך עברית. הגופן: `video-tools/fonts/Rubik.ttf` (OFL).
 
+### קריינות בעברית לסרטונים – תמיד Google (המשתמש ביקש, 23.12.2026)
+- ב-Creative Claw: `speech/gemini-3.8-flash-tts`, קול ישראלי (ברירת מחדל "איתן הקריין", `voice_hkpuo7p70xmj`; קליל: "יוני המגיש", `voice_a4ljjuermoys`), עם ניקוד מלא וטון ב-`extras.style`. לא ElevenLabs.
+- לפני הקלטה – לתת למשתמש את המלל המלא לאישור / ניקוד. (לא נוגע ל"נועה" בסרטוני ההדרכה.)
+
 ### סרטוני הסבר מונפשים (`.claude/skills/anything2explainer`)
 - Anything2Explainer של Vincent Wei (commit `0c118b3`): נושא → סרטון הסבר מונפש (Remotion, רקע כהה, קריינות, כתוביות, פס פרקים). מפעילים: `/anything2explainer`.
 - **רישיון PolyForm Noncommercial** (`.claude/skills/LICENSE-anything2explainer`) – לשימוש אישי בלבד; שימוש מסחרי (לקוחות, עסק) דורש אישור מהמחבר. שונה משאר הסקילים כאן. לסרטוני משחקים (גם מסחרי) – `match-video` שלנו.
