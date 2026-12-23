@@ -7,7 +7,7 @@ import { SOURCES, formLink, sourceName } from '../lib/desk';
 import { cleanSource } from '../lib/model';
 import { STARTERS } from '../lib/starters';
 
-const SHEET = { blue: 'bg-[#b5ccff]', pink: 'bg-[#ffc2d9]', yellow: 'bg-[#ffd52e]', green: 'bg-[#a9e6c3]', white: 'bg-[#e4e7ee]' };
+const SHEET = { blue: 'bg-[#b5ccff]', pink: 'bg-[#ffc2d9]', yellow: 'bg-[#ffd52e]', green: 'bg-[#a9e6c3]', white: 'bg-[#ecebe6]' };
 
 function Qr({ url, name }) {
   const ref = useRef(null);
