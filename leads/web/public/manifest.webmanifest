@@ -1,0 +1,13 @@
+{
+  "name": "לידים וטפסים",
+  "short_name": "לידים",
+  "description": "בניית טפסים וטיפול בפניות של לקוחות",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7dfe6",
+  "theme_color": "#221f7a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

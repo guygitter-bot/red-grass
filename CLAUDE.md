@@ -375,6 +375,13 @@
 - שליחה ידנית (mailto) עד שיהיה דומיין; אז Cloudflare Email Service (`MAIL_FROM` + `send_email` ב-`wrangler.toml`). בינתיים רק בארץ; טלוויזיה (`medium: 'tv'`) – המבנה מוכן, המסכים בהמשך.
 - הקבועים ו-`earliestRelease` כפולים ב-`api/model.js` וב-`web/src/lib/model.js` – לשנות בשניהם (בדיקה מוודאת). שדה חדש – ברירת מחדל ב-`safeRelease` / `safeContact`.
 
+### לידים וטפסים – בונה טפסים + CRM (`leads/`)
+- תיאור: `leads/README.md`; עיצוב: `leads/DESIGN.md` (פתק תור ודפי העתק); רעיונות שלא בוצעו: `leads/IDEAS.md`. טופס בקישור → כל פנייה מקבלת מספר ונכנסת לתור → שלבים, תזכורות, צוות, Excel.
+- `leads/web` → https://hashairu-pratim.pages.dev · `leads/api` → Worker `leads-crm-api` (Durable Object `Desk` אחד). עלייה: `leads-crm.yml` אחרי מיזוג ל-main.
+- בדיקה: `cd leads/api && npm test` · `cd leads/web && npm test && npm run build`. מסכים: `node leads/api/dev.mjs --demo`. טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
+- **פרטים של אנשים אמיתיים:** כניסה עם סיסמה, הרשאות נבדקות בשרת, ובלי שמות / טלפונים / תשובות בקוד, בבדיקות או בלוגים. `model.js` כפול (בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeForm` / `safeLead`.
+- **תמיד למזג לבד** את ה-PR (אחרי שהבדיקות ירוקות), לבדוק שהעלייה (`leads-crm.yml` על main) הצליחה, ולדווח.
+
 ### מלתחה – הארון שלי (`meltacha/`)
 - תיאור: `meltacha/README.md`; עיצוב: `meltacha/DESIGN.md` (מבנה של חנות אופנה בשחור-לבן עם נגיעות זהב קטנות – לא כמו מודעה; Karantina + Heebo, זהב למחמאות).
 - מעלים צילום מראה → עריכה קצרה (סיבוב / היפוך, Google מוריד את הטלפון מהיד: ידיים בכיסים / לצידי הגוף, `api/render.js`) → פרטים, הערות ומחמאות →
@@ -434,6 +441,10 @@
 - **אפקטים לסרטון "מדבר למצלמה"** (`/video-effects`, `video-effects/effects.py`): 10 אפקטים, הדמות נגזרת בכל פריים (מודל selfie של MediaPipe דרך `ai-edge-litert`, בלי libEGL) והאפקט מאחוריה. פריים לדוגמה (`--preview`) ואישור לפני רינדור. בהשראת hodaya-ai.com – בלי להעתיק לשם את הפרומפטים / תמונות הרפרנס שלהם (המאגר ציבורי).
 - **תמלול עברית / כתוביות:** `video-tools/transcribe_he.py` – המודל של ivrit.ai (מדויק בעברית, תזמון לכל מילה), יורד מ-Hugging Face פעם בשיחה (1.6GB, ~דקה).
 - טקסט בעברית: רק דרך `text_png` / `pill_png` (Pillow עם raqm) או Chromium – `drawtext` של ffmpeg הופך עברית. הגופן: `video-tools/fonts/Rubik.ttf` (OFL).
+
+### קריינות בעברית לסרטונים – תמיד Google (המשתמש ביקש, 23.12.2026)
+- ב-Creative Claw: `speech/gemini-3.8-flash-tts`, קול ישראלי (ברירת מחדל "איתן הקריין", `voice_hkpuo7p70xmj`; קליל: "יוני המגיש", `voice_a4ljjuermoys`), עם ניקוד מלא וטון ב-`extras.style`. לא ElevenLabs.
+- לפני הקלטה – לתת למשתמש את המלל המלא לאישור / ניקוד. (לא נוגע ל"נועה" בסרטוני ההדרכה.)
 
 ### סרטוני הסבר מונפשים (`.claude/skills/anything2explainer`)
 - Anything2Explainer של Vincent Wei (commit `0c118b3`): נושא → סרטון הסבר מונפש (Remotion, רקע כהה, קריינות, כתוביות, פס פרקים). מפעילים: `/anything2explainer`.
