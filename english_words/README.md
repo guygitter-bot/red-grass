@@ -35,3 +35,14 @@
   כתובת השרת ב-`config.js` – זהה ב-`web` וב-`admin` (ה-workflow בודק).
 - בלי בנייה: `web/public` עולה כמו שהוא → https://milim-beanglit.pages.dev (`english-words.yml` אחרי מיזוג ל-main).
 - בדיקה: `cd english_words/api && npm test` · `cd english_words/web && npm test` · `cd english_words/admin && npm test`. מילים שהמיקרופון שומע לא נכון – להוסיף ל-`alt` של המילה.
+
+## משחק העיר (`web/public/game/`)
+משחק נהיגה תלת־ממדי בעיר חוף מקורית ("Word City"), לחזרה על חומר המבחן של 26.12. בלי אלימות: אף אחד לא נפגע, והמכונית בולמת לבד ליד אנשים.
+- 8 משימות (7 סעיפי המבחן + "המשימה הגדולה" מכולם). השאלות מ-`jet2.js`; כל תשובה היא עיגול צבעוני ברחוב אחר, ועוצרים בתוכו כדי לבחור. רק ניסיון ראשון נחשב, 80% כדי לעבור.
+- כל משימה נשלחת לניהול כסוג `j2-game` ("משחק העיר"). כסף, צבעים והגדרות נשמרים בטלפון (`ew-game`, `safeSave`).
+- קבצים: `city.js` (מבנה העיר, התנגשויות) ו-`mission.js` (משימות, חנות) – פונקציות טהורות עם בדיקות ב-`test/game.test.js`; `world.js` בניינים / כביש / ים / צמחים (הכול בקוד), `sky.js` שקיעה / יום / לילה,
+  `cars.js` מכוניות ואנשים, `beacons.js` נקודות התשובה, `input.js` מקלדת ומגע, `audio.js` כל הצלילים (נוצרים בדפדפן), `main.js` מחבר הכול.
+- איכות: "אוטומטי" מתאים את עצמו למכשיר (מוריד חדות אם מקרטע), "4K" מצייר תמיד 3840 פיקסלים. `?debug` חושף את `window.game` לבדיקות.
+- Three.js 0.188 ארוז לקובץ אחד. בנייה מחדש (בתיקייה זמנית, עם `npm i three@0.188.0 esbuild`):
+  `npx esbuild three-entry.js --bundle --minify --format=esm --legal-comments=inline --outfile=<...>/public/game/lib/three.js` (המקור: `web/tools/three-entry.js`).
+- רישיונות: המכונית "Car Concept" מ-Khronos glTF Sample Assets (CC BY 4.0 – חובה להשאיר את הקרדיט במסך "איך משחקים"; הסמלים הוסרו), הדמות של Quaternius (CC0), הגופן Rubik (OFL).

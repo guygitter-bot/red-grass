@@ -20,7 +20,7 @@ function save(key, value) {
 const TESTS = [
   {
     id: 't2', name: '📗 מבחן 26.12', sub: 'יחידה 1 (JET 2) – בית ספר, משפחה ופרטים עליי', isNew: true,
-    words: J2_WORDS, wordsMode: 'j2-words', wordsTitle: 'פירוש מילים', sentMode: null, sections: J2_SECTIONS, examMode: 'j2-exam',
+    words: J2_WORDS, wordsMode: 'j2-words', wordsTitle: 'פירוש מילים', sentMode: null, sections: J2_SECTIONS, examMode: 'j2-exam', game: 'j2-game',
     links: J2_LINKS, me: true, starsKey: 'ew2-stars', learnedKey: 'ew2-learned', modes: J2_MODES,
   },
   {
@@ -142,6 +142,9 @@ function showHome() {
     $('sections').appendChild(b);
   }
   $('startMe').classList.toggle('hidden', !test.me);
+  // משחק העיר – רק למבחן 26.12
+  $('gameCard').classList.toggle('hidden', !test.game);
+  $('gameBest').textContent = best[test.game] === undefined ? '' : `התוצאה הכי טובה: ${best[test.game]}%`;
   const em = test.examMode;
   $('startExam').textContent = resumeText(em) ? `▶ ממשיכים במבחן (${resumeText(em)})` : '🎓 למבחן לדוגמה';
   $('examBest').textContent = best[em] ? `התוצאה הכי טובה: ${best[em]}%${best[em] >= PASS ? ' 🎓' : ''}` : 'שאלות מכל הסעיפים, כמו במבחן האמיתי';

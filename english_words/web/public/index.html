@@ -83,6 +83,10 @@
   .test-card small { color: var(--muted); font-size: 15px; }
   .test-card em { font-style: normal; font-weight: 700; color: var(--good); }
   .test-card.new { border: 3px solid var(--main); }
+  .game-card { display: block; position: relative; margin-top: 16px; border-radius: 20px; overflow: hidden; color: #fff; text-decoration: none; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+  .game-card img { display: block; width: 100%; height: auto; min-height: 190px; object-fit: cover; }
+  .game-card span { position: absolute; inset: auto 0 0; padding: 44px 18px 14px; display: flex; flex-direction: column; background: linear-gradient(transparent, rgba(8,10,18,.88)); }
+  .game-card b { font-size: 25px; } .game-card small { font-size: 16px; } .game-card em { font-style: normal; font-weight: 700; color: #ffc21f; }
   .section.me { width: 100%; margin-top: 10px; }
   .links { display: grid; gap: 8px; }
   .links a { display: block; padding: 12px 14px; border-radius: 12px; background: var(--page); color: var(--soft); font-weight: 600; text-decoration: none; }
@@ -127,6 +131,10 @@
     <div class="top"><button class="ghost" id="toTests">→ כל המבחנים</button></div>
     <h1 id="testTitle"></h1>
     <p class="sub" id="testSub"></p>
+    <a class="game-card hidden" id="gameCard" href="game/">
+      <img src="game/assets/cover.webp" alt="" width="1200" height="600">
+      <span><b>🎮 משחק העיר</b><small>נוסעים בעיר בתלת־ממד ומוצאים את התשובות למבחן</small><em id="gameBest"></em></span>
+    </a>
     <div class="card" style="margin-top:16px">
       <h2 id="wordsTitle">שלב 1 – מילים</h2>
       <div class="top"><span id="count"></span><span class="stars" id="homeStars"></span></div>
