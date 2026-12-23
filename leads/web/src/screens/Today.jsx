@@ -139,7 +139,7 @@ export default function Today(desk) {
     <>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)] lg:gap-10">
         <div>
-          <Head title={!next ? 'התור ריק' : at ? 'בהמשך התור' : 'הבא בתור'}>
+          <Head title={!next ? 'התור ריק' : at ? 'בתור' : 'הבא בתור'}>
             {queue.length > 1 && (
               <div className="flex items-center gap-1" role="group" aria-label="דפדוף בתור">
                 <button type="button" className="btn btn-sm w-11 px-0!" disabled={!at} onClick={() => turnTo(at - 1)} aria-label="הקודם בתור"><Icon name="back" /></button>
