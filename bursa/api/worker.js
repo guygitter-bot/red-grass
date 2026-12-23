@@ -74,7 +74,9 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     const { pathname } = new URL(request.url);
-    if (pathname === '/' || pathname === '/health') return reply(200, { ok: true });
+    if (pathname === '/' || pathname === '/health') return reply(200, { ok: true, disabled: env.DISABLED === 'true' });
+    // מושבתת: כל הכתובות עונות "הושבתה" (גם לבוט של "צוות" ולאיסוף הקונגרס)
+    if (env.DISABLED === 'true') return reply(410, { error: 'האפליקציה הושבתה', disabled: true });
     if (!env.MARKET) return reply(503, { error: 'השרת לא מוגדר' });
     if (request.method !== 'POST' || !/^\/[a-z/-]{2,30}$/.test(pathname)) return reply(404, { error: 'לא נמצא' });
 
