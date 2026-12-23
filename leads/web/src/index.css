@@ -63,6 +63,8 @@
   --copy-green: #0c7a52;
   --copy-peach: #a35a14;
   --copy-grey: #33486b;
+  --btn: rgb(44 88 154 / 0.62);
+  --btn-hover: rgb(58 106 178 / 0.75);
   color-scheme: dark;
 }
 
@@ -189,6 +191,9 @@
 /* הכרטיס יוצא הצידה, והבא עולה מהערימה למקומו */
 .torn { animation: leave 0.4s cubic-bezier(0.5, 0, 0.8, 0.4) forwards; pointer-events: none; }
 .printed { animation: next 0.65s var(--spring); }
+.turn-next { animation: turn 0.4s cubic-bezier(0.16, 1, 0.3, 1); --side: -70px; }
+.turn-prev { animation: turn 0.4s cubic-bezier(0.16, 1, 0.3, 1); --side: 70px; }
+@keyframes turn { from { transform: translateX(var(--side)); opacity: 0.3; } }
 @keyframes leave { to { transform: translate(-55%, -24px) rotate(-10deg); opacity: 0; } }
 @keyframes next { from { transform: translateY(13px) scale(0.94); } }
 @keyframes rise { from { transform: translateY(60px); } }
@@ -199,6 +204,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  .torn, .printed { animation: none !important; }
+  .torn, .printed, .turn-next, .turn-prev { animation: none !important; }
   .torn { filter: grayscale(0.7); }
 }
