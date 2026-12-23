@@ -58,3 +58,9 @@ test('מבחן 26.12 מופיע רק אחרי ששיחק בו', () => {
   assert.ok(html.includes('מבחן 26.12'));
   assert.ok(html.includes('שאלה ותשובה'));
 });
+
+test('משימה שהופסקה מוצגת כהופסקה ובלי "null"', () => {
+  const html = kidHtml({ ...kid, summary: { ...kid.summary, 'j2-game-words': { attempts: 1, stopped: 1, passed: false, attemptsToPass: null, best: null, average: 50, last: 50, missed: [] } },
+    rounds: [{ mode: 'j2-game-words', correct: 1, total: 2, planned: 10, stopped: true, percent: 50, at: 1 }] });
+  assert.ok(html.includes('מונית המילים') && html.includes('הופסק, מתוך 10') && !html.includes('null'));
+});

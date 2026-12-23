@@ -13,12 +13,19 @@ export const MISSIONS = [
   { id: 'exam', mode: 'j2-game', icon: '🎓', title: 'המשימה הגדולה', note: 'מכל הסעיפים, כמו במבחן', count: 14 },
 ];
 
+// כל משימה נספרת בניהול בנפרד. סוג חדש חייב להופיע גם ב-MODES בשרת וב-TESTS בניהול (יש בדיקה)
+export const statMode = (id) => `j2-game-${id}`;
+export const GAME_MODES = MISSIONS.map((m) => statMode(m.id));
+
+// מזהה למשחק אחד: משימה שהופסקה ואז הושלמה נספרת פעם אחת
+const runId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 export function newMission(id, { learned = {}, rand = Math.random } = {}) {
   const info = MISSIONS.find((m) => m.id === id);
   if (!info) return null;
   // במילים רגילות הסדר כבר מעדיף מילים שעוד לא נלמדו – לוקחים את הראשונות
   const all = info.mode === 'j2-words' ? buildJ2('j2-words', { learned, rand }) : buildJ2(info.mode, { rand, count: info.count });
-  return { id, info, questions: all.slice(0, info.count), index: 0, first: true, correct: 0, wrong: [], combo: 0, bestCombo: 0, money: 0, done: false };
+  return { id, run: runId(), info, questions: all.slice(0, info.count), index: 0, first: true, correct: 0, wrong: [], combo: 0, bestCombo: 0, money: 0, done: false };
 }
 
 export const current = (m) => (m && !m.done ? m.questions[m.index] : null);
@@ -51,6 +58,14 @@ export function answer(m, option) {
 export function result(m) {
   const total = m.questions.length;
   return { total, correct: m.correct, percent: percent(m.correct, total), passed: passed(m.correct, total), wrong: m.wrong, bonus: passed(m.correct, total) ? 500 : 0 };
+}
+
+// הסיבוב לניהול. באמצע משימה: רק מה שכבר נענה (גם שאלה שטעו בה ועוד לא תוקנה), מסומן כ"הופסקה"
+export function roundOf(m, now = Date.now()) {
+  const planned = m.questions.length, total = m.index + (m.first ? 0 : 1);
+  if (!total) return null;
+  const round = { mode: statMode(m.id), run: m.run, correct: m.correct, total, wrong: [...new Set(m.wrong)], at: now };
+  return m.done ? round : { ...round, stopped: true, planned };
 }
 
 // ---- מה ששמור בטלפון ----

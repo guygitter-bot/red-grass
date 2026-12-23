@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCity, stopPoints, pickStops, pushOut, onRoad, groundHeight, streetName, LIMIT, PITCH, HALF } from '../public/game/city.js';
-import { MISSIONS, PAINTS, newMission, current, answer, result, safeSave, buyPaint } from '../public/game/mission.js';
+import { MISSIONS, PAINTS, newMission, current, answer, result, roundOf, safeSave, buyPaint } from '../public/game/mission.js';
 import { J2_MODES } from '../public/jet2.js';
 
 test('בניינים לא עומדים על הכביש', () => {
@@ -85,4 +85,16 @@ test('הגלגל ישר: הדגם המקורי מופנה הצידה, ואסור
     }
   }
   assert.ok(half > 0.1 && half < 0.16, `חצי רוחב הגלגל: ${half}`);
+});
+
+test('סיבוב לניהול: כלום לפני תשובה, חלקי באמצע, ומלא בסוף – עם אותו מזהה', () => {
+  const m = newMission('words');
+  assert.equal(roundOf(m), null);
+  answer(m, current(m).answer);
+  answer(m, 'לא נכון');
+  const part = roundOf(m, 1);
+  assert.deepEqual([part.mode, part.correct, part.total, part.stopped, part.planned, part.wrong.length], ['j2-game-words', 1, 2, true, 10, 1]);
+  while (current(m)) answer(m, current(m).answer);
+  const full = roundOf(m, 2);
+  assert.deepEqual([full.correct, full.total, full.stopped, full.run], [9, 10, undefined, part.run]);
 });
