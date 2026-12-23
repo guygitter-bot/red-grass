@@ -8,7 +8,7 @@ import { go } from '../lib/route';
 import { newFieldId, startForm } from '../lib/starters';
 
 const COLOR_NAME = { blue: 'כחול', pink: 'ורוד', yellow: 'צהוב', green: 'ירוק', white: 'לבן' };
-const DOT = { blue: '#b5ccff', pink: '#ffc2d9', yellow: '#ffd52e', green: '#a9e6c3', white: '#e4e7ee' };
+const DOT = { blue: '#b5ccff', pink: '#ffc2d9', yellow: '#ffd52e', green: '#a9e6c3', white: '#ecebe6' };
 const LABELS = { name: 'שם מלא', phone: 'טלפון', email: 'מייל', consent: 'אפשר לחזור אליי בנוגע לפנייה הזאת' };
 
 function Editor({ f, i, all, set, open, onOpen, move, remove, copy }) {

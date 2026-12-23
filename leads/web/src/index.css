@@ -26,20 +26,22 @@
 }
 
 :root {
-  --page: #eceef3;
+  --page: #a9d8ff;
   --card: #ffffff;
   --ink: #14161b;
-  --muted: #5b616e;
-  --line: #e4e7ed;
+  --muted: #4a5568;
+  --line: #e2e8ef;
   --field: #c5cad5;
-  --soft: #f3f5f8;
+  --soft: #eff6fc;
   --primary: #14161b;
   --on-primary: #ffffff;
   --ticket: #ffd52e;
   --on-ticket: #191500;
-  --late: #cf1f3c;
+  --deck-1: #ffe682;
+  --deck-2: #fff3c4;
+  --late: #b5142f;
   --done: #08754a;
-  --copy-blue: #d6e3ff;
+  --copy-blue: #c3d3ff;
   --copy-pink: #f3d9f5;
   --copy-green: #c4eed6;
   --copy-peach: #ffd9bd;
@@ -48,18 +50,20 @@
   color-scheme: light;
 }
 .dark {
-  --page: #0f1115;
-  --card: #1b1e25;
+  --page: #071a33;
+  --card: #112a4c;
   --ink: #f4f5f7;
-  --muted: #a3aab8;
-  --line: #2c313b;
-  --field: #4a5160;
-  --soft: #252932;
+  --muted: #a9bad1;
+  --line: #234068;
+  --field: #4d6d99;
+  --soft: #1b3860;
   --primary: #ffd52e;
   --on-primary: #191500;
+  --deck-1: #b99a24;
+  --deck-2: #6f6127;
   --late: #ff8b9a;
   --done: #6fe0aa;
-  --copy-blue: #27407c;
+  --copy-blue: #2f56b8;
   --copy-pink: #5d2f66;
   --copy-green: #17573b;
   --copy-peach: #6d3f1d;
@@ -131,8 +135,8 @@
   .tear-line::after { left: calc(var(--pad) * -1 - 13px); }
   /* מי שאחריו מציצים מתחת לכרטיס */
   .deck { position: relative; isolation: isolate; margin-bottom: 22px; }
-  .deck[data-more]::before, .deck[data-more='2']::after { content: ''; position: absolute; z-index: -1; inset: 40% 18px -11px; border-radius: 32px; background: color-mix(in srgb, var(--ticket) 62%, var(--page)); }
-  .deck[data-more='2']::after { z-index: -2; inset: 40% 38px -21px; background: color-mix(in srgb, var(--ticket) 32%, var(--page)); }
+  .deck[data-more]::before, .deck[data-more='2']::after { content: ''; position: absolute; z-index: -1; inset: 40% 18px -11px; border-radius: 32px; background: var(--deck-1); }
+  .deck[data-more='2']::after { z-index: -2; inset: 40% 38px -21px; background: var(--deck-2); }
 
   /* צבעי הרקע של הטופס הציבורי (תמיד בהיר) */
   .paper { --ink: #14161b; --muted: #5b616e; --card: #ffffff; --line: #e4e7ed; --field: #c5cad5; --soft: #f3f5f8; --page: #ffffff; --primary: #14161b; --on-primary: #ffffff; --late: #cf1f3c; color: var(--ink); background: var(--sheet); color-scheme: light; }
@@ -140,7 +144,7 @@
   .paper-pink { --sheet: #ffc2d9; }
   .paper-yellow { --sheet: #ffd52e; }
   .paper-green { --sheet: #a9e6c3; }
-  .paper-white { --sheet: #e4e7ee; }
+  .paper-white { --sheet: #ecebe6; }
 
   .choice { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 18px; border: 1.5px solid transparent; border-radius: 18px; background: var(--soft); cursor: pointer; transition: border-color 0.2s, background-color 0.2s, scale 0.45s var(--spring); }
   .choice:hover { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
