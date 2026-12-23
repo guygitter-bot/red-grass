@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import Icon from '../components/Icon';
 import { Empty, Head, Sheet, TextField, copyText, useBusy, useToast } from '../components/ui';
-import { api } from '../lib/api';
+import { api, isDemo } from '../lib/api';
 import { SOURCES, formLink, sourceName } from '../lib/desk';
 import { cleanSource } from '../lib/model';
 import { STARTERS } from '../lib/starters';
@@ -39,6 +39,7 @@ function Share({ form, onClose }) {
   const wa = `https://wa.me/?text=${encodeURIComponent(`${form.title}\n${formLink(form.id, 'wa')}`)}`;
   return (
     <Sheet title={`לשתף את "${form.title}"`} onClose={onClose}>
+      {isDemo() && <p className="mb-4 text-muted">זו מערכת לדוגמה: הקישור פותח את הטופס, אבל מה שממלאים במכשיר אחר לא מגיע לכאן. כדי לראות ליד נכנס, ממלאים את הטופס בדפדפן הזה.</p>}
       {!form.active && <p className="mb-4 font-medium text-late">הטופס סגור כרגע. מי שיפתח את הקישור לא יוכל למלא.</p>}
       <a className="btn btn-main w-full" href={wa} target="_blank" rel="noreferrer"><Icon name="chat" />לשלוח בוואטסאפ</a>
       <h3 className="mt-6 text-lg">קישור נפרד לכל מקום</h3>

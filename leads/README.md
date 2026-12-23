@@ -7,6 +7,8 @@
 - שרת: `api` → Worker `leads-crm-api` (Durable Object `Desk` אחד). מבנה האחסון מתואר בראש `api/desk.js`.
 - עלייה: `.github/workflows/leads-crm.yml` אחרי מיזוג ל-main (בודק ובונה גם ב-PR). סודות: רק `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - בדיקה: `cd leads/api && npm test` · `cd leads/web && npm test && npm run build`.
+- **מערכת לדוגמה:** https://hashairu-pratim.pages.dev/demo – אותם מסכים ואותו קוד שרת, אבל הכול רץ בדפדפן ונשמר רק במכשיר (`web/demo.html`, `web/src/demo/`); בלי פנייה לשרת ובלי קשר ללידים האמיתיים.
+  התוכן המומצא ב-`api/seed.js` (נבדק ב-`seed.test.js`); אחרי שינוי בו או במבנה הנתונים – להעלות `VERSION` ב-`web/src/demo/server.js`. שיחות והודעות ללקוחות חסומות שם.
 - מסכים מקומית: `node leads/api/dev.mjs --demo` (נתונים מומצאים, `demo@example.com` / `demo-password`), ולבנות את האתר עם `VITE_API_URL=http://localhost:8787`.
 
 ## מה יש

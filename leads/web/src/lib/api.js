@@ -2,8 +2,16 @@
 const BASE = import.meta.env.VITE_API_URL || 'https://leads-crm-api.guygitter.workers.dev';
 const KEY = 'lf_token';
 let memory = '';
+// המערכת לדוגמה (/demo) מחליפה את השרת בעותק שרץ בדפדפן. אז לא נוגעים בכניסה האמיתית השמורה במכשיר
+let demo = null;
+export const useDemoServer = (send, token) => {
+  demo = send;
+  memory = token;
+};
+export const isDemo = () => !!demo;
 
 export function getToken() {
+  if (demo) return memory;
   try {
     return localStorage.getItem(KEY) || memory;
   } catch {
@@ -13,6 +21,7 @@ export function getToken() {
 
 export function setToken(token) {
   memory = token || '';
+  if (demo) return;
   try {
     if (token) localStorage.setItem(KEY, token);
     else localStorage.removeItem(KEY);
@@ -24,7 +33,7 @@ export function setToken(token) {
 export async function api(path, body = {}) {
   let res;
   try {
-    res = await fetch(BASE + path, {
+    res = demo ? await demo(path, body, memory) : await fetch(BASE + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` },
       body: JSON.stringify(body),

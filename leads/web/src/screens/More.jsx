@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import { Head, SelectField, Sheet, TextField, copyText, useBusy, useToast } from '../components/ui';
-import { api, setToken } from '../lib/api';
+import { api, isDemo, setToken } from '../lib/api';
 import { ROLES } from '../lib/model';
 import { currentEndpoint, enableNotifications, isSubscribed, notifyState, testNotification } from '../lib/push';
 import { getTheme, setTheme } from '../lib/theme';
@@ -21,6 +21,7 @@ function Notifications() {
   useEffect(() => {
     isSubscribed().then(setOn);
   }, []);
+  if (isDemo()) return <p>במערכת לדוגמה אין התראות. במערכת האמיתית מפעילים כאן, וכל ליד חדש קופץ בטלפון.</p>;
   if (state === 'ios-install') return <p>באייפון צריך קודם להוסיף את האפליקציה למסך הבית: כפתור השיתוף, ואז "הוספה למסך הבית". אחר כך פותחים אותה משם ומפעילים כאן.</p>;
   if (state === 'unsupported') return <p>הדפדפן הזה לא תומך בהתראות.</p>;
   if (state === 'denied') return <p>ההתראות חסומות. אפשר לאשר אותן בהגדרות הדפדפן, תחת ההרשאות של האתר.</p>;
@@ -135,14 +136,14 @@ export default function More({ settings, members, me, manager, refresh }) {
         </>
       )}
       <Section title="תצוגה"><div className="flex flex-wrap gap-2" role="group" aria-label="מצב תצוגה">{[['auto', 'לפי המכשיר'], ['light', 'יום'], ['dark', 'לילה']].map(([id, name]) => <button key={id} type="button" aria-pressed={theme === id} className={`btn btn-sm ${theme === id ? 'btn-main' : ''}`} onClick={() => { setTheme(id); setT(id); }}>{name}</button>)}</div></Section>
-      <Section title="החשבון שלי" note={me.email}>
+      {!isDemo() && <Section title="החשבון שלי" note={me.email}>
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(async () => { setToken((await api('/password', pass)).token); setPass({ current: '', password: '' }); toast('הסיסמה הוחלפה. במכשירים אחרים צריך להיכנס מחדש'); }); }}>
           <TextField label="הסיסמה הנוכחית" type="password" dir="ltr" autoComplete="current-password" value={pass.current} onChange={(current) => setPass({ ...pass, current })} />
           <TextField label="סיסמה חדשה" type="password" dir="ltr" autoComplete="new-password" hint="לפחות 8 תווים" value={pass.password} onChange={(password) => setPass({ ...pass, password })} />
           <button type="submit" className="btn justify-self-start" disabled={busy || !pass.current || pass.password.length < 8}>להחליף סיסמה</button>
         </form>
         <button type="button" className="btn mt-6" onClick={() => run(async () => { await api('/logout', { endpoint: await currentEndpoint() }).catch(() => {}); setToken(''); window.dispatchEvent(new Event('lf-logout')); })}><Icon name="out" />לצאת מהחשבון</button>
-      </Section>
+      </Section>}
     </>
   );
 }

@@ -1,4 +1,4 @@
-// אחסון בזיכרון שמתנהג כמו Durable Object – לבדיקות ולשרת המקומי (dev.mjs)
+// אחסון בזיכרון שמתנהג כמו Durable Object – לבדיקות, לשרת המקומי (dev.mjs) ולמערכת לדוגמה שבדפדפן (web/src/demo)
 export function fakeStorage() {
   const map = new Map();
   const clone = (v) => (v === undefined ? v : structuredClone(v));

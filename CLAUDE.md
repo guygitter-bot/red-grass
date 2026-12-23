@@ -378,7 +378,7 @@
 ### לידים וטפסים – בונה טפסים + CRM (`leads/`)
 - תיאור: `leads/README.md`; עיצוב: `leads/DESIGN.md` (פתק תור ודפי העתק); רעיונות שלא בוצעו: `leads/IDEAS.md`. טופס בקישור → כל פנייה מקבלת מספר ונכנסת לתור → שלבים, תזכורות, צוות, Excel.
 - `leads/web` → https://hashairu-pratim.pages.dev · `leads/api` → Worker `leads-crm-api` (Durable Object `Desk` אחד). עלייה: `leads-crm.yml` אחרי מיזוג ל-main.
-- בדיקה: `cd leads/api && npm test` · `cd leads/web && npm test && npm run build`. מסכים: `node leads/api/dev.mjs --demo`. טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
+- בדיקה: `cd leads/api && npm test` · `cd leads/web && npm test && npm run build`. מסכים: `node leads/api/dev.mjs --demo`. מערכת לדוגמה (`/demo`, הכול בדפדפן, תוכן מומצא ב-`api/seed.js`): שינוי במבנה הנתונים – להעלות `VERSION` ב-`web/src/demo/server.js`. טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
 - **פרטים של אנשים אמיתיים:** כניסה עם סיסמה, הרשאות נבדקות בשרת, ובלי שמות / טלפונים / תשובות בקוד, בבדיקות או בלוגים. `model.js` כפול (בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeForm` / `safeLead`.
 - **תמיד למזג לבד** את ה-PR (אחרי שהבדיקות ירוקות), לבדוק שהעלייה (`leads-crm.yml` על main) הצליחה, ולדווח.
 
