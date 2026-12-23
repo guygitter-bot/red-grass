@@ -4,9 +4,7 @@ name: bursa-congress
 # קובצי ה-PDF לא נקראים בשרת עצמו, ולכן זה רץ כאן. המפתח נגזר מ-ANTHROPIC_API_KEY (אין סוד חדש).
 # היומן ציבורי: מודפסות רק ספירות.
 on:
-  schedule:
-    - cron: "17 13 * * 1-5"
-    - cron: "17 21 * * 1-5"
+  # בורסאי הושבתה – בלי הרצה אוטומטית (להחזרה: להחזיר את schedule: 17 13 / 17 21 בימים 1-5)
   workflow_dispatch:
     inputs:
       dry_run:

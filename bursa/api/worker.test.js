@@ -17,6 +17,7 @@ function fakeStorage() {
     async delete(k) { map.delete(k); },
     async getAlarm() { return alarm; },
     async setAlarm(t) { alarm = t; },
+    async deleteAlarm() { alarm = null; },
   };
 }
 
@@ -537,4 +538,25 @@ test('/earnings route: US symbol from SEC, soft failure for the rest', async () 
   assert.equal(ok.data.earnings.rows[0].revenue, 100);
   assert.match((await call(env, '/earnings', { symbol: 'LUMI.TA' }, token)).data.unavailable, /אמריקאיות/);
   assert.equal((await call(env, '/earnings', { symbol: 'ABC' })).status, 401);
+});
+
+// ---------- השבתה ----------
+test('disabled: every route answers 410, the alarm stops and push subscriptions are deleted', async () => {
+  const env = fakeEnv();
+  const { data } = await call(env, '/setup', { password: 'secret123' });
+  await env.market.storage.put('subs', [{ endpoint: 'https://push.test/x' }]);
+  await env.market.storage.setAlarm(Date.now() + 1000);
+  env.DISABLED = 'true';
+  for (const path of ['/status', '/home', '/chat', '/push/test']) {
+    const r = await call(env, path, {}, data.token);
+    assert.equal(r.status, 410);
+    assert.equal(r.data.disabled, true);
+  }
+  await env.market.alarm();
+  assert.equal(await env.market.storage.get('subs'), undefined);
+  assert.equal(await env.market.storage.getAlarm(), null);
+  await env.market.ensureAlarm();
+  assert.equal(await env.market.storage.getAlarm(), null);
+  const health = await worker.fetch(new Request('https://api.test/health'), env);
+  assert.equal((await health.json()).disabled, true);
 });

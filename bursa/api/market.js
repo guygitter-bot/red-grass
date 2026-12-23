@@ -734,6 +734,7 @@ export class Market {
 
   // ---------- המנוע ברקע ----------
   async ensureAlarm() {
+    if (this.env?.DISABLED === 'true') return;
     if (!(await this.storage.getAlarm())) await this.storage.setAlarm(Date.now() + 60 * 1000);
   }
 
@@ -755,6 +756,12 @@ export class Market {
   }
 
   async alarm() {
+    // מושבתת: מוחקים את המינויים להתראות ולא קובעים סריקה הבאה – המנוע נעצר לגמרי
+    if (this.env?.DISABLED === 'true') {
+      await this.storage.delete('subs');
+      await this.storage.deleteAlarm();
+      return;
+    }
     const open = marketsOpen();
     const anyOpen = open.us || open.ta;
     try {

@@ -276,6 +276,7 @@
 - מקדימים בכל מחולל: התשובה ממוחשבת ולא מוקלדת, מסיחים שונים זה מזה, חילוק ב-0 לעולם לא תשובה. מספרים בעברית משמאל לימין (`rich.js`).
 
 ### בורסאי – השקעות במניות (`bursa/`)
+- **מושבתת לבקשת המשתמש** (`DISABLED` בשרת, דף "הושבתה" באתר) – להחזרה ראו `bursa/README.md`. גם הבוט 📈 בורסאי בצוות מקבל "הושבתה".
 - תיאור: `bursa/README.md`. נתוני שוק חיים (Yahoo Finance), ניתוח + תחזית + בדיקה לאחור, תיק אמיתי ותיק דמה, התראות לטלפון, צ'אט AI, מילון ומדריך.
 - `bursa/web` → https://bursa-app.pages.dev · `bursa/api` → Worker `bursa-api` (Durable Object `Market` אחד; alarm סורק ושולח התראות). עלייה: `bursa.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd bursa/api && npm test` · `cd bursa/web && npm test && npm run build`. אותם כללים: טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.

@@ -4,6 +4,8 @@ compatibility_date = "2026-09-01"
 workers_dev = true
 
 [vars]
+# האפליקציה הושבתה לבקשת המשתמש: השרת עונה "הושבתה", בלי סריקה ברקע, בלי AI ובלי התראות. להחזרה – "false"
+DISABLED = "true"
 # האתרים שמותר להם לפנות לשרת (האפליקציה ב-Cloudflare Pages ופיתוח מקומי)
 ALLOWED_ORIGINS = "https://bursa-app.pages.dev,http://localhost:5173,http://localhost:4173"
 
