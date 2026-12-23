@@ -189,8 +189,10 @@
 .dark { --card: #1a0b45; --page: #0d0430; --primary: #ff2f8e; --on-primary: #1a0326; }
 html { background: var(--page); }
 body { background: none; }
-body::before { content: ''; position: fixed; inset: 0; z-index: -1; background-image: linear-gradient(rgb(80 0 150 / 0.4), rgb(120 0 90 / 0.12) 35%, #0000 70%), url('./assets/day-m.webp'); background-size: cover; background-position: center; filter: saturate(1.15); }
-.dark body::before { background-image: linear-gradient(rgb(13 4 48 / 0.35), #0000 45%), url('./assets/night-m.webp'); }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: radial-gradient(90% 60% at 0% 100%, #ff8a1c, #ff8a1c00), radial-gradient(90% 70% at 100% 85%, #ff2f7d, #ff2f7d00), radial-gradient(80% 60% at 0% 30%, #b01fc9, #b01fc900), linear-gradient(#4a16b8, #8a1cc0 45%, #e0257f); }
+.dark body::before { background: radial-gradient(80% 45% at 0% 100%, #c2185b, #c2185b00), radial-gradient(80% 50% at 100% 75%, #5b1fc4, #5b1fc400), linear-gradient(#0d0430, #1d0a58 60%, #3a0f6e); }
+[data-bg='image'] body::before { background: linear-gradient(rgb(74 22 184 / 0.6), rgb(190 20 140 / 0.6) 50%, rgb(255 110 40 / 0.55)), url('./assets/office.webp') center / cover no-repeat; }
+.dark[data-bg='image'] body::before { background: linear-gradient(rgb(13 4 48 / 0.82), rgb(20 6 66 / 0.62)), url('./assets/office.webp') center / cover no-repeat; }
 .bg-card, .input, .seg, dialog.sheet { --ink: #1f0a3d; --muted: #5d4b7a; --line: #ece4f7; --soft: #f6f0ff; --field: #cdbfe3; --late: #cc0f45; --page: #ffffff; color: var(--ink); }
 .dark :is(.bg-card, .input, .seg, dialog.sheet) { --ink: #ffffff; --muted: #c0b0ea; --line: #38247a; --soft: #2b1766; --field: #6a4fc0; --late: #ff86ab; --page: #1a0b45; }
 h1, h2, .num { font-family: 'Rubik Variable', sans-serif; font-weight: 800; }
@@ -213,3 +215,6 @@ main :is(h1, h2, p, label, a):not(.btn) { text-shadow: 0 1px 10px rgb(40 0 80 / 
 main > div > .btn:not(.btn-main), main > header .btn:not(.btn-main), main div > .btn:not(.btn-main) { background: rgb(30 5 65 / 0.55); }
 :is(.bg-card, .pass, dialog, .ticket-form) .btn:not(.btn-main) { background: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
 .pass .btn:not(.btn-main) { background: rgb(255 255 255 / 0.42) !important; }
+
+:root { --copy-blue: #9fc0ff; --copy-pink: #f0a6ff; --copy-green: #6fe8ae; --copy-peach: #ffb27a; }
+.dark { --copy-blue: #2f6bff; --copy-pink: #b02be0; --copy-green: #0c8a55; --copy-peach: #c4500f; }
