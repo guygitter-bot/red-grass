@@ -69,7 +69,7 @@ function Demo({ first }) {
         )}
       </aside>
       <App key={round} />
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+env(safe-area-inset-top))] lg:top-auto z-50 lg:bottom-6 flex justify-center px-4">{notice && <p className="rounded-full bg-ink px-5 py-3 font-medium text-page shadow-(--lift)">{notice}</p>}</div>
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--bar,0px)+env(safe-area-inset-top))] lg:top-auto z-50 lg:bottom-6 flex justify-center px-4">{notice && <p className="rounded-full bg-ink px-5 py-3 font-medium text-page shadow-(--lift)">{notice}</p>}</div>
       {asking && (
         <Sheet title="להתחיל את הדוגמה מחדש?" onClose={() => setAsking(false)}>
           <p>הטפסים והלקוחות לדוגמה יחזרו למצב ההתחלתי, וכל מה ששינית כאן יימחק.</p>
@@ -83,5 +83,6 @@ function Demo({ first }) {
 applyTheme();
 open().then((tokens) => {
   useDemoServer(send, tokens.owner);
+document.documentElement.style.setProperty('--bar', '72px'); // הודעות קופצות – מתחת לפס של הדוגמה
   createRoot(document.getElementById('root')).render(<StrictMode><Demo first={tokens} /></StrictMode>);
 });
