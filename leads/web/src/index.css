@@ -183,3 +183,33 @@
   .torn, .printed { animation: none !important; }
   .torn { filter: grayscale(0.7); }
 }
+
+/* ---- סצנה: שקיעה ביום, ניאון בלילה ---- */
+:root, .dark { --ink: #ffffff; --muted: rgb(255 255 255 / 0.88); --late: #ffe3e8; --page: #2b0a57; --primary: #e4006d; --on-primary: #ffffff; --on-ticket: #1f0638; --ticket: #ffdf1f; --card: #ffffff; --deck-1: #ff4f9a; --deck-2: #b02be0; }
+.dark { --card: #1a0b45; --page: #0d0430; --primary: #ff2f8e; --on-primary: #1a0326; }
+html { background: var(--page); }
+body { background: none; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background-image: linear-gradient(rgb(80 0 150 / 0.4), rgb(120 0 90 / 0.12) 35%, #0000 70%), url('./assets/day-m.webp'); background-size: cover; background-position: center; filter: saturate(1.15); }
+.dark body::before { background-image: linear-gradient(rgb(13 4 48 / 0.35), #0000 45%), url('./assets/night-m.webp'); }
+.bg-card, .input, .seg, dialog.sheet { --ink: #1f0a3d; --muted: #5d4b7a; --line: #ece4f7; --soft: #f6f0ff; --field: #cdbfe3; --late: #cc0f45; --page: #ffffff; color: var(--ink); }
+.dark :is(.bg-card, .input, .seg, dialog.sheet) { --ink: #ffffff; --muted: #c0b0ea; --line: #38247a; --soft: #2b1766; --field: #6a4fc0; --late: #ff86ab; --page: #1a0b45; }
+h1, h2, .num { font-family: 'Rubik Variable', sans-serif; font-weight: 800; }
+h1 { font-weight: 900; letter-spacing: -0.03em; }
+main > div > h1, main h1 { text-shadow: 0 2px 18px rgb(40 0 80 / 0.55); }
+.pass { position: relative; color: var(--on-ticket); --h: 0; }
+.pass-a, .pass-b { --r: 13px; padding: 26px 24px; }
+.pass-a { background: linear-gradient(180deg, #ffe81f 5%, #ffc21a 50%, #ff8a1c 100%); border-radius: 32px 32px 0 0; -webkit-mask: radial-gradient(circle var(--r) at 0 100%, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--r) at 100% 100%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
+.pass-b { background: linear-gradient(180deg, #ff8a1c, #ff3f8f 80%); border-radius: 0 0 32px 32px; -webkit-mask: radial-gradient(circle var(--r) at 0 0, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--r) at 100% 0, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
+.pass-b::before { content: ''; position: absolute; inset: 0 24px auto; height: 2px; background: repeating-linear-gradient(to left, #1f063866 0 7px, #0000 7px 14px); }
+.pass-b { position: relative; }
+@media (min-width: 640px) { .pass-a, .pass-b { padding-inline: 36px; } }
+.pass .num-big { font-weight: 900; letter-spacing: -0.07em; }
+.pass .btn { background: rgb(255 255 255 / 0.42); color: var(--on-ticket); font-weight: 700; }
+.pass .btn-main { background: var(--on-ticket); color: #fff; }
+.late-chip { display: inline-block; background: #1f0638; color: #ffdf1f; border-radius: 999px; padding: 3px 14px; }
+
+main :is(h1, h2, p, label, a):not(.btn) { text-shadow: 0 1px 10px rgb(40 0 80 / 0.45); }
+:is(.bg-card, .pass, .paper, dialog, .bg-ticket) :is(h1, h2, p, label, a), .bg-ticket, a.bg-card, main .paper h1 { text-shadow: none !important; }
+main > div > .btn:not(.btn-main), main > header .btn:not(.btn-main), main div > .btn:not(.btn-main) { background: rgb(30 5 65 / 0.55); }
+:is(.bg-card, .pass, dialog, .ticket-form) .btn:not(.btn-main) { background: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
+.pass .btn:not(.btn-main) { background: rgb(255 255 255 / 0.42) !important; }

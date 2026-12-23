@@ -4,6 +4,7 @@ import App from './App';
 import { applyTheme } from './lib/theme';
 import { parseRoute } from './lib/route';
 import '@fontsource-variable/google-sans/wght.css';
+import '@fontsource-variable/rubik/wght.css';
 import './index.css';
 
 applyTheme();

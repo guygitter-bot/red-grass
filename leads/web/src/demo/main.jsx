@@ -8,6 +8,7 @@ import { useRoute } from '../lib/route';
 import { applyTheme } from '../lib/theme';
 import { open, restart, send } from './server';
 import '@fontsource-variable/google-sans/wght.css';
+import '@fontsource-variable/rubik/wght.css';
 import '../index.css';
 
 function Demo({ first }) {
