@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>עיר המילים – משחק אנגלית</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>">
+<link rel="stylesheet" href="game.css">
+</head>
+<body data-state="load">
+<canvas id="view" aria-label="העיר"></canvas>
+
+<!-- מסך טעינה -->
+<div id="load" class="full">
+  <div class="logo"><b dir="ltr">WORD CITY</b><span>עיר המילים</span></div>
+  <div class="loadbar"><i id="loadBar"></i></div>
+  <p id="loadText">בונים את העיר…</p>
+</div>
+
+<!-- תפריט -->
+<div id="menu" class="full">
+  <div class="menuIn">
+    <header>
+      <div class="logo"><b dir="ltr">WORD CITY</b><span>עיר המילים</span></div>
+      <div class="cash" dir="ltr">$<span id="menuMoney">0</span></div>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button data-tab="missions" class="on">משימות</button><button data-tab="garage">מוסך</button><button data-tab="settings">הגדרות</button><button data-tab="help">איך משחקים</button>
+    </nav>
+    <section data-panel="missions"><div id="missionList"></div></section>
+    <section data-panel="garage" hidden><p class="hint">מרוויחים כסף במשימות וקונים צבע חדש למכונית</p><div id="paints"></div></section>
+    <section data-panel="settings" hidden>
+      <h3>איכות התמונה</h3>
+      <div class="seg" id="quality"><button data-v="auto">אוטומטי</button><button data-v="low">מהיר</button><button data-v="high">גבוה</button><button data-v="4k">4K</button></div>
+      <p class="hint" id="qualityNote"></p>
+      <h3>שעה ביום</h3>
+      <div class="seg" id="time"><button data-v="sunset">שקיעה</button><button data-v="day">יום</button><button data-v="night">לילה</button></div>
+      <h3>קול</h3>
+      <div class="seg" id="soundSeg"><button data-k="music">מוזיקה</button><button data-k="sound">צלילים</button></div>
+    </section>
+    <section data-panel="help" hidden>
+      <ul class="help">
+        <li>קוראים את השאלה למעלה. כל תשובה מחכה במקום אחר בעיר, עם אות וצבע.</li>
+        <li>נוסעים אל התשובה הנכונה ו<b>עוצרים בתוך העיגול</b>.</li>
+        <li>צדקת בפעם הראשונה? מקבלים יותר כסף. 80% נכון – המשימה עברה.</li>
+        <li class="desk">מחשב: <kbd>W A S D</kbd> או חצים – נסיעה, <kbd>רווח</kbd> – בלם יד, <kbd>E</kbd> – לצאת / להיכנס למכונית, <kbd>Q</kbd> – לשמוע, <kbd>H</kbd> – צפצוף, <kbd>R</kbd> – חזרה לכביש, <kbd>Esc</kbd> – תפריט. גוררים עם העכבר כדי להסתכל מסביב.</li>
+        <li class="mob">טלפון: ההגה בצד אחד, גז ובלם בצד השני. גוררים על המסך כדי להסתכל מסביב. הכי נוח כשהטלפון שוכב.</li>
+      </ul>
+      <p class="credits" dir="ltr">Car model: “Car Concept” by Eric Chadwick, © Darmstadt Graphics Group GmbH, from Khronos glTF Sample Assets, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (modified: logos removed, simplified, recolored). Character: Quaternius, CC0. Engine: three.js, MIT. Font: Rubik, OFL.</p>
+    </section>
+    <footer><button class="primary" id="resume" hidden>להמשיך לשחק</button><button id="free">נסיעה חופשית</button><a href="../">חזרה לאפליקציה</a></footer>
+  </div>
+</div>
+
+<!-- בזמן משחק -->
+<div id="hud">
+  <div id="topbar">
+    <button id="pause" class="ib" aria-label="תפריט"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+    <div class="cash" dir="ltr">$<span id="money">0</span></div>
+    <div id="progress"></div>
+  </div>
+  <div id="quest" hidden>
+    <div id="qRow"><button id="hear" class="ib" aria-label="לשמוע"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button><div id="qPic"></div><div id="qText" dir="ltr"></div></div>
+    <button id="qMore" hidden>להציג את הטקסט</button>
+    <div id="qAsk"></div>
+    <div id="opts"></div>
+  </div>
+  <div id="toast" role="status"></div>
+  <canvas id="map" width="360" height="360"></canvas>
+  <div id="dash"><div id="street" dir="ltr"></div><div id="speed" dir="ltr"><b>0</b><i>km/h</i></div></div>
+  <div id="stick"><i id="knob"></i></div>
+  <button id="gas" class="pedal">גז</button><button id="brake" class="pedal">בלם</button>
+  <button id="enter" class="ib big" aria-label="לצאת או להיכנס למכונית"><svg viewBox="0 0 24 24"><path d="M12 7.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM9 21l1.6-6L9 11.5 12 8.6l3 2.9 2.6 1M13.4 15 15 21M10.6 9.8 7.5 12v2.6"/></svg></button>
+  <button id="horn" class="ib big" aria-label="צפצוף"><svg viewBox="0 0 24 24"><path d="M3 10v4l11 4V6zM17 9.5a4 4 0 0 1 0 5M6 15v4h3v-3"/></svg></button>
+</div>
+
+<!-- סוף משימה -->
+<div id="end" class="full">
+  <div class="endIn">
+    <h2 id="endTitle"></h2>
+    <div id="endPct" dir="ltr"></div>
+    <p id="endMsg"></p>
+    <div id="endCash" dir="ltr"></div>
+    <div id="endWrong" dir="ltr"></div>
+    <div class="endBtns"><button class="primary" id="again"></button><button id="toMenu">כל המשימות</button></div>
+  </div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

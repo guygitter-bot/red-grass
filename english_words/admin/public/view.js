@@ -4,7 +4,7 @@ export const PASS = 80;
 export const TESTS = [
   {
     id: 't2', title: '📗 מבחן 26.12', stages: [
-      ['j2-words', 'פירוש מילים'], ['j2-exam', '🎓 מבחן לדוגמה'], ['j2-digraph', '🎧 Sh / Ph / Ch / Th'],
+      ['j2-words', 'פירוש מילים'], ['j2-exam', '🎓 מבחן לדוגמה'], ['j2-game', '🎮 משחק העיר'], ['j2-digraph', '🎧 Sh / Ph / Ch / Th'],
       ['j2-bank', '📦 מחסן מילים'], ['j2-picsent', '🧩 משפט ותמונה'], ['j2-qa', '❓ שאלה ותשובה'],
       ['j2-translate', '📖 תרגום משפטים'], ['j2-reading', '📄 טקסט קצר'],
     ],

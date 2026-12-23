@@ -191,10 +191,10 @@ export const J2_SECTIONS = [
 ];
 
 // כל סוגי התרגול של המבחן הזה (גם השרת וגם הניהול צריכים להכיר אותם – יש בדיקה)
-export const J2_MODES = ['j2-words', ...J2_SECTIONS.map((s) => s.mode), 'j2-exam'];
+export const J2_MODES = ['j2-words', ...J2_SECTIONS.map((s) => s.mode), 'j2-exam', 'j2-game'];
 
 export const J2_TITLES = {
-  'j2-words': 'פירוש מילים', 'j2-exam': 'מבחן לדוגמה',
+  'j2-words': 'פירוש מילים', 'j2-exam': 'מבחן לדוגמה', 'j2-game': 'משחק העיר',
   ...Object.fromEntries(J2_SECTIONS.map((s) => [s.mode, s.title])),
 };
 
@@ -261,9 +261,10 @@ export function buildJ2(mode, { learned = {}, rand = Math.random, count } = {}) 
       return count ? out.slice(0, count) : out;
     }
     case 'j2-exam':
-      // מבחן לדוגמה: מכל סעיף כמה שאלות, לפי הסדר של המבחן האמיתי
+    case 'j2-game':
+      // מבחן לדוגמה: מכל סעיף 4 שאלות (במשחק העיר 2), לפי הסדר של המבחן האמיתי
       return ['j2-digraph', 'j2-words', 'j2-bank', 'j2-picsent', 'j2-qa', 'j2-translate', 'j2-reading']
-        .flatMap((m) => buildJ2(m, { rand, count: 4 }).map((q) => ({ ...q, section: m })));
+        .flatMap((m) => buildJ2(m, { rand, count: mode === 'j2-game' ? 2 : 4 }).map((q) => ({ ...q, section: m })));
     default:
       return [];
   }
