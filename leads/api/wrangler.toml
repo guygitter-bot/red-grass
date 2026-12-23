@@ -1,0 +1,19 @@
+name = "leads-crm-api"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# האתרים שמותר להם לפנות לשרת (* = תת-כתובת של גרסה ב-Cloudflare Pages)
+ALLOWED_ORIGINS = "https://hashairu-pratim.pages.dev,https://*.hashairu-pratim.pages.dev,http://localhost:5173,http://localhost:4173"
+# כתובת האפליקציה (לקישור בהתראות לטלפון)
+APP_URL = "https://hashairu-pratim.pages.dev/"
+
+# כל הנתונים – Durable Object אחד ("main")
+[[durable_objects.bindings]]
+name = "DESK"
+class_name = "Desk"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Desk"]
