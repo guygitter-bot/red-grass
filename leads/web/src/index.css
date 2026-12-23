@@ -157,7 +157,7 @@
   dialog.sheet { margin: auto auto 0; width: 100%; max-width: 560px; max-height: 92dvh; padding: 0; border: 0; border-radius: 32px 32px 0 0; background: var(--card); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
   dialog.sheet::backdrop { background: rgb(12 14 18 / 0.5); animation: dim 0.25s; }
   @media (min-width: 640px) { dialog.sheet { margin: auto; border-radius: 32px; } }
-  dialog.sheet[open] { animation: rise 0.55s var(--spring); }
+  dialog.sheet[open] { animation: rise 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
 }
 
 /* הכרטיס יוצא הצידה, והבא עולה מהערימה למקומו */
@@ -177,5 +177,5 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   .torn, .printed { animation: none !important; }
-  .torn { opacity: 0.4; }
+  .torn { filter: grayscale(0.7); }
 }

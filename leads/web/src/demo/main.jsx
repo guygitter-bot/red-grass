@@ -83,6 +83,6 @@ function Demo({ first }) {
 applyTheme();
 open().then((tokens) => {
   useDemoServer(send, tokens.owner);
-document.documentElement.style.setProperty('--bar', '72px'); // הודעות קופצות – מתחת לפס של הדוגמה
+  document.documentElement.style.setProperty('--bar', '72px'); // הודעות קופצות – מתחת לפס של הדוגמה
   createRoot(document.getElementById('root')).render(<StrictMode><Demo first={tokens} /></StrictMode>);
 });
