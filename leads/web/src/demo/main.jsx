@@ -60,7 +60,7 @@ function Demo({ first }) {
   const isPublic = route.screen === 'public';
   return (
     <>
-      <aside aria-label="מערכת לדוגמה" className="flex flex-wrap items-center gap-x-5 bg-ink px-4 text-sm sm:py-1 text-page sm:px-6 dark:bg-soft dark:text-ink">
+      <aside aria-label="מערכת לדוגמה" className="flex flex-wrap items-center gap-x-5 bg-[#06142e] px-4 text-sm text-[#fff] sm:px-6 sm:py-1">
         <p className="grow pt-2 sm:pb-2">{isPublic ? 'טופס לדוגמה. מה שממלאים כאן לא נשלח לאף אחד.' : <>מערכת לדוגמה, הלקוחות מומצאים.<span className="hidden sm:inline"> השינויים נשמרים רק במכשיר הזה.</span></>}</p>
         {isPublic ? <a className="flex min-h-11 items-center font-medium underline" href="#/">למערכת לדוגמה</a> : (
           <div className="flex gap-5">
@@ -70,7 +70,7 @@ function Demo({ first }) {
         )}
       </aside>
       <App key={round} />
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--bar,0px)+env(safe-area-inset-top))] lg:top-auto z-50 lg:bottom-6 flex justify-center px-4">{notice && <p className="rounded-full bg-ink px-5 py-3 font-medium text-page shadow-(--lift)">{notice}</p>}</div>
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--bar,0px)+env(safe-area-inset-top))] lg:top-auto z-50 lg:bottom-6 flex justify-center px-4">{notice && <p className="rounded-full bg-[#06142e] text-[#fff] ring-1 ring-[#fff]/25 px-5 py-3 font-medium text-page shadow-(--lift)">{notice}</p>}</div>
       {asking && (
         <Sheet title="להתחיל את הדוגמה מחדש?" onClose={() => setAsking(false)}>
           <p>הטפסים והלקוחות לדוגמה יחזרו למצב ההתחלתי, וכל מה ששינית כאן יימחק.</p>

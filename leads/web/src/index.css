@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* כרטיס דיגיטלי ומשטחים עגולים – ראו DESIGN.md. כל צבע הוא טוקן; אף פעם לא bg-white. */
+/* תמונת משרדים, כרטיס כחול ומשטחים עגולים – ראו DESIGN.md. כל צבע הוא טוקן; אף פעם לא bg-white. */
 @theme inline {
   --color-page: var(--page);
   --color-card: var(--card);
@@ -19,6 +19,7 @@
   --color-copy-pink: var(--copy-pink);
   --color-copy-green: var(--copy-green);
   --color-copy-peach: var(--copy-peach);
+  --color-copy-grey: var(--copy-grey);
   --font-sans: 'Google Sans Variable', 'Arial Hebrew', sans-serif;
   --radius-sm: 14px;
   --radius-md: 20px;
@@ -26,84 +27,103 @@
 }
 
 :root {
-  --page: #a9d8ff;
+  /* הטקסט יושב על התמונה: לבן. בתוך משטחים (למטה) הטוקנים מתחלפים */
+  --page: #0a1f44;
   --card: #ffffff;
-  --ink: #14161b;
-  --muted: #4a5568;
-  --line: #e2e8ef;
-  --field: #c5cad5;
-  --soft: #eff6fc;
-  --primary: #14161b;
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.9);
+  --line: rgb(255 255 255 / 0.3);
+  --field: rgb(255 255 255 / 0.5);
+  --soft: rgb(6 28 72 / 0.45);
+  --late: #ffd3dc;
+  --primary: #0b5fe0;
   --on-primary: #ffffff;
-  --ticket: #ffd52e;
-  --on-ticket: #191500;
-  --deck-1: #ffe682;
-  --deck-2: #fff3c4;
-  --late: #b5142f;
+  --ticket: #ffc93c;
+  --on-ticket: #0a1f44;
   --done: #08754a;
-  --copy-blue: #c3d3ff;
-  --copy-pink: #f3d9f5;
-  --copy-green: #c4eed6;
-  --copy-peach: #ffd9bd;
-  --lift: 0 1px 2px rgb(20 22 27 / 0.05), 0 12px 32px -12px rgb(20 22 27 / 0.18);
+  --copy-blue: #a9c8ff;
+  --copy-pink: #d3c6ff;
+  --copy-green: #86e3b8;
+  --copy-peach: #ffcf9e;
+  --copy-grey: #dfe4ec;
+  --btn: rgb(6 28 72 / 0.72);
+  --btn-hover: rgb(6 28 72 / 0.9);
+  --lift: 0 2px 6px rgb(2 20 60 / 0.18), 0 16px 36px -10px rgb(2 20 60 / 0.45);
   --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.057 22.4%, 1.063 25.8%, 1.009 41%, 0.999 55%, 1);
   color-scheme: light;
 }
 .dark {
-  --page: #071a33;
-  --card: #112a4c;
-  --ink: #f4f5f7;
-  --muted: #a9bad1;
-  --line: #234068;
-  --field: #4d6d99;
-  --soft: #1b3860;
-  --primary: #ffd52e;
-  --on-primary: #191500;
-  --deck-1: #b99a24;
-  --deck-2: #6f6127;
-  --late: #ff8b9a;
+  --page: #06142e;
+  --card: #0c2147;
+  --primary: #4c9bff;
+  --on-primary: #04142e;
   --done: #6fe0aa;
-  --copy-blue: #2f56b8;
-  --copy-pink: #5d2f66;
-  --copy-green: #17573b;
-  --copy-peach: #6d3f1d;
-  --lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 16px 36px -12px rgb(0 0 0 / 0.7);
+  --copy-blue: #1f5fd0;
+  --copy-pink: #5a49b8;
+  --copy-green: #0c7a52;
+  --copy-peach: #a35a14;
+  --copy-grey: #33486b;
   color-scheme: dark;
+}
+
+/* משטחים: כאן הטקסט כהה (ובלילה בהיר), בלי צל */
+.bg-card, .panel, .input, .seg, .choice, dialog.sheet {
+  --page: #ffffff; --ink: #0a1f44; --muted: #4b5f80; --line: #e1e8f2; --field: #b4c3d9; --soft: #eef4fc; --late: #c40d41;
+  --btn: #e6eefa; --btn-hover: #d6e3f6;
+  color: var(--ink); text-shadow: none;
+}
+.dark :is(.bg-card, .panel, .input, .seg, .choice, dialog.sheet) {
+  --page: #0c2147; --ink: #ffffff; --muted: #b3c4de; --line: #21406f; --field: #5476ab; --soft: #17345f; --late: #ff9db8;
+  --btn: #1c3d6e; --btn-hover: #264c84;
 }
 
 @layer base {
   html { background: var(--page); -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; caret-color: var(--ink); accent-color: var(--primary); }
-  ::selection { background: var(--ticket); color: var(--on-ticket); }
+  body { margin: 0; color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; accent-color: var(--primary); text-shadow: 0 1px 10px rgb(2 20 60 / 0.55); }
+  /* תמונת הרקע: קבועה, לכל מסך קובץ בגודל שלו */
+  body::before { content: ''; position: fixed; z-index: -1; inset: 0 0 auto; height: 100lvh; background: var(--shade), var(--photo) center / cover no-repeat, #1b5aa8; }
+  ::selection { background: var(--ticket); color: var(--on-ticket); text-shadow: none; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 14px; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  h1, h2, h3 { text-wrap: balance; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; }
+  h1, h2, h3 { text-wrap: balance; font-family: 'Rubik Variable', sans-serif; font-weight: 800; line-height: 1.15; letter-spacing: -0.015em; }
+  h1 { font-weight: 900; letter-spacing: -0.03em; }
   p a { text-decoration: underline; }
   a { text-underline-offset: 4px; text-decoration-thickness: 1px; }
   * { scrollbar-color: var(--field) transparent; }
 }
+:root { --photo: url('./assets/office.webp'); --shade: linear-gradient(rgb(4 40 110 / 0.42), rgb(4 34 95 / 0.2) 45%, rgb(4 28 78 / 0.32)); }
+.dark { --shade: linear-gradient(rgb(3 12 38 / 0.8), rgb(4 16 48 / 0.68)); }
+@media (max-aspect-ratio: 3/4) { :root { --photo: url('./assets/office-phone.webp'); } }
+@media (min-aspect-ratio: 3/4) and (min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx) { :root { --photo: url('./assets/office-4k.webp'); } }
 
 @layer components {
-  /* מספרים: צפופים וגדולים */
-  .num { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; letter-spacing: -0.03em; }
-  .num-big { font-weight: 700; line-height: 0.82; letter-spacing: -0.065em; font-variant-numeric: normal; }
+  .bg-ink, .bg-ticket, .btn, .tint, .picked { text-shadow: none; }
+  /* צבע של שלב: הטקסט לא תלוי אם הוא על התמונה או על כרטיס */
+  .tint { color: #0a1f44; }
+  .dark .tint { color: #ffffff; }
+  /* מה שנבחר מתוך שורת "גלולות" על התמונה */
+  .picked { background: #0a1f44; color: #ffffff; }
+  .dark .picked { background: #ffffff; color: #0a1f44; }
+
+  /* מספרים: עבים וצפופים */
+  .num { font-family: 'Rubik Variable', sans-serif; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; letter-spacing: -0.03em; }
+  .num-big { font-weight: 900; line-height: 0.82; letter-spacing: -0.07em; font-variant-numeric: normal; }
   /* המספר של הליד ליד השם שלו, ברשימות */
   .num-chip { display: inline-grid; place-items: center; min-width: 48px; height: 48px; padding: 0 8px; border-radius: 16px; background: var(--soft); font-size: 17px; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 999px; font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); white-space: nowrap; text-decoration: none; transition: background-color 0.2s, scale 0.45s var(--spring); }
-  .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 999px; font-weight: 600; color: var(--ink); background: var(--btn); white-space: nowrap; text-decoration: none; transition: background-color 0.2s, scale 0.45s var(--spring); }
+  .btn:hover:not(:disabled) { background: var(--btn-hover); }
   .btn:active:not(:disabled) { scale: 0.96; }
   .btn:focus-visible { border-radius: 999px; }
-  .btn:disabled { opacity: 0.45; }
-  .btn-main { background: var(--primary); color: var(--on-primary); }
-  .btn-main:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 84%, var(--card)); }
-  .btn-danger { background: color-mix(in srgb, var(--late) 12%, transparent); color: var(--late); }
-  .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--late) 20%, transparent); }
+  .btn:disabled { opacity: 0.5; }
+  .btn-main, .btn-main:hover:not(:disabled) { background: var(--primary); color: var(--on-primary); }
+  .btn-main:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn-danger { color: var(--late); }
   .btn-sm { min-height: 44px; padding: 0 16px; font-size: 15px; }
   @media (max-width: 430px) { .btn-sm { gap: 6px; padding: 0 13px; } }
   .btn-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; color: var(--ink); transition: background-color 0.2s; }
-  .btn-icon:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .btn-icon:hover:not(:disabled) { background: var(--btn); }
   .btn-icon:disabled { opacity: 0.3; }
 
   /* בורר בתוך "גלולה" */
@@ -111,7 +131,7 @@
   .seg button { min-height: 44px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
   .seg button:hover { background: var(--soft); }
   .seg button[aria-pressed='true'] { background: var(--ink); color: var(--page); }
-  @media (max-width: 430px) { .seg button { padding: 0 12px; } }
+  @media (max-width: 430px) { .seg button { padding: 0 10px; font-size: 15px; } }
 
   .input { width: 100%; min-height: 54px; padding: 13px 18px; font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--field); border-radius: 18px; transition: border-color 0.2s, box-shadow 0.2s; }
   .input:hover { border-color: var(--muted); }
@@ -121,30 +141,32 @@
   textarea.input { min-height: 116px; resize: vertical; }
   select.input { appearance: none; padding-inline-end: 44px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' fill='none' stroke='%237d8494' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E"); background-size: 13px; background-position: left 18px center; background-repeat: no-repeat; }
 
-  /* הכרטיס של "הבא בתור": פינות גדולות, ושני חריצים עגולים בקו הקיפול */
-  .ticket { --pad: 24px; --notch: var(--page); position: relative; background: var(--ticket); color: var(--on-ticket); padding: 28px var(--pad); border-radius: 32px; overflow: clip; }
-  @media (min-width: 640px) { .ticket { --pad: 36px; } }
-  .ticket .btn { background: rgb(25 21 0 / 0.09); color: var(--on-ticket); }
-  .ticket .btn:hover:not(:disabled) { background: rgb(25 21 0 / 0.16); }
-  .ticket .btn-main { background: var(--on-ticket); color: #fff; }
-  .ticket .btn-main:hover:not(:disabled) { background: #3a3414; }
-  .ticket :focus-visible { outline-color: var(--on-ticket); }
-  .tear-line { position: relative; height: 2px; background: repeating-linear-gradient(to left, currentColor 0 7px, transparent 7px 14px); color: color-mix(in srgb, currentColor 28%, transparent); }
-  .tear-line::before, .tear-line::after { content: ''; position: absolute; top: -12px; width: 26px; height: 26px; border-radius: 50%; background: var(--notch); }
-  .tear-line::before { right: calc(var(--pad) * -1 - 13px); }
-  .tear-line::after { left: calc(var(--pad) * -1 - 13px); }
+  /* הכרטיס של "הבא בתור": שני חלקים, וביניהם חריצים אמיתיים שרואים דרכם את הרקע */
+  .pass { --ink: #ffffff; --muted: rgb(255 255 255 / 0.88); --btn: rgb(255 255 255 / 0.16); --btn-hover: rgb(255 255 255 / 0.26); --primary: #ffffff; --on-primary: #0a2f7a; --hole: 13px; position: relative; color: #ffffff; text-shadow: none; filter: drop-shadow(0 18px 30px rgb(2 20 60 / 0.35)); }
+  .pass-a, .pass-b { position: relative; padding: 26px 24px; mask-repeat: no-repeat; mask-size: 51% 100%; mask-position: 0 0, 100% 0; }
+  .pass-a { border-radius: 32px 32px 0 0; background: linear-gradient(#0a2f7a, #0b55d6 75%, #0b64dc); mask-image: radial-gradient(circle var(--hole) at 0 100%, #0000 98%, #000), radial-gradient(circle var(--hole) at 100% 100%, #0000 98%, #000); }
+  .pass-b { --btn: rgb(5 28 84 / 0.34); --btn-hover: rgb(5 28 84 / 0.5); border-radius: 0 0 32px 32px; background: linear-gradient(#0b64dc, #0a78c2 60%, #1096b8); mask-image: radial-gradient(circle var(--hole) at 0 0, #0000 98%, #000), radial-gradient(circle var(--hole) at 100% 0, #0000 98%, #000); }
+  .pass-b::before { content: ''; position: absolute; inset: 0 24px auto; height: 2px; background: repeating-linear-gradient(to left, rgb(255 255 255 / 0.55) 0 7px, #0000 7px 14px); }
+  @media (min-width: 640px) { .pass-a, .pass-b { padding-inline: 36px; } }
+  .late-chip { width: fit-content; margin-bottom: 4px; padding: 3px 14px; border-radius: 999px; background: #ffc93c; color: #0a1f44; }
+  .pass-tile { background: linear-gradient(#0a2f7a, #0b64dc); color: #ffffff; text-shadow: none; }
   /* מי שאחריו מציצים מתחת לכרטיס */
   .deck { position: relative; isolation: isolate; margin-bottom: 22px; }
-  .deck[data-more]::before, .deck[data-more='2']::after { content: ''; position: absolute; z-index: -1; inset: 40% 18px -11px; border-radius: 32px; background: var(--deck-1); }
-  .deck[data-more='2']::after { z-index: -2; inset: 40% 38px -21px; background: var(--deck-2); }
+  .deck[data-more]::before, .deck[data-more='2']::after { content: ''; position: absolute; z-index: -1; inset: 40% 18px -11px; border-radius: 32px; background: #0d7fa3; }
+  .deck[data-more='2']::after { z-index: -2; inset: 40% 38px -21px; background: #0b6484; }
 
-  /* צבעי הרקע של הטופס הציבורי (תמיד בהיר) */
-  .paper { --ink: #14161b; --muted: #5b616e; --card: #ffffff; --line: #e4e7ed; --field: #c5cad5; --soft: #f3f5f8; --page: #ffffff; --primary: #14161b; --on-primary: #ffffff; --late: #cf1f3c; color: var(--ink); background: var(--sheet); color-scheme: light; }
-  .paper-blue { --sheet: #b5ccff; }
-  .paper-pink { --sheet: #ffc2d9; }
-  .paper-yellow { --sheet: #ffd52e; }
-  .paper-green { --sheet: #a9e6c3; }
-  .paper-white { --sheet: #ecebe6; }
+  /* משטח גדול: הטופס הציבורי והכניסה */
+  .panel { background: var(--card); padding: 28px 24px; border-radius: 32px; }
+  @media (min-width: 640px) { .panel { padding-inline: 36px; } }
+
+  /* הטופס הציבורי: תמיד בהיר. "כחול" = אותה תמונה כמו במערכת, השאר צבע מלא */
+  .paper { --page: #ffffff; --card: #ffffff; --ink: #0a1f44; --muted: #40526f; --primary: #0b5fe0; --on-primary: #ffffff; --late: #b00c3a; color: var(--ink); background: var(--sheet); text-shadow: none; color-scheme: light; }
+  .paper-blue { --ink: #ffffff; --muted: rgb(255 255 255 / 0.9); --late: #ffd3dc; background: linear-gradient(rgb(4 40 110 / 0.4), rgb(4 34 95 / 0.2)), url('./assets/office-small.webp') center / cover; text-shadow: 0 1px 10px rgb(2 20 60 / 0.55); }
+  main.paper-blue { background: none; }
+  .paper-pink { --sheet: #ffc9d8; }
+  .paper-yellow { --sheet: #ffd566; }
+  .paper-green { --sheet: #9fe3c4; }
+  .paper-white { --sheet: #e9f0fa; }
 
   .choice { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 18px; border: 1.5px solid transparent; border-radius: 18px; background: var(--soft); cursor: pointer; transition: border-color 0.2s, background-color 0.2s, scale 0.45s var(--spring); }
   .choice:hover { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
@@ -172,72 +194,11 @@
 @keyframes rise { from { transform: translateY(60px); } }
 @keyframes dim { from { opacity: 0; } }
 
-/* הטופס הציבורי והכניסה: אותו כרטיס, בלבן */
-.ticket-form { background: var(--card); color: var(--ink); --notch: var(--sheet, var(--page)); }
-.ticket-form .btn { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
-.ticket-form .btn-main, .ticket-form .btn-main:hover:not(:disabled) { background: var(--primary); color: var(--on-primary); }
-.ticket-form :focus-visible { outline-color: var(--ink); }
+/* משטחים בתוך הטופס הציבורי נשארים בהירים גם בלילה */
+.paper :is(.bg-card, .panel, .input, .seg, .choice, dialog.sheet) { --page: #ffffff; --card: #ffffff; --ink: #0a1f44; --muted: #4b5f80; --line: #e1e8f2; --field: #b4c3d9; --soft: #eef4fc; --late: #c40d41; --btn: #e6eefa; --btn-hover: #d6e3f6; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   .torn, .printed { animation: none !important; }
   .torn { filter: grayscale(0.7); }
 }
-
-/* ---- סצנה: שקיעה ביום, ניאון בלילה ---- */
-:root, .dark { --ink: #ffffff; --muted: rgb(255 255 255 / 0.88); --late: #ffe3e8; --page: #0a1f44; --primary: #e4006d; --on-primary: #ffffff; --on-ticket: #0a1f44; --ticket: #ffdf1f; --card: #ffffff; --deck-1: #ff4f9a; --deck-2: #b02be0; }
-.dark { --card: #0c2147; --page: #06142e; --primary: #ff2f8e; --on-primary: #1a0326; }
-html { background: var(--page); }
-body { background: none; }
-body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: radial-gradient(90% 60% at 0% 100%, #ff8a1c, #ff8a1c00), radial-gradient(90% 70% at 100% 85%, #ff2f7d, #ff2f7d00), radial-gradient(80% 60% at 0% 30%, #b01fc9, #b01fc900), linear-gradient(#4a16b8, #8a1cc0 45%, #e0257f); }
-.dark body::before { background: radial-gradient(80% 45% at 0% 100%, #c2185b, #c2185b00), radial-gradient(80% 50% at 100% 75%, #5b1fc4, #5b1fc400), linear-gradient(#0d0430, #1d0a58 60%, #3a0f6e); }
-[data-bg='image'] body::before { background: linear-gradient(rgb(4 40 110 / 0.42), rgb(4 40 110 / 0.1) 45%, rgb(4 30 80 / 0.12)), url('./assets/office.webp') center / cover no-repeat; filter: saturate(1.12); }
-.dark[data-bg='image'] body::before { background: linear-gradient(rgb(3 12 38 / 0.8), rgb(4 16 48 / 0.68)), url('./assets/office.webp') center / cover no-repeat; }
-.bg-card, .input, .seg, dialog.sheet { --ink: #0a1f44; --muted: #4b5f80; --line: #e1e8f2; --soft: #eef4fc; --field: #b9c7dc; --late: #cc0f45; --page: #ffffff; color: var(--ink); }
-.dark :is(.bg-card, .input, .seg, dialog.sheet) { --ink: #ffffff; --muted: #b3c4de; --line: #21406f; --soft: #17345f; --field: #45689e; --late: #ff86ab; --page: #0c2147; }
-h1, h2, .num { font-family: 'Rubik Variable', sans-serif; font-weight: 800; }
-h1 { font-weight: 900; letter-spacing: -0.03em; }
-main > div > h1, main h1 { text-shadow: 0 2px 18px rgb(2 20 60 / 0.55); }
-.pass { position: relative; color: var(--on-ticket); --h: 0; }
-.pass-a, .pass-b { --r: 13px; padding: 26px 24px; }
-.pass-a { background: linear-gradient(180deg, #ffe81f 5%, #ffc21a 50%, #ff8a1c 100%); border-radius: 32px 32px 0 0; -webkit-mask: radial-gradient(circle var(--r) at 0 100%, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--r) at 100% 100%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
-.pass-b { background: linear-gradient(180deg, #ff8a1c, #ff3f8f 80%); border-radius: 0 0 32px 32px; -webkit-mask: radial-gradient(circle var(--r) at 0 0, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--r) at 100% 0, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
-.pass-b::before { content: ''; position: absolute; inset: 0 24px auto; height: 2px; background: repeating-linear-gradient(to left, #0a1f4466 0 7px, #0000 7px 14px); }
-.pass-b { position: relative; }
-@media (min-width: 640px) { .pass-a, .pass-b { padding-inline: 36px; } }
-.pass .num-big { font-weight: 900; letter-spacing: -0.07em; }
-.pass .btn { background: rgb(255 255 255 / 0.42); color: var(--on-ticket); font-weight: 700; }
-.pass .btn-main { background: var(--on-ticket); color: #fff; }
-.late-chip { display: inline-block; background: #0a1f44; color: #ffdf1f; border-radius: 999px; padding: 3px 14px; }
-
-main :is(h1, h2, p, label, a):not(.btn) { text-shadow: 0 1px 10px rgb(2 20 60 / 0.45); }
-:is(.bg-card, .pass, .paper, dialog, .bg-ticket) :is(h1, h2, p, label, a), .bg-ticket, a.bg-card, main .paper h1 { text-shadow: none !important; }
-main > div > .btn:not(.btn-main), main > header .btn:not(.btn-main), main div > .btn:not(.btn-main) { background: rgb(6 28 72 / 0.68); }
-:is(.bg-card, .pass, dialog, .ticket-form) .btn:not(.btn-main) { background: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
-.pass .btn:not(.btn-main) { background: rgb(255 255 255 / 0.42) !important; }
-
-:root { --copy-blue: #9fc0ff; --copy-pink: #f0a6ff; --copy-green: #6fe8ae; --copy-peach: #ffb27a; }
-.dark { --copy-blue: #2f6bff; --copy-pink: #b02be0; --copy-green: #0c8a55; --copy-peach: #c4500f; }
-
-/* צבעי האתר: כחול, טורקיז של זכוכית, לבן, וענבר רק לסימון */
-:root { --primary: #0b5fe0; --on-primary: #ffffff; --ticket: #ffc93c; --deck-1: #0f8fb8; --deck-2: #0b6d94; --copy-blue: #a9c8ff; --copy-pink: #d3c6ff; --copy-green: #86e3b8; --copy-peach: #ffcf9e; }
-.dark { --primary: #4c9bff; --on-primary: #04142e; --copy-blue: #1f5fd0; --copy-pink: #5a49b8; --copy-green: #0c7a52; --copy-peach: #a35a14; }
-.pass { --on-ticket: #ffffff; filter: drop-shadow(0 18px 30px rgb(2 20 60 / 0.35)); }
-.pass-a { background: linear-gradient(180deg, #0a2f7a, #0b55d6 75%, #0b68e2); }
-.pass-b { background: linear-gradient(180deg, #0b68e2, #12a3c4); }
-.pass-b::before { background: repeating-linear-gradient(to left, rgb(255 255 255 / 0.55) 0 7px, #0000 7px 14px); }
-.pass .btn:not(.btn-main) { background: rgb(255 255 255 / 0.18) !important; color: #fff; }
-.pass .btn-main { background: #fff; color: #0a2f7a; }
-.late-chip { background: #ffc93c; color: #0a1f44; margin-bottom: 4px; }
-[data-pass='white'] { --deck-1: #cfe0f7; --deck-2: #9fc0ea; }
-[data-pass='white'] .pass { --on-ticket: #0a1f44; }
-[data-pass='white'] .pass-a { background: #fff; }
-[data-pass='white'] .pass-b { background: linear-gradient(180deg, #fff, #dcebff); }
-[data-pass='white'] .pass-b::before { background: repeating-linear-gradient(to left, #9fb6d8 0 7px, #0000 7px 14px); }
-[data-pass='white'] .pass .num-big { background: linear-gradient(180deg, #0b5fe0, #0fa0bf); -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-pass='white'] .pass .btn:not(.btn-main) { background: #e6effb !important; color: #0a1f44; }
-[data-pass='white'] .pass .btn-main { background: #0b5fe0; color: #fff; }
-[data-pass='white'] .pass .num-big { padding-inline: 0.12em; margin-inline: -0.12em; }
-[data-pass='white'] .pass-b { background: linear-gradient(180deg, #e3eefd, #cfe1fa); }
-[data-pass='white'] .pass-b .btn:not(.btn-main) { background: #fff !important; }
-[data-pass='white'] { --deck-1: #a9c8f0; --deck-2: #7fa9de; }

@@ -7,7 +7,6 @@ import { SOURCES, formLink, sourceName } from '../lib/desk';
 import { cleanSource } from '../lib/model';
 import { STARTERS } from '../lib/starters';
 
-const SHEET = { blue: 'bg-[#b5ccff]', pink: 'bg-[#ffc2d9]', yellow: 'bg-[#ffd52e]', green: 'bg-[#a9e6c3]', white: 'bg-[#ecebe6]' };
 
 function Qr({ url, name }) {
   const ref = useRef(null);
@@ -22,7 +21,7 @@ function Qr({ url, name }) {
     const g = c.getContext('2d');
     g.fillStyle = '#fff';
     g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#14161b';
+    g.fillStyle = '#0a1f44';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x + 4) * px, (y + 4) * px, px, px);
   }, [url]);
   const save = () => Object.assign(document.createElement('a'), { href: ref.current.toDataURL('image/png'), download: `ברקוד ${name}.png` }).click();
@@ -65,7 +64,7 @@ export default function Forms({ forms, refresh, leads }) {
   const toggle = (f) => run(async () => { await api('/form/save', { ...f, active: !f.active }); await refresh(); toast(f.active ? 'הטופס נסגר. הלידים נשארו' : 'הטופס פתוח שוב'); });
   const picker = (
     <ul className="grid gap-2 sm:grid-cols-2">
-      {STARTERS.map((s) => <li key={s.id}><a href={`#/form/new-${s.id}`} className={`paper flex min-h-28 flex-col justify-end rounded-[24px] p-5 no-underline outline-offset-2 hover:outline-3 hover:outline-ink ${SHEET[s.form.color]}`}><span className="text-lg font-bold">{s.name}</span><span>{s.note}</span></a></li>)}
+      {STARTERS.map((s) => <li key={s.id}><a href={`#/form/new-${s.id}`} className={`paper flex min-h-28 flex-col justify-end rounded-[24px] p-5 no-underline outline-offset-2 hover:outline-3 hover:outline-ink paper-${s.form.color}`}><span className="text-lg font-bold">{s.name}</span><span>{s.note}</span></a></li>)}
     </ul>
   );
   return (
@@ -78,7 +77,7 @@ export default function Forms({ forms, refresh, leads }) {
           const rate = s.views ? Math.min(100, Math.round((s.submits / s.views) * 100)) : 0;
           return (
             <li key={f.id} className="grid overflow-hidden rounded-[28px] bg-card sm:grid-cols-[150px_1fr]">
-              <a href={`#/form/${f.id}`} aria-label={`עריכת ${f.title}`} className={`paper m-2 hidden place-items-center rounded-[22px] p-4 sm:grid ${SHEET[f.color]}`}>
+              <a href={`#/form/${f.id}`} aria-label={`עריכת ${f.title}`} className={`paper m-2 hidden place-items-center rounded-[22px] p-4 sm:grid paper-${f.color}`}>
                 <span aria-hidden="true" className="grid w-20 gap-2 rounded-sm bg-card px-3 py-4">{f.fields.slice(0, 5).map((x) => <span key={x.id} className={`block h-1.5 rounded-full ${x.type === 'heading' ? 'w-1/2 bg-ink' : 'bg-ink/15'}`} />)}<span className="mt-1 block h-3.5 rounded-full bg-ink" /></span>
               </a>
               <div className="min-w-0 p-4 sm:p-5">

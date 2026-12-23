@@ -95,7 +95,7 @@ export default function FormView({ form, business, values, setValues, errors = {
         <h1 className="text-[clamp(2.2rem,10cqw,3.4rem)] leading-[1.02] tracking-[-0.03em]">{form.title || 'כותרת הטופס'}</h1>
         {form.intro && <p className="mt-3 max-w-[52ch] text-[17px] whitespace-pre-line">{form.intro}</p>}
       </header>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit?.(); }} className="ticket ticket-form relative mx-3 grid gap-8 px-5! pt-8! pb-5! sm:mb-6 sm:px-8! sm:pt-10! sm:pb-8!">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit?.(); }} className="panel relative mx-3 grid gap-8 px-5! pt-8! pb-5! sm:mb-6 sm:px-8! sm:pt-10! sm:pb-8!">
         {visibleFields(form, values).map((f) => (
           <Question key={f.id} f={f} value={values[f.id]} error={errors[f.id]} set={(v) => setValues({ ...values, [f.id]: v })} />
         ))}
