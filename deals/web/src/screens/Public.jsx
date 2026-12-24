@@ -185,12 +185,12 @@ export function Deal({ data, id }) {
           <a href={goUrl(deal.id)} target="_blank" rel="noopener" className="btn btn-main py-3.5! text-lg lg:self-start lg:px-10">
             לצפייה ב-{deal.store} <Icon name="out" size={18} />
           </a>
-          <p className="text-xs text-muted">המחיר נכון לשעת הפרסום ועשוי להשתנות. אם במוצר יש כמה אפשרויות (צבע, מידה) – המחיר יכול להיות של הזולה שבהן.</p>
+          <p className="text-xs text-muted">בדקנו את המחיר כשהעלינו את הדיל, ובחנות הוא יכול לזוז. במוצר עם כמה דגמים או צבעים – המחיר כאן הוא בדרך כלל של האפשרות הזולה.</p>
           <ShareButtons deal={deal} />
           {data.settings.telegram && (
             <a href={data.settings.telegram} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-2xl bg-marker p-4 text-marker-ink">
               <Icon name="send" size={22} />
-              <span><b>רוצים את הדיל הבא לפני כולם?</b> הצטרפו לערוץ הטלגרם.</span>
+              <span><b>דילים חדשים מגיעים קודם לטלגרם.</b> להצטרפות לערוץ</span>
             </a>
           )}
         </div>
@@ -233,8 +233,8 @@ export function Coupons({ data }) {
       </div>
       <ul className="mt-8 list-disc space-y-1 ps-5 text-sm text-muted">
         <li>קופון עובד רק על מוצרים שהחנות קבעה, ובדרך כלל מעל סכום מינימלי.</li>
-        <li>בדרך כלל אפשר קופון אחד להזמנה.</li>
-        <li>הקודים שייכים לחנויות. אם קוד לא עובד – כנראה שהוא נגמר.</li>
+        <li>בכל הזמנה נכנס בדרך כלל רק קוד אחד.</li>
+        <li>את הקודים מנפיקות החנויות, לא אנחנו. קוד שלא עובד – כנראה שכבר נוצל עד הסוף.</li>
       </ul>
     </div>
   );

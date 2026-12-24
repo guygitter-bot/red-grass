@@ -135,7 +135,7 @@ function DealEditor({ deal, categories, onSaved, onClose }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
-        <div className="space-y-2">
+        <div className="mx-auto w-full max-w-56 space-y-2 lg:max-w-none">
           <div className="aspect-square overflow-hidden rounded-xl bg-stone ring-1 ring-line">
             {img ? <img src={img.preview} alt="" className="h-full w-full object-cover" /> : d.image ? <img src={imageUrl(d.image)} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted"><Icon name="image" size={36} /></div>}
           </div>
@@ -146,7 +146,7 @@ function DealEditor({ deal, categories, onSaved, onClose }) {
         <div className="space-y-4">
           <div className="space-y-2 rounded-xl bg-stone p-3">
             <Label title="Claude יכתוב בשבילך" hint="מדביקים את שם המוצר / התיאור מדף החנות (גם באנגלית). Claude כותב כותרת קצרה ותיאור בעברית, ובוחר קטגוריה. הוא לא ממציא מחירים.">
-              <textarea className="field min-h-20" value={source} onChange={(e) => setSource(e.target.value)} placeholder="למשל: Stainless Steel Wall Key Holder 4 Hooks Self Adhesive…" />
+              <textarea className="field min-h-20" value={source} onChange={(e) => setSource(e.target.value)} placeholder="למשל: Silicone Kitchen Utensil Set 12 pcs Heat Resistant…" />
             </Label>
             <button type="button" className="btn btn-main text-sm" onClick={write} disabled={busy || (!source.trim() && !img)}><Icon name="wand" size={16} /> {busy === 'write' ? 'כותב…' : 'לכתוב כותרת ותיאור'}</button>
           </div>

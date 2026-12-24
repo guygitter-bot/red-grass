@@ -130,6 +130,10 @@ test('קופונים, קטגוריות, באנרים והגדרות', async () =
   assert.equal(site.settings.siteName, 'שם חדש');
   assert.equal(site.settings.whatsapp, '');
   assert.equal((await call('/admin/coupons', { coupons: [] })).status, 401);
+  // דיל בקטגוריה מוסתרת – לא מוצג; בקטגוריה שנמחקה – כן
+  await call('/admin/deal', { deal: { title: 'בבית', url: 'https://a.com', category: 'home' } }, t);
+  await call('/admin/deal', { deal: { title: 'במטבח', url: 'https://a.com', category: 'kitchen' } }, t);
+  assert.deepEqual((await call('/site')).data.deals.map((d) => d.title), ['במטבח']);
 });
 
 test('כתיבה אוטומטית: רק בניהול, קטגוריה רק מהרשימה, תקרה יומית', async () => {

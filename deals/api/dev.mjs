@@ -1,4 +1,4 @@
-// שרת מקומי לבדיקת המסכים (בזיכרון, Claude מדומה): node dev.mjs [port]
+// שרת מקומי לבדיקת המסכים (בזיכרון, Claude מדומה): node dev.mjs [port] [--empty = בלי דוגמאות, כמו אתר חדש]
 // הדילים כאן לדוגמה בלבד – הם לא נכנסים לאתר האמיתי.
 import { createServer } from 'node:http';
 import worker from './worker.js';
@@ -14,24 +14,25 @@ env.SITE = fakeNamespace(env);
 // דוגמאות (seed): נכנסות ישר לאחסון בזיכרון
 const s = env.SITE.storage;
 const now = Date.now();
+const EMPTY = process.argv.includes('--empty');
 const SAMPLE = [
-  ['מתלה מפתחות מנירוסטה להדבקה על הקיר', 'home', 23.9, 64, true],
-  ['סט כוס ותחתית קרמיקה מט, 280 מ"ל', 'kitchen', 41.5, 99, false],
-  ['אוזניות אלחוטיות עם סינון רעשים', 'audio', 89, 249, true],
-  ['מטען מהיר 65W עם שלוש יציאות', 'tech', 54.9, 120, false],
-  ['כיסוי ג׳קארד גמיש לספה תלת', 'home', 79, 180, false],
-  ['מנורת לילה שולחנית בצורת צבעונים', 'home', 39, 0, false],
-  ['רצועת סיליקון לשעון חכם', 'tech', 12.5, 35, false],
-  ['נעלי ריצה קלות לנשים', 'shoes', 119, 260, true],
-  ['מעמד עץ לטאבלט ולמחשב נייד', 'tech', 64, 130, false],
-  ['שמיכת פוך קלה לילדים', 'kids', 99, 150, false],
+  ['קופסת אחסון שקופה עם מכסה למקרר', 'home', 23.9, 64, true],
+  ['מקציף חלב חשמלי קטן', 'kitchen', 41.5, 99, false],
+  ['אוזניות אלחוטיות קטנות לספורט', 'audio', 89, 249, true],
+  ['מטען לרכב עם שתי יציאות', 'tech', 54.9, 120, false],
+  ['שטיח אמבטיה סופג נגד החלקה', 'home', 79, 180, false],
+  ['פנס קמפינג נטען עם וו תלייה', 'sport', 39, 0, false],
+  ['כבל טעינה קלוע באורך שני מטר', 'tech', 12.5, 35, false],
+  ['כפכפי בית רכים לחורף', 'shoes', 119, 260, true],
+  ['עמדת טעינה לשלושה מכשירים', 'tech', 64, 130, false],
+  ['פאזל עץ לגיל 3', 'kids', 99, 150, false],
 ];
-SAMPLE.forEach(([title, category, price, was, hot], i) => {
+if (!EMPTY) SAMPLE.forEach(([title, category, price, was, hot], i) => {
   const id = `sample${i}`;
   s.map.set(`deal:${id}`, { id, title, category, price, was, hot, url: 'https://www.aliexpress.com/item/1.html', text: 'דוגמה בלבד – לבדיקת המסכים.', image: i < 7 ? `simg${i % 7}` : '', createdAt: now - i * 3600e3, active: true });
 });
-s.map.set('coupons', [{ id: 'c1', code: 'WINTER5', title: '5$ הנחה בקנייה מעל 39$', store: 'AliExpress', expires: now + 6 * 864e5, active: true }]);
-s.map.set('banners', [{ id: 'b1', title: 'הכול לחורף: שמיכות, תנורים ומעילים', sub: 'במחיר שלא תמצאו בחנות', category: 'home' }, { id: 'b2', title: 'גאדג׳טים מתחת ל-50 ₪', category: 'tech' }]);
+if (!EMPTY) s.map.set('coupons', [{ id: 'c1', code: 'WINTER5', title: '5$ הנחה בקנייה מעל 39$', store: 'AliExpress', expires: now + 6 * 864e5, active: true }]);
+if (!EMPTY) s.map.set('banners', [{ id: 'b1', title: 'הכול לחורף: שמיכות, תנורים ומעילים', sub: 'במחיר שלא תמצאו בחנות', category: 'home' }, { id: 'b2', title: 'גאדג׳טים מתחת ל-50 ₪', category: 'tech' }]);
 s.map.set('settings', { siteName: 'מציאות', tagline: 'דילים וקופונים שבאמת שווים', telegram: 'https://t.me/example' });
 // תמונות לדוגמה: ריבועי צבע (נוצרות ב-dev-images/ אם הקבצים קיימים)
 import { readFileSync, existsSync } from 'node:fs';

@@ -136,14 +136,15 @@ export class Site {
   async site() {
     const now = this.now();
     const [deals, lists] = await Promise.all([this.deals(), this.lists()]);
-    const shown = new Set(lists.categories.filter((c) => !c.hidden).map((c) => c.id));
+    // דיל מוסתר רק כשהקטגוריה שלו קיימת ומוסתרת (קטגוריה שנמחקה לא מעלימה את הדילים שלה)
+    const hidden = new Set(lists.categories.filter((c) => c.hidden).map((c) => c.id));
     return {
       settings: lists.settings,
       categories: lists.categories.filter((c) => !c.hidden),
       banners: lists.banners,
       coupons: lists.coupons.filter((c) => couponLive(c, now)).map(({ active, ...c }) => c),
       deals: deals
-        .filter((d) => isLive(d, now) && (!d.category || shown.has(d.category)))
+        .filter((d) => isLive(d, now) && !hidden.has(d.category))
         .sort((a, b) => b.createdAt - a.createdAt)
         .map(publicDeal),
     };

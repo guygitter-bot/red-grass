@@ -36,7 +36,7 @@ export default function Shell({ data, route, children }) {
           <div className="flex items-center gap-3">
             <Logo name={settings.siteName} />
             <form onSubmit={submit} className="relative hidden flex-1 lg:block lg:max-w-md lg:ms-6">
-              <input value={q} onChange={(e) => setQ(e.target.value)} className="field rounded-full! ps-10" placeholder="חיפוש דיל…" aria-label="חיפוש" type="search" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} className="field rounded-full! ps-10" placeholder="מה מחפשים? למשל: אוזניות" aria-label="חיפוש" type="search" />
               <Icon name="search" className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-muted" />
             </form>
             {settings.telegram && (
@@ -46,7 +46,7 @@ export default function Shell({ data, route, children }) {
             )}
           </div>
           <form onSubmit={submit} className="relative mt-3 lg:hidden">
-            <input value={q} onChange={(e) => setQ(e.target.value)} className="field rounded-full! ps-10" placeholder="חיפוש דיל…" aria-label="חיפוש" type="search" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} className="field rounded-full! ps-10" placeholder="מה מחפשים? למשל: אוזניות" aria-label="חיפוש" type="search" />
             <Icon name="search" className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-muted" />
           </form>
           <nav className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3 lg:mx-0 lg:px-0">
@@ -69,7 +69,7 @@ export default function Shell({ data, route, children }) {
             <p className="font-display text-lg text-ink">{settings.siteName}</p>
             <p>אנחנו לא חנות: אנחנו מוצאים מוצרים במחיר טוב ומקשרים אליהם. הקנייה, התשלום והמשלוח – רק בחנות עצמה. אצלנו לא משלמים ולא מזינים פרטי אשראי.</p>
             <p>חלק מהקישורים הם קישורי שותפים: אם קונים דרכם, ייתכן שנקבל עמלה קטנה מהחנות. המחיר שלכם לא משתנה.</p>
-            <p>המחירים נכונים לשעת הפרסום ועלולים להשתנות. לפני קנייה – לבדוק את המחיר בחנות.</p>
+            <p>מחירים בחנויות זזים כל הזמן – כדאי להציץ במחיר בחנות לפני שקונים.</p>
           </div>
           <ul className="space-y-2 font-semibold">
             <li><a href="#/about" className="hover:underline underline-offset-4">עלינו ואיך בוחרים דילים</a></li>
