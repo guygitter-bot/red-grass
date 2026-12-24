@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+/* Roni’s Wishlist – בוטיק: לבן נקי, אדום-יין כמו בלוגו, קולב דק, Bodoni לכותרות וכתב יד ל-"wishlist".
+   כל הצבעים כאן; במצב לילה (לפי המכשיר) מחליפים רק אותם. פירוט ב-deals/DESIGN.md.
+   page = רקע, card = משטחים, ink = טקסט, muted = טקסט משני, line = קווים, stone = רקע לתמונה,
+   wine = הצבע של הלוגו: כפתור ראשי, תווית המחיר, לשונית פעילה; wine-ink = טקסט עליו,
+   tag = ורוד-אבקה עדין (הודעות, ערוץ הטלגרם), tag-ink = טקסט עליו, deal = אחוז ההנחה, bad = שגיאה */
+@theme {
+  --color-page: #fcf9f8;
+  --color-card: #ffffff;
+  --color-ink: #2b1515;
+  --color-muted: #7d6563;
+  --color-line: #ecdfdd;
+  --color-stone: #f5eceb;
+  --color-wine: #8e1b1b;
+  --color-wine-ink: #ffffff;
+  --color-tag: #f7e6e3;
+  --color-tag-ink: #6f1515;
+  --color-deal: #b3261e;
+  --color-bad: #b42318;
+  --font-sans: "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-display: "Bodoni Moda", "Frank Ruhl Libre", Georgia, serif;
+  --font-script: "Pinyon Script", cursive;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-page: #140c0c;
+    --color-card: #1e1414;
+    --color-ink: #f6ecea;
+    --color-muted: #b9a3a0;
+    --color-line: #3a2626;
+    --color-stone: #2a1b1b;
+    --color-wine: #e0716b;
+    --color-wine-ink: #1a0b0b;
+    --color-tag: #3a1f1f;
+    --color-tag-ink: #f6d9d5;
+    --color-deal: #ff8f86;
+    --color-bad: #ff8a7a;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}
+::selection {
+  background: var(--color-tag);
+  color: var(--color-tag-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+input,
+textarea,
+select {
+  caret-color: var(--color-deal);
+}
+
+@layer components {
+  /* באנר: אדום-יין מלא ביום; בלילה – יין עמוק עם טקסט בהיר (צבע מלא בהיר מסנוור בחושך) */
+  .panel-wine {
+    background: var(--color-wine);
+    color: var(--color-wine-ink);
+  }
+  @media (prefers-color-scheme: dark) {
+    .panel-wine {
+      background: #3b1818;
+      color: var(--color-ink);
+      box-shadow: inset 0 0 0 1px #5a2727;
+    }
+  }
+  /* תווית המחיר: אדום-יין עם חוד, כמו תווית שתלויה על בגד */
+  .price-tag {
+    background: var(--color-wine);
+    color: var(--color-wine-ink);
+    /* החוד בצד שמאל (סוף השורה בעברית) – שם גם הריווח הנוסף */
+    clip-path: polygon(0.45rem 0, 100% 0, 100% 100%, 0.45rem 100%, 0 50%);
+    padding-left: 0.85rem !important;
+  }
+  .field {
+    width: 100%;
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    font-size: 1rem;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-ink);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    padding: 0.6rem 1.1rem;
+    font-weight: 700;
+    transition: transform 150ms var(--ease-out-expo), opacity 150ms;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+  }
+  .btn-main {
+    background: var(--color-wine);
+    color: var(--color-wine-ink);
+  }
+  .btn-soft {
+    background: var(--color-stone);
+    color: var(--color-ink);
+  }
+  /* כרטיס שמופיע בגלילה – הכניסה היחידה באתר */
+  .rise {
+    animation: rise 500ms var(--ease-out-expo) both;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.001;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+}
