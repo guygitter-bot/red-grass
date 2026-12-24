@@ -1,0 +1,587 @@
+// הבמה: סצנה, תאורה, מצלמה ולולאת המשחק. הפיזיקה עצמה ב-lib/sim.js.
+import * as THREE from 'three';
+import { autopilot, newRun, step } from '../lib/sim.js';
+import { ballOffset, buildTrack, place, sample } from '../lib/track.js';
+import { worldById } from '../lib/worlds.js';
+import sprites from '../data/sprites.json';
+import { loadCar, makeSkids, REST } from './car.js';
+import { blobMesh, layout, ropeMesh, sceneryMesh } from './scenery.js';
+import { ballTexture, blobTexture, dappleTexture, finishTexture, loadTex } from './textures.js';
+import { trackGeometry, trackMaterial } from './trackMesh.js';
+
+const DT = 1 / 120;
+
+function starGeometry() {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.115 : 0.24;
+    const a = (i * Math.PI) / 5;
+    s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r);
+  }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 });
+  g.translate(0, 0, -0.025);
+  return g;
+}
+
+export async function createStage(canvas, { onEvent, onState }) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(ratio);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 220);
+  const sun = new THREE.DirectionalLight('#fff', 2.6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 9, bottom: -5, near: 1, far: 34 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 3;
+  const hemi = new THREE.HemisphereLight('#fff', '#886', 1.1);
+  scene.add(sun, sun.target, hemi);
+
+  const [car, wood] = await Promise.all([loadCar(), loadTex('wood.webp', { repeat: true })]);
+  const dapple = dappleTexture();
+  const blob = blobTexture();
+  const skids = makeSkids();
+  scene.add(car.root, skids.mesh);
+  car.root.rotation.order = 'YXZ';
+  // צל מגע צמוד מתחת למכונית
+  const under = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.0, 1.75).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: blob, color: 0, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  );
+  under.renderOrder = 3;
+  scene.add(under);
+
+  // רקע עגול סביב המצלמה: אותה תמונה שלוש פעמים, במראה, כדי שלא יראו תפר
+  const sky = new THREE.Mesh(
+    new THREE.CylinderGeometry(150, 150, ((2 * Math.PI * 150) / 3) * (878 / 2048), 64, 1, true),
+    new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false, depthWrite: false }),
+  );
+  sky.renderOrder = -10;
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const worldTex = new Map();
+  async function texturesFor(w) {
+    if (!worldTex.has(w.id)) {
+      const job = Promise.all([loadTex(`bg_${w.id}.webp`), loadTex(`g_${w.id}.webp`, { repeat: true }), loadTex(`sp_${w.id}.webp`)])
+        .then(([bg, ground, sp]) => {
+          const eq = bg.clone();
+          eq.mapping = THREE.EquirectangularReflectionMapping;
+          const env = pmrem.fromEquirectangular(eq).texture;
+          eq.dispose();
+          bg.wrapS = THREE.MirroredRepeatWrapping;
+          bg.repeat.set(-3, 1);
+          bg.offset.set(1, 0);
+          return { bg, ground, sp, env };
+        });
+      job.catch(() => worldTex.delete(w.id));
+      worldTex.set(w.id, job);
+    }
+    return worldTex.get(w.id);
+  }
+
+  let world = null;
+  let track = null;
+  let st = null;
+  let mode = 'demo';
+  let running = false;
+  let level = null; // כל מה ששייך לשלב הנוכחי
+  let ticket = 0;
+  const input = { move: 0, dir: 0 };
+  const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), ready: false, shake: 0 };
+
+  function clearLevel() {
+    if (!level) return;
+    scene.remove(level.group);
+    level.group.traverse((o) => {
+      o.geometry?.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      o.material?.dispose?.();
+    });
+    level.own.forEach((t) => t.dispose());
+    level = null;
+  }
+
+  function buildLevel(w, t, tex) {
+    const group = new THREE.Group();
+    const own = [];
+    // קרקע – נמוגה אל הרקע לפני האופק
+    const gm = new THREE.MeshLambertMaterial({ map: tex.ground, color: w.ground, transparent: true });
+    gm.onBeforeCompile = (sh) => {
+      sh.uniforms.dapple = { value: dapple };
+      sh.uniforms.amt = { value: w.dapple };
+      sh.uniforms.gain = { value: w.id === 'garden' ? 1.7 : 1 };
+      sh.uniforms.sc = { value: 1 / w.groundScale };
+      sh.uniforms.fogCol = { value: new THREE.Color(w.fog) };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D dapple; uniform float amt, sc, gain; uniform vec3 fogCol; varying vec3 vW;')
+        .replace('#include <map_fragment>', `
+          vec3 g1 = texture2D(map, vW.xz * sc).rgb;
+          diffuseColor.rgb *= g1 * gain;`)
+        .replace('#include <opaque_fragment>', `
+          float dp = texture2D(dapple, vW.xz * .1).r;
+          outgoingLight *= mix(vec3(1.), mix(vec3(.55,.6,.72), vec3(1.05), dp), amt * 1.4);
+          float far = distance(cameraPosition, vW);
+          outgoingLight = mix(outgoingLight, fogCol, smoothstep(14., 60., far) * .5);
+          diffuseColor.a = 1. - smoothstep(34., 66., far);
+          #include <opaque_fragment>`);
+    };
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), gm);
+    ground.receiveShadow = true;
+    ground.renderOrder = 0;
+    group.add(ground);
+
+    const board = new THREE.Mesh(trackGeometry(t), trackMaterial(w, wood, dapple));
+    board.receiveShadow = true;
+    board.castShadow = true;
+    board.frustumCulled = false;
+    group.add(board);
+
+    // רגליים מתחת לקרש
+    const legs = [];
+    for (let s = 3; s < t.length; s += 3.5) {
+      const p = sample(t, s);
+      if (p.solid && p.y > 0.35) for (const k of [-1, 1]) legs.push([place(p, k * (p.w / 2 - 0.25)), p]);
+    }
+    const legMat = new THREE.MeshLambertMaterial({ map: wood, color: new THREE.Color(w.planks[0]).multiplyScalar(0.72) });
+    const legMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 1, 0.2), legMat, legs.length);
+    const M = new THREE.Matrix4();
+    const Q = new THREE.Quaternion();
+    const Y = new THREE.Vector3(0, 1, 0);
+    legs.forEach(([q, p], i) => {
+      const h = p.y - 0.12;
+      M.compose(new THREE.Vector3(q.x, h / 2, q.z), Q.setFromAxisAngle(Y, -p.h), new THREE.Vector3(1, h, 1));
+      legMesh.setMatrixAt(i, M);
+    });
+    legMesh.frustumCulled = false;
+    group.add(legMesh);
+
+    // צדדים
+    const list = layout(w, t);
+    // מכשולים עומדים: חפץ אחד מתוך אותה תמונה
+    const blocks = t.obstacles.filter((o) => o.type === 'block');
+    const bl = blocks.map((o) => {
+      const p = sample(t, o.s);
+      const q = place(p, o.d);
+      const ar = sprites[w.id][w.block].ar;
+      const width = ar > 1.15 ? 1.25 : 1.05;
+      return { x: q.x, y: p.y, z: q.z, w: width, h: width / ar, kind: w.block, flip: false, tone: 1.06 };
+    });
+    const blobs = blobMesh([...list], blob);
+    group.add(blobs);
+    const side = sceneryMesh(w, [...list, ...bl], tex.sp);
+    group.add(side);
+    const rope = ropeMesh(list);
+    if (rope) group.add(rope);
+    bl.forEach((o) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob, color: 0, transparent: true, opacity: 0.6, depthWrite: false }));
+      m.position.set(o.x + 0.1, o.y + 0.012, o.z + 0.05);
+      m.renderOrder = 2;
+      group.add(m);
+    });
+
+    // כדורים מתגלגלים
+    const ballTex = ballTexture(w.ball.kind, w.ball.color);
+    own.push(ballTex);
+    const balls = t.obstacles.filter((o) => o.type === 'ball').map((o) => {
+      const p = sample(t, o.s);
+      const g = new THREE.Group();
+      const sg = new THREE.SphereGeometry(o.r, 40, 28);
+      if (w.ball.kind === 'tomato') {
+        // עגבנייה: פחוסה, עם צלעות ועלים
+        const P = sg.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i);
+          const y = P.getY(i);
+          const z = P.getZ(i);
+          const a = Math.atan2(z, x);
+          const pole = Math.abs(y) / o.r;
+          const k = 1 + 0.035 * Math.cos(a * 5) * pole;
+          const dip = y > 0 ? 1 - 0.22 * Math.exp(-((x * x + z * z) / (0.05 * o.r))) : 1;
+          P.setXYZ(i, x * k * 1.04, y * 0.95 * dip, z * k * 1.04);
+        }
+        sg.computeVertexNormals();
+      }
+      const ball = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({
+        map: ballTex, roughness: w.ball.kind === 'snowball' ? 0.95 : w.ball.kind === 'orange' ? 0.5 : 0.26,
+        clearcoat: w.ball.kind === 'tomato' ? 0.7 : 0, clearcoatRoughness: 0.15, envMapIntensity: 0.8,
+      }));
+      ball.castShadow = true;
+      if (w.ball.kind === 'tomato') {
+        const leaf = new THREE.Shape();
+        leaf.moveTo(0, 0);
+        leaf.quadraticCurveTo(0.07, 0.12, 0, 0.36);
+        leaf.quadraticCurveTo(-0.07, 0.12, 0, 0);
+        const lm = new THREE.MeshStandardMaterial({ color: '#3c8a2a', roughness: 0.7, side: THREE.DoubleSide });
+        for (let i = 0; i < 6; i++) {
+          const l = new THREE.Mesh(new THREE.ShapeGeometry(leaf, 6), lm);
+          l.rotation.set(1.25, 0, 0);
+          const h = new THREE.Group();
+          h.add(l);
+          h.rotation.y = (i * Math.PI) / 3;
+          h.position.y = o.r * 0.74;
+          ball.add(h);
+        }
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.2, 8), lm);
+        stem.position.y = o.r * 0.86;
+        ball.add(stem);
+      }
+      g.add(ball);
+      group.add(g);
+      return { o, p, g, ball };
+    });
+
+    // כוכבי זהב
+    const gold = new THREE.MeshStandardMaterial({ color: '#ffbf1f', metalness: 0.75, roughness: 0.24, emissive: '#c96a00', emissiveIntensity: 0.38, envMapIntensity: 1.5 });
+    const coins = new THREE.InstancedMesh(starGeometry(), gold, Math.max(1, t.coins.length));
+    coins.castShadow = true;
+    coins.frustumCulled = false;
+    coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const coinAt = t.coins.map((c) => {
+      const p = sample(t, c.s);
+      return { ...place(p, c.d), y: p.y + c.up + 0.42, h: p.h };
+    });
+    group.add(coins);
+
+    // שער סיום
+    const f = sample(t, t.finish);
+    const gate = new THREE.Group();
+    const ft = finishTexture(w.accent);
+    own.push(ft);
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.8, 0.12), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.55 }));
+    banner.position.y = 2.75;
+    gate.add(banner);
+    for (const k of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.2 + f.y, 16), new THREE.MeshStandardMaterial({ color: '#f5f1e8', roughness: 0.4 }));
+      post.position.set(k * 2.05, (3.2 - f.y) / 2, 0);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshStandardMaterial({ color: w.paint, roughness: 0.25 }));
+      knob.position.set(k * 2.05, 3.28, 0);
+      gate.add(post, knob);
+    }
+    gate.traverse((o) => {
+      o.castShadow = true;
+    });
+    gate.position.set(f.x, f.y, f.z);
+    gate.rotation.y = -f.h;
+    group.add(gate);
+
+    // חלקיקים באוויר: אבק שמש / שלג
+    const snow = w.id === 'snow';
+    const n = snow ? 700 : 130;
+    const mp = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) mp[i] = Math.random() * 24;
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+    const motes = new THREE.Points(mg, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { t: { value: 0 }, c: { value: new THREE.Vector3() }, col: { value: new THREE.Color(w.motes.color) }, size: { value: w.motes.size }, fall: { value: w.motes.fall }, ph: { value: 800 }, op: { value: snow ? 0.9 : 0.5 } },
+      vertexShader: `uniform float t, size, fall, ph; uniform vec3 c; varying float a;
+        void main(){ vec3 p = position + vec3(sin(t * .5 + position.z) * .6, fall * t, cos(t * .4 + position.x) * .6);
+          p = mod(p - c + 12., 24.) + c - 12.;
+          vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v;
+          a = smoothstep(12., 7., length(v.xyz)) * smoothstep(.6, 1.6, -v.z);
+          gl_PointSize = size * ph / max(.5, -v.z); }`,
+      fragmentShader: 'uniform vec3 col; uniform float op; varying float a; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(col, a * op * smoothstep(1., .15, d)); }',
+    }));
+    motes.frustumCulled = false;
+    motes.renderOrder = 5;
+    group.add(motes);
+    scene.add(group);
+    return { group, own, ground, side, balls, coins, coinAt, motes, popped: new Map() };
+  }
+
+  // קונפטי / רסיסים
+  const PN = 160;
+  const bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.09), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), PN);
+  bits.frustumCulled = false;
+  const bit = Array.from({ length: PN }, () => ({ life: 0 }));
+  const colors = ['#ff4d4d', '#ffd43b', '#4dabf7', '#51cf66', '#ff8ad4', '#ffffff'].map((c) => new THREE.Color(c));
+  for (let i = 0; i < PN; i++) bits.setColorAt(i, colors[i % colors.length]);
+  scene.add(bits);
+  function burst(x, y, z, n, power) {
+    let k = 0;
+    for (const b of bit) {
+      if (k >= n) break;
+      if (b.life > 0) continue;
+      k += 1;
+      const a = Math.random() * 6.28;
+      const r = Math.random() * power;
+      Object.assign(b, { life: 1 + Math.random() * 1.6, x, y, z, vx: Math.cos(a) * r, vy: power * (0.8 + Math.random()), vz: Math.sin(a) * r, r: Math.random() * 6 });
+    }
+  }
+
+  async function load(worldId, levelIndex, nextMode) {
+    const mine = ++ticket;
+    const w = worldById(worldId);
+    const tex = await texturesFor(w);
+    if (mine !== ticket) return false;
+    clearLevel();
+    world = w;
+    mode = nextMode;
+    track = buildTrack(w, levelIndex);
+    st = newRun(track);
+    sky.material.map = tex.bg;
+    sky.material.needsUpdate = true;
+    scene.environment = tex.env;
+    scene.environmentIntensity = 1;
+    sun.color.set(w.sun);
+    sun.intensity = w.sunPower;
+    hemi.color.set(w.sky);
+    hemi.groundColor.set(w.bounce);
+    level = buildLevel(w, track, tex);
+    skids.clear();
+    skids.add(0, -5, 0, 0, false);
+    cam.ready = false;
+    input.move = 0;
+    input.dir = 0;
+    running = mode === 'demo';
+    resize();
+    return true;
+  }
+
+  const tmp = new THREE.Vector3();
+  const look = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion();
+  const e4 = new THREE.Euler();
+  let clock = 0;
+  let acc = 0;
+  let lean = 0;
+  let pitch = 0;
+
+  function events() {
+    for (const e of st.events) {
+      const p = place(sample(track, st.s), st.d);
+      if (e === 'coin' && mode === 'play') burst(p.x, st.y + 0.6, p.z, 4, 1.4);
+      if (e === 'hit') {
+        cam.shake = 0.5;
+        burst(p.x, st.y + 0.5, p.z, 22, 3);
+      }
+      if (e === 'land') cam.shake = Math.max(cam.shake, 0.16);
+      if (e === 'finish') {
+        for (const k of [-1.6, 1.6]) {
+          const f = place(sample(track, track.finish + 7), k);
+          burst(f.x, st.y + 1, f.z, 70, 4);
+        }
+      }
+      if (e === 'respawn') {
+        cam.ready = false;
+        skids.clear();
+      }
+      if (mode === 'play') onEvent(e, st, track);
+    }
+    st.events.length = 0;
+  }
+
+  function draw(dt, blind = false) {
+    clock += dt;
+    if (running) {
+      acc = Math.min(acc + dt, 0.1);
+      // הקלט מתחלק בין הצעדים כדי שההיגוי יהיה זהה בכל קצב תמונות
+      const n = Math.floor(acc / DT);
+      const part = n ? input.move / n : 0;
+      for (let i = 0; i < n; i++) {
+        step(st, track, mode === 'demo' ? autopilot(st, track, DT) : { move: part, dir: input.dir }, DT);
+      }
+      if (n) input.move = 0;
+      acc -= n * DT;
+      events();
+      if (mode === 'demo' && (st.phase === 'done' || st.phase === 'over')) {
+        st = newRun(track);
+        cam.ready = false;
+        skids.clear();
+      }
+    }
+    const p = sample(track, st.s);
+    const at = place(p, st.d);
+    // המכונית
+    const crash = st.phase === 'crash' || st.phase === 'over';
+    car.root.position.set(at.x, Math.max(st.y, 0.25), at.z);
+    const yaw = -p.h - Math.atan2(st.side, Math.max(5, st.v)) * 0.85;
+    const slope = st.air ? Math.atan2(st.vy, Math.max(4, st.v)) * 0.7 : Math.atan(p.slope);
+    pitch += (slope - pitch) * Math.min(1, dt * 14);
+    lean += (st.side * 0.022 + p.k * st.v * 0.03 - lean) * Math.min(1, dt * 10);
+    car.root.rotation.set(pitch, yaw, 0);
+    car.shell.rotation.z = lean;
+    if (crash) {
+      car.root.rotation.x = pitch - (st.how === 'fall' ? 1.4 : 2.5) * Math.min(1, 1 - st.wait);
+      car.root.rotation.z = Math.sign(st.d || 1) * -2.2 * Math.min(1, 1.05 - st.wait);
+    } else if (running && !st.air) car.shell.position.y = REST + Math.sin(clock * 38) * 0.0022;
+    car.turn(running && !crash ? st.v * dt : 0, -Math.max(-0.45, Math.min(0.45, st.side * 0.13)));
+    car.root.visible = !(st.shield > 0 && Math.floor(st.shield * 9) % 2 && !crash);
+    if (running && !crash) skids.add(at.x - Math.sin(p.h) * 0.22, st.y, at.z + Math.cos(p.h) * 0.22, p.h - Math.atan2(-st.side, 9) * 0.6, !st.air && p.solid);
+
+    under.visible = car.root.visible && p.solid && !crash;
+    under.position.set(at.x, p.y + 0.01, at.z);
+    under.rotation.set(Math.atan(p.slope), yaw, 0, 'YXZ');
+    under.material.opacity = 0.62 * Math.max(0, 1 - (st.y - p.y) * 0.9);
+
+    // מצלמה: מאחור ומעט מלמעלה, זזה בעדינות אחרי המכונית
+    const wide = camera.aspect > 1;
+    const back = sample(track, st.s - (wide ? 3.5 : 3.75));
+    const ahead = sample(track, st.s + 4);
+    const cp = place(back, st.d * 0.72);
+    const lp = place(ahead, st.d * 0.55);
+    const backOff = Math.max(0, (wide ? 3.5 : 3.75) - st.s);
+    const baseY = crash && st.how === 'fall' ? p.y : st.y * 0.6 + p.y * 0.4;
+    tmp.set(cp.x - Math.sin(back.h) * backOff, baseY + (wide ? 1.55 : 1.72), cp.z + Math.cos(back.h) * backOff);
+    look.set(lp.x, baseY * 0.7 + ahead.y * 0.3 + 0.38, lp.z);
+    if (!cam.ready) {
+      cam.pos.copy(tmp);
+      cam.look.copy(look);
+      cam.ready = true;
+    } else {
+      cam.pos.x += (tmp.x - cam.pos.x) * Math.min(1, dt * 14);
+      cam.pos.z += (tmp.z - cam.pos.z) * Math.min(1, dt * 26);
+      cam.pos.y += (tmp.y - cam.pos.y) * Math.min(1, dt * 7);
+      cam.look.x += (look.x - cam.look.x) * Math.min(1, dt * 14);
+      cam.look.z += (look.z - cam.look.z) * Math.min(1, dt * 26);
+      cam.look.y += (look.y - cam.look.y) * Math.min(1, dt * 7);
+    }
+    cam.shake = Math.max(0, cam.shake - dt * 1.4);
+    camera.position.copy(cam.pos);
+    camera.position.x += Math.sin(clock * 47) * cam.shake * 0.14;
+    camera.position.y += Math.cos(clock * 53) * cam.shake * 0.14;
+    camera.lookAt(cam.look);
+    camera.rotateZ(-lean * 0.25);
+    sky.position.set(camera.position.x, camera.position.y + 4, camera.position.z);
+
+    sun.target.position.set(at.x, st.y, at.z - 2);
+    sun.position.set(at.x + 6.5, st.y + 13, at.z + 3.5);
+    level.ground.position.set(Math.round(at.x), 0, Math.round(at.z));
+    level.side.material.uniforms.time.value = clock;
+    level.motes.material.uniforms.t.value = clock;
+    level.motes.material.uniforms.c.value.copy(camera.position);
+    level.motes.material.uniforms.ph.value = renderer.domElement.height;
+
+    for (const b of level.balls) {
+      const d = ballOffset(b.o, st.time);
+      const q = place(b.p, d);
+      b.g.position.set(q.x, b.p.y + b.o.r * (world.ball.kind === 'tomato' ? 0.96 : 1), q.z);
+      b.g.rotation.y = -b.p.h;
+      b.ball.rotation.z = -d / b.o.r;
+    }
+    level.coinAt.forEach((c, i) => {
+      let k = 1;
+      let up = 0;
+      if (st.coins.has(i)) {
+        const t0 = level.popped.get(i) ?? clock;
+        level.popped.set(i, t0);
+        const t = (clock - t0) / 0.28;
+        k = Math.max(0, 1 - t);
+        up = t * 0.9;
+      } else {
+        if (level.popped.size) level.popped.delete(i);
+        // כוכב שנשאר מאחור לא מסתיר את המצלמה
+        k = THREE.MathUtils.smoothstep(Math.hypot(c.x - camera.position.x, c.z - camera.position.z), 1.6, 2.6);
+      }
+      m4.compose(tmp.set(c.x, c.y + up + Math.sin(clock * 3 + i) * 0.05, c.z), q4.setFromEuler(e4.set(0, clock * 2.6 + i * 0.35, 0)), look.setScalar(k));
+      level.coins.setMatrixAt(i, m4);
+    });
+    level.coins.instanceMatrix.needsUpdate = true;
+    bit.forEach((b, i) => {
+      if (b.life > 0) {
+        b.life -= dt;
+        b.vy -= 7 * dt;
+        b.vx *= 0.985;
+        b.vz *= 0.985;
+        b.vy = Math.max(b.vy, -2.4);
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.z += b.vz * dt;
+        b.r += dt * 9;
+      }
+      const s = b.life > 0 ? Math.min(1, b.life * 2) : 0;
+      m4.compose(tmp.set(b.x || 0, b.y || 0, b.z || 0), q4.setFromEuler(e4.set(b.r || 0, (b.r || 0) * 0.7, 0)), look.setScalar(s));
+      bits.setMatrixAt(i, m4);
+    });
+    bits.instanceMatrix.needsUpdate = true;
+    if (!blind) renderer.render(scene, camera);
+    if (mode === 'play') onState(st, track);
+  }
+
+  // שומר על חלקות: אם התמונות איטיות – מורידים רזולוציה
+  let slow = 0;
+  let frames = 0;
+  function watch(dt) {
+    if (document.hidden || dt > 0.25) return;
+    frames += 1;
+    slow += dt;
+    if (frames < 50) return;
+    const avg = slow / frames;
+    frames = 0;
+    slow = 0;
+    if (avg > 1 / 42 && ratio > 0.8 && !window.__TC_FIXED) {
+      ratio = Math.max(0.8, ratio * 0.82);
+      renderer.setPixelRatio(ratio);
+      if (ratio < 1.2) renderer.shadowMap.type = THREE.PCFShadowMap;
+      resize();
+    }
+  }
+  function resize() {
+    const w = canvas.clientWidth || 1;
+    const h = canvas.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w > h ? 50 : 60;
+    // במסך הבית החלק התחתון מכוסה בבחירת העולם – מרימים את התמונה כדי שהמכונית תיראה
+    if (mode === 'demo') camera.setViewOffset(w, h, 0, h * (w > h ? 0.2 : 0.25), w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  resize();
+  let raf = 0;
+  let prev = performance.now();
+  const loop = (now) => {
+    raf = requestAnimationFrame(loop);
+    const dt = Math.max(0, (now - prev) / 1000);
+    prev = now;
+    if (!level || window.__TC_MANUAL) return;
+    watch(dt);
+    draw(Math.min(dt, 0.1));
+  };
+  raf = requestAnimationFrame(loop);
+
+  return {
+    load,
+    start() {
+      running = true;
+    },
+    pause(on) {
+      running = !on;
+    },
+    /** תזוזת אצבע בפיקסלים */
+    drag(px) {
+      if (running && mode === 'play') input.move += (px / Math.min(canvas.clientWidth, 520)) * 6.2;
+    },
+    dir(d) {
+      input.dir = d;
+    },
+    setColor: (hex) => car.setColor(hex),
+    speed: () => (running && st ? st.v : 0),
+    // לבדיקות בלבד
+    _debug: { draw, get st() { return st; }, get track() { return track; }, auto: (dt) => { input.move += autopilot(st, track, dt).move; }, info: () => renderer.info.render },
+    dispose() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      clearLevel();
+      worldTex.forEach((j) => j.then((t) => Object.values(t).forEach((x) => x.dispose())).catch(() => {}));
+      car.dispose();
+      [wood, dapple, blob].forEach((t) => t.dispose());
+      pmrem.dispose();
+      renderer.dispose();
+    },
+  };
+}

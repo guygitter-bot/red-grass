@@ -1,0 +1,59 @@
+// ההתקדמות במכשיר: כוכבים לכל שלב, מטבעות, צבע המכונית והגדרות
+import { LEVELS, WORLDS } from './worlds.js';
+
+const KEY = 'tc_progress';
+
+// צבעים למכונית: נפתחים לפי מספר הכוכבים שנאספו
+export const COLORS = [
+  { id: 'blue', name: 'תכלת', hex: null, need: 0 },
+  { id: 'red', name: 'אדום', hex: '#e0281c', need: 3 },
+  { id: 'yellow', name: 'צהוב', hex: '#ffb912', need: 8 },
+  { id: 'green', name: 'ירוק', hex: '#2fa84a', need: 15 },
+  { id: 'pink', name: 'ורוד', hex: '#f2559a', need: 25 },
+  { id: 'black', name: 'שחור', hex: '#33363d', need: 40 },
+];
+
+export function safeProgress(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const stars = {};
+  for (const w of WORLDS) {
+    const row = Array.isArray(p.stars?.[w.id]) ? p.stars[w.id] : [];
+    stars[w.id] = Array.from({ length: LEVELS }, (_, i) => Math.max(0, Math.min(3, Number(row[i]) || 0)));
+  }
+  return {
+    stars,
+    coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
+    world: WORLDS.some((w) => w.id === p.world) ? p.world : WORLDS[0].id,
+    color: COLORS.some((c) => c.id === p.color) ? p.color : 'blue',
+    sound: p.sound !== false,
+    seenHelp: p.seenHelp === true,
+  };
+}
+
+export const totalStars = (p) => Object.values(p.stars).flat().reduce((a, b) => a + b, 0);
+/** שלב פתוח אם הוא הראשון או שהקודם הושלם. העולמות עצמם פתוחים כולם */
+export const isOpen = (p, world, level) => level === 0 || p.stars[world][level - 1] > 0;
+export const nextLevel = (p, world) => {
+  const i = p.stars[world].findIndex((s) => s === 0);
+  return i < 0 ? 0 : i;
+};
+
+export function withResult(p, world, level, stars, coins) {
+  const row = p.stars[world].map((s, i) => (i === level ? Math.max(s, stars) : s));
+  return { ...p, stars: { ...p.stars, [world]: row }, coins: p.coins + coins };
+}
+
+export function load() {
+  try {
+    return safeProgress(JSON.parse(localStorage.getItem(KEY)));
+  } catch {
+    return safeProgress(null);
+  }
+}
+export function save(p) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p));
+  } catch {
+    // בלי מקום / גלישה פרטית – פשוט לא נשמר
+  }
+}
