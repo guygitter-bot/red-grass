@@ -8,10 +8,10 @@ const GRIP = 0.8; // עד 80% ממהירות השיוט העיקול לא דוח
 const STEER = 5.8; // כמה מהר ההגה מזיז הצידה
 
 /** race = מרוץ: אין סוף ללבבות, נפילה רק עולה בזמן */
-export function newRun(track, { race = false } = {}) {
-  const p = sample(track, 2);
+export function newRun(track, { race = false, s = 2, d = 0 } = {}) {
+  const p = sample(track, s);
   return {
-    s: 2, d: 0, target: 0, y: p.y, vy: 0, v: 0, side: 0, air: false, time: 0,
+    s, d, target: d, y: p.y, vy: 0, v: 0, side: 0, air: false, time: 0,
     race, lives: LIVES, coins: new Set(), falls: 0, bumps: 0, phase: 'drive', wait: 0, shield: 0, events: [],
   };
 }
@@ -48,7 +48,8 @@ function throttle(st, p, spec, input, dt) {
   st.v = Math.max(0, st.v);
 }
 
-/** צעד אחד. input: { gas, brake: 0..1, dir: הגה -1..1, move: תזוזה ישירה הצידה (הנהג האוטומטי) } */
+/** צעד אחד. input: { gas, brake: 0..1, dir: הגה -1..1, move: תזוזה ישירה הצידה (הנהג האוטומטי),
+    push: דחיפה ממכונית אחרת במרוץ } */
 export function step(st, track, input, dt) {
   st.time += dt;
   if (st.phase === 'over' || st.phase === 'done') return st;
@@ -75,6 +76,12 @@ export function step(st, track, input, dt) {
 
   // היגוי: האצבע מזיזה את היעד, והעיקול דוחף אותו החוצה
   st.target += (input.move || 0) + (input.dir || 0) * STEER * Math.min(1, st.v / 3) * dt;
+  if (input.push) {
+    // מכונית אחרת הודפת, אבל אף פעם לא מעבר לשפה
+    const half = Math.max(0, before.w / 2 - CAR_HALF);
+    const to = st.target + input.push * dt;
+    if (Math.abs(to) < half || Math.abs(to) < Math.abs(st.target)) st.target = to;
+  }
   if (!st.air) st.target -= before.k * slide(st.v, spec) * dt;
   const lim = before.w / 2 + 1.1;
   st.target = Math.max(-lim, Math.min(lim, st.target));

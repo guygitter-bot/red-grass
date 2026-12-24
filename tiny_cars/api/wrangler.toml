@@ -1,0 +1,22 @@
+name = "tiny-cars-api"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+# האתרים שמותר להם לפנות לשרת
+ALLOWED_ORIGINS = "https://mechonit-ktana.pages.dev,https://*.mechonit-ktana.pages.dev,http://localhost:5173,http://localhost:4173"
+
+# כל מרוץ – אובייקט משלו (לפי הקוד שלו)
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# אחד לכולם: זוכר איזה מרוץ מהיר פתוח עכשיו להצטרפות
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Lobby"]

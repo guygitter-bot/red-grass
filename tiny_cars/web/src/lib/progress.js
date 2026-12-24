@@ -1,4 +1,5 @@
 // ההתקדמות במכשיר: כוכבים לכל שלב, מטבעות, צבע המכונית והגדרות
+import { cleanName } from '../../../api/model.js';
 import { LEVELS, WORLDS } from './worlds.js';
 
 const KEY = 'tc_progress';
@@ -31,6 +32,8 @@ export function safeProgress(raw) {
     color: COLORS.some((c) => c.id === p.color) ? p.color : 'red',
     sound: p.sound !== false,
     seenHelp: p.seenHelp === true,
+    name: cleanName(p.name), // השם במרוץ עם חברים
+    wins: Math.max(0, Math.floor(Number(p.wins) || 0)),
   };
 }
 

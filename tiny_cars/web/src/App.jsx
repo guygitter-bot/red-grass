@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CODE_RE } from '../../api/model.js';
 import { Controls } from './Controls.jsx';
 import { clockText, COLORS, isOpen, load, nextLevel, save, totalStars, withResult } from './lib/progress.js';
 import { isTouch, lastRun, pickTier, STEPS, TIERS } from './lib/quality.js';
 import { LIVES, starsFor } from './lib/sim.js';
+import { connect, newRace } from './lib/net.js';
+import { rankOf } from './lib/rivals.js';
+import { Lobby, Podium, RaceBar, RaceMenu } from './Race.jsx';
 import { play, setEngine, setSound, suspend, unlock } from './lib/sound.js';
 import { LEVELS, WORLDS, worldById } from './lib/worlds.js';
 import { Heart, Icon, Star } from './Icons.jsx';
@@ -21,16 +25,27 @@ export default function App() {
   const [stepName, setStepName] = useState('start');
   const making = useRef(null);
   const [failed, setFailed] = useState('');
-  const [screen, setScreen] = useState('home'); // home | play | paused | over | done
+  const [screen, setScreen] = useState('home'); // home | play | paused | over | done, ובמרוץ: menu | wait | lobby | race | podium
   const [level, setLevel] = useState(() => nextLevel(saved, saved.world));
   const [busy, setBusy] = useState(true);
   const [count, setCount] = useState(null);
   const [hud, setHud] = useState({ coins: 0, total: 0, lives: LIVES });
   const [result, setResult] = useState(null);
   const [colors, setColors] = useState(false);
+  // מרוץ מול אחרים
+  const net = useRef(null);
+  const [room, setRoom] = useState(null);
+  const [linked, setLinked] = useState(true);
+  const [raceError, setRaceError] = useState('');
+  const [finished, setFinished] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [quitting, setQuitting] = useState(false);
+  const dots = useRef({});
+  const rank = useRef(null);
   const live = useRef({});
-  live.current = { saved, level, screen, count };
+  live.current = { saved, level, screen, count, room };
   const world = worldById(saved.world);
+  const raceColor = room?.players.find((p) => p.id === room.you)?.color;
 
   const keep = useCallback((fn) => {
     setSaved((p) => {
@@ -54,6 +69,15 @@ export default function App() {
         setHud({ coins: st.coins.size, total: track.coins.length, lives: st.lives });
         if (e !== 'coin') navigator.vibrate?.(e === 'hit' ? 90 : 50);
       }
+      const race = live.current.room;
+      if (race) {
+        // במרוץ הזמן נמדד לפי השעון המשותף, ברגע שחוצים את הקו
+        if (e === 'finish') {
+          net.current?.send({ t: 'fin', ms: Math.round(net.current.now() - race.startAt), coins: st.coins.size });
+          setFinished(true);
+        }
+        return;
+      }
       if (e === 'over') {
         suspend();
         setScreen('over');
@@ -69,10 +93,28 @@ export default function App() {
         setScreen('done');
       }
     };
-    const onState = (st, track) => {
+    let sent = 0;
+    const onState = (st, track, rivals) => {
+      const race = live.current.room;
+      if (race) {
+        const t = performance.now();
+        if (t - sent > 120 && st.time > 0 && race.phase === 'race') {
+          sent = t;
+          net.current?.send({ t: 'p', p: [st.s, st.d, st.y, st.v, st.side, st.phase === 'crash' ? 1 : 0].map((x) => Math.round(x * 100) / 100) });
+        }
+        const put = (id, s) => {
+          if (dots.current[id]) dots.current[id].style.insetInlineStart = `${Math.min(1, s / track.finish) * 100}%`;
+        };
+        put(race.you, st.s);
+        rivals.forEach((r) => put(r.id, r.now ?? 0));
+        const done = race.players.filter((p) => p.ms && p.id !== race.you).length;
+        if (rank.current && !race.players.find((p) => p.id === race.you)?.ms) {
+          rank.current.textContent = Math.max(done + 1, rankOf(st.s, rivals.map((r) => r.now ?? 0)));
+        }
+      }
       if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, st.s / track.finish)})`;
       if (speedo.current) speedo.current.textContent = Math.round(st.v * 12);
-      setEngine(live.current.screen === 'play' && st.phase === 'drive' ? stage.current?.speed() ?? 0 : 0);
+      setEngine(['play', 'race'].includes(live.current.screen) && st.phase === 'drive' ? stage.current?.speed() ?? 0 : 0);
     };
       const onFail = (why) => {
         suspend();
@@ -104,8 +146,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (ready) stage.current?.setColor(COLORS.find((c) => c.id === saved.color)?.hex || null);
-  }, [ready, saved.color]);
+    // במרוץ השרת נותן לכל אחד צבע אחר
+    if (ready) stage.current?.setColor(COLORS.find((c) => c.id === (raceColor || saved.color))?.hex || null);
+  }, [ready, saved.color, raceColor]);
   useEffect(() => {
     setSound(saved.sound);
   }, [saved.sound]);
@@ -153,7 +196,7 @@ export default function App() {
   }, [makeStage]);
 
   useEffect(() => {
-    if (count === null || screen !== 'play') return undefined;
+    if (count === null || screen !== 'play') return undefined; // במרוץ הספירה מגיעה מהשעון המשותף
     if (count === 0) {
       play('go');
       stage.current?.start();
@@ -186,6 +229,138 @@ export default function App() {
     setLevel(nextLevel(p, p.world));
   }, []);
 
+  // ---- מרוץ מול אחרים ----
+  const leaveRace = useCallback((why = '') => {
+    net.current?.leave();
+    net.current = null;
+    window.history.replaceState(null, '', window.location.pathname);
+    suspend();
+    setRoom(null);
+    setCount(null);
+    setQuitting(false);
+    setRaceError(why);
+    setScreen(why ? 'menu' : 'home');
+  }, []);
+  const enter = useCallback((code) => {
+    net.current?.leave();
+    setRaceError('');
+    setLinked(true);
+    setRoom(null);
+    setScreen('wait');
+    window.history.replaceState(null, '', `#/r/${code}`);
+    const { name, color } = live.current.saved;
+    net.current = connect(code, { name, color }, {
+      room: (r) => setRoom(r),
+      pos: (id, p) => stage.current?.rival(id, p),
+      link: setLinked,
+      wait: () => setScreen('wait'),
+      end: (why) => leaveRace(why),
+    });
+  }, [leaveRace]);
+  const open = useCallback(async (kind) => {
+    unlock();
+    play('tap');
+    setRaceError('');
+    setOpening(true);
+    try {
+      enter(await newRace(kind, { world: live.current.saved.world, level: 0 }));
+    } catch {
+      setRaceError('אין חיבור לשרת המרוצים. בדקו את האינטרנט ונסו שוב');
+    } finally {
+      setOpening(false);
+    }
+  }, [enter]);
+  // נכנסו מקישור של חבר
+  useEffect(() => {
+    if (!tier) return undefined;
+    const go = () => {
+      const code = window.location.hash.match(/^#\/r\/(\w+)$/)?.[1]?.toUpperCase();
+      if (code && CODE_RE.test(code) && net.current?.code !== code) enter(code);
+    };
+    go();
+    window.addEventListener('hashchange', go);
+    return () => {
+      window.removeEventListener('hashchange', go);
+    };
+  }, [tier, enter]);
+  useEffect(() => () => {
+    net.current?.leave();
+    net.current = null;
+  }, []);
+
+  // השרת מוביל: חדר המתנה -> טעינה -> זינוק משותף -> תוצאות
+  const phase = room?.phase;
+  const raceKey = room && ['loading', 'race'].includes(phase) ? `${room.code}-${room.seed}` : '';
+  useEffect(() => {
+    if (phase === 'lobby') setScreen('lobby');
+    if (phase === 'lobby' || phase === 'result') {
+      suspend();
+      setCount(null);
+      setQuitting(false);
+      stage.current?.rest();
+    }
+    if (phase === 'result') {
+      setScreen('podium');
+      const r = live.current.room;
+      if (r.players[0].id === r.you && r.players[0].ms) keep((p) => ({ ...p, wins: p.wins + 1 }));
+    }
+  }, [phase, keep]);
+  useEffect(() => {
+    if (!raceKey) return undefined;
+    let dead = false;
+    const timers = [];
+    const r = live.current.room;
+    setScreen('race');
+    setBusy(true);
+    setFinished(false);
+    setCount(null);
+    (async () => {
+      if (!await makeStage() || dead) return;
+      const slot = r.players.findIndex((p) => p.id === r.you);
+      const rivals = r.players.map((p, i) => ({ id: p.id, name: p.name, slot: i, hex: COLORS.find((c) => c.id === p.color)?.hex || null })).filter((p) => p.id !== r.you);
+      const ok = await stage.current.load(r.world, r.level, 'race', { seed: r.seed, slot, rivals });
+      if (!ok || dead) return;
+      setBusy(false);
+      net.current?.send({ t: 'ready', seed: r.seed });
+      // מחכים לשעת הזינוק מהשרת
+      const wait = setInterval(() => {
+        const { startAt } = live.current.room || {};
+        if (!startAt || !net.current) return;
+        clearInterval(wait);
+        const left = startAt - net.current.now();
+        for (const n of [3, 2, 1]) {
+          if (left > n * 1000 - 200) {
+            timers.push(setTimeout(() => {
+              setCount(n);
+              play('count');
+            }, left - n * 1000));
+          }
+        }
+        timers.push(setTimeout(() => {
+          setCount(0);
+          play('go');
+          stage.current?.start(Math.max(0, -left / 1000));
+          timers.push(setTimeout(() => setCount(null), 700));
+        }, Math.max(0, left)));
+      }, 50);
+      timers.push(wait);
+    })().catch(() => {
+      if (!dead) setFailed('המסלול לא נטען. בדקו את החיבור לאינטרנט ונסו שוב');
+    });
+    return () => {
+      dead = true;
+      timers.forEach((t) => {
+        clearTimeout(t);
+        clearInterval(t);
+      });
+    };
+  }, [raceKey, makeStage]);
+  useEffect(() => {
+    room?.players.forEach((p) => {
+      if (p.out && p.id !== room.you) stage.current?.rivalLeft(p.id);
+    });
+  }, [room]);
+
   const drive = useCallback((d) => {
     stage.current?.drive(d);
   }, []);
@@ -213,13 +388,15 @@ export default function App() {
     setLevel(nextLevel(saved, id));
   };
   const stars = totalStars(saved);
-  const still = screen === 'home' && !tier?.demo;
+  const inRace = screen === 'race';
+  const still = ['menu', 'wait', 'lobby', 'podium'].includes(screen) || (screen === 'home' && !tier?.demo);
+  const scene = room && screen !== 'home' ? worldById(room.world) : world;
 
   return (
     <div className="app" style={{ '--accent': world.accent }} data-screen={screen}>
       <canvas ref={canvas} className="stage" aria-label="המשחק" />
       {(still || busy || !ready) && !failed && (
-        <div className="cover" style={{ backgroundImage: `url(${base}assets/still_${world.id}.webp)` }}>
+        <div className="cover" style={{ backgroundImage: `url(${base}assets/still_${scene.id}.webp)` }}>
           {!still && <div className="loading" role="status"><i />{STEPS[stepName]}</div>}
         </div>
       )}
@@ -287,11 +464,50 @@ export default function App() {
               })}
             </div>
             <button type="button" className="key go big" disabled={!tier || (tier.demo && !ready)} onClick={() => startLevel(level)}>יוצאים לדרך</button>
+            <button type="button" className="key versus" onClick={() => { unlock(); play('tap'); setRaceError(''); setScreen('menu'); }}><Icon name="flag" />מרוץ מול אחרים</button>
           </section>
         </main>
       )}
 
-      {screen !== 'home' && !failed && (
+      {screen === 'menu' && !failed && (
+        <RaceMenu
+          name={saved.name} error={raceError} busy={opening}
+          onName={(name) => keep((p) => ({ ...p, name }))} onQuick={() => open('quick')} onFriends={() => open('create')}
+          onCode={(c) => { unlock(); enter(c); }} onClose={() => setScreen('home')}
+        />
+      )}
+      {screen === 'wait' && !failed && (
+        <Sheet title="רגע, נכנסים" text={room ? 'יש עכשיו מרוץ באמצע. נכנסים לבד כשהוא נגמר' : 'מתחברים למרוץ. אם הוא כבר התחיל, נכנסים כשייגמר'}>
+          <button type="button" className="key" onClick={() => leaveRace()}>חזרה</button>
+        </Sheet>
+      )}
+      {screen === 'lobby' && room && !failed && (
+        <Lobby
+          room={room} linked={linked} now={() => net.current?.now() ?? Date.now()} onLeave={() => leaveRace()}
+          onSet={(m) => { play('tap'); net.current?.send({ t: 'set', ...m }); }} onStart={() => { unlock(); net.current?.send({ t: 'start' }); }}
+          onName={(name) => { keep((p) => ({ ...p, name })); net.current?.update({ name }); }}
+        />
+      )}
+      {screen === 'podium' && room && <Podium room={room} onLeave={() => leaveRace()} onAgain={() => net.current?.send({ t: 'again' })} />}
+      {inRace && room && !failed && (
+        <>
+          <Controls onDrive={drive} />
+          <div className="speed" dir="ltr"><b ref={speedo}>0</b> קמ״ש</div>
+          <RaceBar room={room} dots={dots} rank={rank} onLeave={() => setQuitting(true)} />
+          {count !== null && !busy && <div className="count" key={count}>{count || 'סע!'}</div>}
+          {!busy && phase === 'loading' && <div className="tell" role="status">מחכים שכולם יהיו מוכנים</div>}
+          {finished && <div className="tell" role="status">סיימת! מחכים לאחרים</div>}
+          {!linked && <div className="tell" role="status">החיבור נפל, מתחברים שוב</div>}
+          {quitting && (
+            <Sheet title="לצאת מהמרוץ?" text="המרוץ ממשיך בלעדיך">
+              <button type="button" className="key go" onClick={() => setQuitting(false)}>להמשיך לנסוע</button>
+              <button type="button" className="key" onClick={() => leaveRace()}>לצאת</button>
+            </Sheet>
+          )}
+        </>
+      )}
+
+      {['play', 'paused', 'over', 'done'].includes(screen) && !failed && (
         <>
           <Controls onDrive={drive} />
           <div className="speed" dir="ltr"><b ref={speedo}>0</b> קמ״ש</div>

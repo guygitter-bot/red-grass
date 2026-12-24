@@ -13,6 +13,8 @@ export function Heart({ on }) {
   );
 }
 const P = {
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  flag: <path d="M6 21V4h12l-3 4 3 4H6" />,
   pause: <path d="M8 5v14M16 5v14" />,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   sound: <><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" /><path d="M15.500 9a4.300 4.3 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></>,
