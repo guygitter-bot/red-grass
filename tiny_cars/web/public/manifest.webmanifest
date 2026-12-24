@@ -1,0 +1,13 @@
+{
+  "name": "מכונית קטנה",
+  "short_name": "מכונית קטנה",
+  "description": "מכונית צעצוע קטנה במסלול עץ בתוך עולם ענק",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#14566b",
+  "theme_color": "#14566b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
