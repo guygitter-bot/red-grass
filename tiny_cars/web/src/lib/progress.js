@@ -5,8 +5,8 @@ const KEY = 'tc_progress';
 
 // צבעים למכונית: נפתחים לפי מספר הכוכבים שנאספו
 export const COLORS = [
-  { id: 'blue', name: 'תכלת', hex: null, need: 0 },
-  { id: 'red', name: 'אדום', hex: '#e0281c', need: 3 },
+  { id: 'red', name: 'אדום', hex: '#e0281c', need: 0 },
+  { id: 'blue', name: 'תכלת', hex: null, need: 3 },
   { id: 'yellow', name: 'צהוב', hex: '#ffb912', need: 8 },
   { id: 'green', name: 'ירוק', hex: '#2fa84a', need: 15 },
   { id: 'pink', name: 'ורוד', hex: '#f2559a', need: 25 },
@@ -24,7 +24,7 @@ export function safeProgress(raw) {
     stars,
     coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
     world: WORLDS.some((w) => w.id === p.world) ? p.world : WORLDS[0].id,
-    color: COLORS.some((c) => c.id === p.color) ? p.color : 'blue',
+    color: COLORS.some((c) => c.id === p.color) ? p.color : 'red',
     sound: p.sound !== false,
     seenHelp: p.seenHelp === true,
   };

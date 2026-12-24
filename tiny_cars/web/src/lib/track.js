@@ -6,14 +6,15 @@ import { between, makeRng, pick } from './rng.js';
 export const STEP = 0.25;
 export const GRAVITY = 14;
 const MAX_HEADING = 0.85;
+const GATE = 7; // מרחק בין מכשולים בסלאלום
 
 export function levelSpec(level) {
   const L = Math.max(0, level);
   return {
-    speed: 8.2 + L * 0.75,
-    drift: 0.085 + L * 0.008, // כמה העיקול דוחף החוצה
-    width: 2.7 - L * 0.13,
-    pieces: 13 + L * 3,
+    speed: 8.2 + L * 0.45,
+    drift: 0.096, // כמה העיקול דוחף החוצה
+    width: 2.7 - L * 0.07,
+    pieces: 13 + L * 2,
   };
 }
 
@@ -130,7 +131,7 @@ export function buildTrack(world, level) {
       run(6, { w: spec.width + 0.3 });
     },
     narrow() {
-      const w = 1.55 - level * 0.06;
+      const w = 1.65 - level * 0.05;
       const s = here();
       run(1.5, { w });
       run(8, { w });
@@ -139,11 +140,11 @@ export function buildTrack(world, level) {
     },
     slalom() {
       const s = here();
-      const n = level >= 3 ? 3 : 2;
+      const n = level >= 4 ? 3 : 2;
       let side = pick(rng, [-1, 1]);
-      run(4 + n * 5.5, { w: spec.width + 0.3 });
+      run(4 + n * GATE, { w: spec.width + 0.3 });
       for (let i = 0; i < n; i++) {
-        const at = s + 4 + i * 5.5;
+        const at = s + 4 + i * GATE;
         obstacles.push({ type: 'block', s: at, d: side * 0.75, r: 0.42 });
         coinLine(at - 0.8, 1.6, -side * 0.75);
         side = -side;
