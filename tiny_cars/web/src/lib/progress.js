@@ -16,12 +16,16 @@ export const COLORS = [
 export function safeProgress(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
   const stars = {};
+  const best = {}; // הזמן הטוב ביותר לכל שלב (בשניות, 0 = עוד אין)
   for (const w of WORLDS) {
     const row = Array.isArray(p.stars?.[w.id]) ? p.stars[w.id] : [];
     stars[w.id] = Array.from({ length: LEVELS }, (_, i) => Math.max(0, Math.min(3, Number(row[i]) || 0)));
+    const times = Array.isArray(p.best?.[w.id]) ? p.best[w.id] : [];
+    best[w.id] = Array.from({ length: LEVELS }, (_, i) => Math.max(0, Number(times[i]) || 0));
   }
   return {
     stars,
+    best,
     coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
     world: WORLDS.some((w) => w.id === p.world) ? p.world : WORLDS[0].id,
     color: COLORS.some((c) => c.id === p.color) ? p.color : 'red',
@@ -38,10 +42,15 @@ export const nextLevel = (p, world) => {
   return i < 0 ? 0 : i;
 };
 
-export function withResult(p, world, level, stars, coins) {
+export function withResult(p, world, level, stars, coins, time = 0) {
+  const old = p.best[world][level];
+  const best = p.best[world].map((t, i) => (i === level && time > 0 && (!old || time < old) ? time : t));
   const row = p.stars[world].map((s, i) => (i === level ? Math.max(s, stars) : s));
-  return { ...p, stars: { ...p.stars, [world]: row }, coins: p.coins + coins };
+  return { ...p, stars: { ...p.stars, [world]: row }, best: { ...p.best, [world]: best }, coins: p.coins + coins };
 }
+
+/** 83.4 -> 1:23.4 */
+export const clockText = (t) => `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`;
 
 export function load() {
   try {

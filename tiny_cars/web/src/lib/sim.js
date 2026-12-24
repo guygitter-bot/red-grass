@@ -1,24 +1,27 @@
 // הפיזיקה של הנסיעה – פונקציות טהורות בלי ציור, כדי שאפשר יהיה לבדוק שכל שלב ניתן לסיום.
 import { ballOffset, GRAVITY, sample } from './track.js';
 
-export const LIVES = 3;
+export const LIVES = 5;
 const CAR_HALF = 0.3;
 const SIDE_SPEED = 6.5;
+const GRIP = 0.8; // עד 80% ממהירות השיוט העיקול לא דוחף החוצה; מעל זה – יותר ויותר
+const STEER = 5.8; // כמה מהר ההגה מזיז הצידה
 
-export function newRun(track) {
+/** race = מרוץ: אין סוף ללבבות, נפילה רק עולה בזמן */
+export function newRun(track, { race = false } = {}) {
   const p = sample(track, 2);
   return {
     s: 2, d: 0, target: 0, y: p.y, vy: 0, v: 0, side: 0, air: false, time: 0,
-    lives: LIVES, coins: new Set(), falls: 0, phase: 'drive', wait: 0, shield: 0, events: [],
+    race, lives: LIVES, coins: new Set(), falls: 0, bumps: 0, phase: 'drive', wait: 0, shield: 0, events: [],
   };
 }
 
 function crash(st, how) {
   st.phase = 'crash';
   st.how = how;
-  st.wait = how === 'fall' ? 1.05 : 0.95;
+  st.wait = 1.05;
   st.falls += 1;
-  st.lives -= 1;
+  if (!st.race) st.lives -= 1;
   st.events.push(how);
 }
 
@@ -30,7 +33,22 @@ function respawn(st, track) {
   st.events.push('respawn');
 }
 
-/** צעד אחד. input: { move: תזוזה הצידה שהאצבע ביקשה (ביחידות מסלול), dir: -1/0/1 מהמקלדת } */
+// גז מאיץ (פחות ופחות ככל שמתקרבים למהירות הגבוהה), בלם עוצר, ובלי שניהם מאטים לאט.
+// הצבע על המקפצה נותן דחיפה, כדי שגם מי שהגיע לאט יעבור את הרווח
+function slide(v, spec) {
+  return Math.max(0, v * v - (spec.speed * GRIP) ** 2) * spec.drift;
+}
+
+function throttle(st, p, spec, input, dt) {
+  if (st.air) return;
+  const gas = Math.max(0, Math.min(1, input.gas || 0));
+  const brake = Math.max(0, Math.min(1, input.brake || 0));
+  st.v += (gas * 9 * (1 - (st.v / spec.top) ** 2) - brake * 17 - (gas ? 0 : 0.5 + st.v * 0.22)) * dt;
+  if (p.paint && p.slope > 0.1 && st.v < spec.speed) st.v = Math.min(spec.speed, Math.max(2, st.v) + 60 * dt);
+  st.v = Math.max(0, st.v);
+}
+
+/** צעד אחד. input: { gas, brake: 0..1, dir: הגה -1..1, move: תזוזה ישירה הצידה (הנהג האוטומטי) } */
 export function step(st, track, input, dt) {
   st.time += dt;
   if (st.phase === 'over' || st.phase === 'done') return st;
@@ -38,7 +56,7 @@ export function step(st, track, input, dt) {
     st.wait -= dt;
     st.vy -= GRAVITY * dt;
     st.y += st.vy * dt;
-    st.s += st.v * dt * (st.how === 'fall' ? 0.55 : 0);
+    st.s += st.v * dt * 0.55;
     st.d += st.side * dt * 0.7;
     if (st.wait <= 0) {
       if (st.lives <= 0) {
@@ -51,12 +69,13 @@ export function step(st, track, input, dt) {
   const { spec } = track;
   const past = st.s > track.finish;
   st.shield = Math.max(0, st.shield - dt);
-  st.v += ((past ? 0 : spec.speed) - st.v) * Math.min(1, dt * (past ? 1.6 : 3.2));
   const before = sample(track, st.s);
+  if (past) st.v -= st.v * Math.min(1, dt * 1.6);
+  else throttle(st, before, spec, input, dt);
 
   // היגוי: האצבע מזיזה את היעד, והעיקול דוחף אותו החוצה
-  st.target += (input.move || 0) + (input.dir || 0) * 5.2 * dt;
-  if (!st.air) st.target -= before.k * st.v * st.v * spec.drift * 2 * dt;
+  st.target += (input.move || 0) + (input.dir || 0) * STEER * Math.min(1, st.v / 3) * dt;
+  if (!st.air) st.target -= before.k * slide(st.v, spec) * dt;
   const lim = before.w / 2 + 1.1;
   st.target = Math.max(-lim, Math.min(lim, st.target));
   const want = Math.max(-SIDE_SPEED, Math.min(SIDE_SPEED, (st.target - st.d) * 11));
@@ -105,10 +124,14 @@ export function step(st, track, input, dt) {
       if (Math.abs(o.s - st.s) > o.r + 0.32) continue;
       const od = o.type === 'ball' ? ballOffset(o, st.time) : o.d;
       if (Math.abs(od - st.d) < o.r + CAR_HALF - 0.08 && st.y < p.y + o.r * 1.6) {
-        crash(st, 'hit');
-        st.vy = 3.4;
-        st.side = (st.d - od) * 3;
-        return st;
+        // התנגשות לא עולה בלב: מאבדים מהירות ונהדפים קצת הצידה
+        st.v *= 0.25;
+        const half = Math.max(0, p.w / 2 - CAR_HALF);
+        st.target = Math.max(-half, Math.min(half, st.d + (st.d >= od ? 0.5 : -0.5)));
+        st.shield = 1.3;
+        st.bumps += 1;
+        st.events.push('hit');
+        break;
       }
     }
   }
@@ -128,8 +151,20 @@ export function starsFor(st, track) {
   return 1 + (st.falls === 0 ? 1 : 0) + (st.coins.size >= track.coins.length * 0.7 ? 1 : 0);
 }
 
-/** נהג אוטומטי – למסך הבית ולבדיקות: שומר על האמצע, אוסף מטבעות ועוקף מכשולים */
-export function autopilot(st, track, dt = 1 / 60) {
+function fastPace(st, track) {
+  const { spec } = track;
+  let want = spec.top;
+  for (let a = 0; a < 9; a += 1) {
+    const k = Math.abs(sample(track, st.s + a).k);
+    if (k > 0.01) want = Math.min(want, Math.sqrt(4.2 / (k * spec.drift) + (spec.speed * GRIP) ** 2));
+  }
+  if (track.obstacles.some((o) => o.s > st.s - 1 && o.s < st.s + 10)) want = Math.min(want, spec.speed);
+  return want;
+}
+
+/** נהג אוטומטי – למסך הבית ולבדיקות: שומר על האמצע, אוסף מטבעות ועוקף מכשולים.
+    pace: מהירות יחסית לשיוט, או 'fast' = גז מלא ובלימה לפני עיקולים ומכשולים */
+export function autopilot(st, track, dt = 1 / 60, pace = 1) {
   let goal = 0;
   const coin = track.coins.find((c, i) => !st.coins.has(i) && c.s > st.s + 0.8 && c.s < st.s + 5);
   if (coin) goal = coin.d;
@@ -148,5 +183,7 @@ export function autopilot(st, track, dt = 1 / 60) {
   const half = p.w / 2 - 0.32;
   goal = Math.max(-half, Math.min(half, goal));
   const max = 5.4 * dt;
-  return { move: Math.max(-max, Math.min(max, goal - st.target)), dir: 0 };
+  const want = pace === 'fast' ? fastPace(st, track) : track.spec.speed * pace;
+  const lack = want - st.v;
+  return { move: Math.max(-max, Math.min(max, goal - st.target)), dir: 0, gas: Math.max(0, Math.min(1, 0.4 + lack * 2)), brake: lack < -0.5 ? 1 : 0 };
 }

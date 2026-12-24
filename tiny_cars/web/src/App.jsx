@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { COLORS, isOpen, load, nextLevel, save, totalStars, withResult } from './lib/progress.js';
+import { Controls } from './Controls.jsx';
+import { clockText, COLORS, isOpen, load, nextLevel, save, totalStars, withResult } from './lib/progress.js';
 import { isTouch, lastRun, pickTier, STEPS, TIERS } from './lib/quality.js';
 import { LIVES, starsFor } from './lib/sim.js';
 import { play, setEngine, setSound, suspend, unlock } from './lib/sound.js';
@@ -12,6 +13,7 @@ export default function App() {
   const canvas = useRef(null);
   const stage = useRef(null);
   const bar = useRef(null);
+  const speedo = useRef(null);
   const [saved, setSaved] = useState(load);
   const [ready, setReady] = useState(false);
   // null עד שבדקנו אם הפעם הקודמת קרסה
@@ -60,8 +62,8 @@ export default function App() {
         suspend();
         const stars = starsFor(st, track);
         const { saved: p, level: l } = live.current;
-        setResult({ stars, coins: st.coins.size, total: track.coins.length, falls: st.falls });
-        const next = withResult(p, p.world, l, stars, st.coins.size);
+        setResult({ stars, coins: st.coins.size, total: track.coins.length, falls: st.falls, time: st.time, record: st.time < (p.best[p.world][l] || Infinity) && p.best[p.world][l] > 0 });
+        const next = withResult(p, p.world, l, stars, st.coins.size, st.time);
         save(next);
         setSaved(next);
         setScreen('done');
@@ -69,6 +71,7 @@ export default function App() {
     };
     const onState = (st, track) => {
       if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, st.s / track.finish)})`;
+      if (speedo.current) speedo.current.textContent = Math.round(st.v * 12);
       setEngine(live.current.screen === 'play' && st.phase === 'drive' ? stage.current?.speed() ?? 0 : 0);
     };
       const onFail = (why) => {
@@ -183,68 +186,25 @@ export default function App() {
     setLevel(nextLevel(p, p.world));
   }, []);
 
-  // היגוי: גרירה בכל מקום על המסך, או חצים / A-D
+  const drive = useCallback((d) => {
+    stage.current?.drive(d);
+  }, []);
   useEffect(() => {
-    const keys = new Set();
-    const apply = () => {
-      const r = keys.has('ArrowRight') || keys.has('KeyD');
-      const l = keys.has('ArrowLeft') || keys.has('KeyA');
-      stage.current?.dir((r ? 1 : 0) - (l ? 1 : 0));
-    };
     const down = (e) => {
-      if (e.code === 'Escape' || e.code === 'KeyP') {
-        if (live.current.screen === 'paused') resume();
-        else pause();
-        return;
-      }
-      if (live.current.screen === 'play' && e.code.startsWith('Arrow')) e.preventDefault();
-      keys.add(e.code);
-      apply();
-    };
-    const up = (e) => {
-      keys.delete(e.code);
-      apply();
-    };
-    const clear = () => {
-      keys.clear();
-      apply();
+      if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+      if (live.current.screen === 'paused') resume();
+      else pause();
     };
     const hide = () => {
-      if (document.hidden) {
-        clear();
-        pause();
-      }
+      if (document.hidden) pause();
     };
     window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', clear);
     document.addEventListener('visibilitychange', hide);
     return () => {
       window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', clear);
       document.removeEventListener('visibilitychange', hide);
     };
   }, [pause, resume]);
-
-  const finger = useRef(null);
-  const drag = {
-    onPointerDown: (e) => {
-      finger.current = { id: e.pointerId, x: e.clientX };
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    },
-    onPointerMove: (e) => {
-      if (finger.current?.id !== e.pointerId) return;
-      stage.current?.drag(e.clientX - finger.current.x);
-      finger.current.x = e.clientX;
-    },
-    onPointerUp: () => {
-      finger.current = null;
-    },
-    onPointerCancel: () => {
-      finger.current = null;
-    },
-  };
 
   const chooseWorld = (id) => {
     unlock();
@@ -333,18 +293,19 @@ export default function App() {
 
       {screen !== 'home' && !failed && (
         <>
-          <div className="touch" {...drag} />
+          <Controls onDrive={drive} />
+          <div className="speed" dir="ltr"><b ref={speedo}>0</b> קמ״ש</div>
           <div className="hud">
             <button type="button" className="round" aria-label="עצירה" onClick={pause}><Icon name="pause" /></button>
             <div className="mid">
               <div className="bar" role="progressbar" aria-label="התקדמות במסלול"><i ref={bar} /></div>
-              <div className="lives" aria-label={`נשארו ${hud.lives} לבבות`}>{[0, 1, 2].map((k) => <Heart key={k} on={k < hud.lives} />)}</div>
+              <div className="lives" aria-label={`נשארו ${hud.lives} לבבות`}>{Array.from({ length: LIVES }, (_, k) => k).map((k) => <Heart key={k} on={k < hud.lives} />)}</div>
             </div>
             <span className="tally"><Star on /><bdi dir="ltr">{hud.coins}/{hud.total}</bdi></span>
           </div>
           {screen === 'play' && count !== null && !busy && <div className="count" key={count}>{count || 'סע!'}</div>}
           {screen === 'play' && !saved.seenHelp && !busy && count !== null && count > 0 && (
-            <div className="help"><Icon name="finger" /><p>גררו את האצבע ימינה ושמאלה כדי להישאר על הקרש<span>במחשב: מקשי החצים</span></p></div>
+            <div className="help"><Icon name="finger" /><p>גז כדי לנסוע, ההגה כדי להישאר על הקרש<span>לפני עיקול כדאי לבלום{!isTouch() && '. במקלדת: מקשי החצים'}</span></p></div>
           )}
         </>
       )}
@@ -357,7 +318,7 @@ export default function App() {
         </Sheet>
       )}
       {screen === 'over' && (
-        <Sheet title="נגמרו הלבבות" text="בעיקולים המכונית נדחפת החוצה, אז כדאי לגרור קצת פנימה">
+        <Sheet title="נגמרו הלבבות" text="כשנכנסים מהר לעיקול המכונית נזרקת החוצה. כדאי לבלום קצת לפניו">
           <button type="button" className="key go" onClick={() => startLevel(level)}>לנסות שוב</button>
           <button type="button" className="key" onClick={home}>לבחירת עולם</button>
         </Sheet>
@@ -365,6 +326,7 @@ export default function App() {
       {screen === 'done' && result && (
         <Sheet title={['', 'הגעת!', 'נסיעה יפה!', 'נסיעה מושלמת!'][result.stars]}>
           <div className="trio" aria-label={`${result.stars} כוכבים`}>{[0, 1, 2].map((k) => <Star key={k} on={k < result.stars} />)}</div>
+          <p className="time"><b dir="ltr">{clockText(result.time)}</b>{result.record ? 'שיא חדש!' : saved.best[world.id][level] > 0 && <>השיא שלך: <bdi dir="ltr">{clockText(saved.best[world.id][level])}</bdi></>}</p>
           <ul className="goals">
             <li data-on>הגעת לסיום</li>
             <li data-on={result.falls === 0 || undefined}>בלי ליפול{result.falls > 0 && <em>{result.falls === 1 ? 'נפילה אחת' : `${result.falls} נפילות`}</em>}</li>
