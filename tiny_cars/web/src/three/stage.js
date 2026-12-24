@@ -89,6 +89,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     new THREE.CylinderGeometry(150, 150, ((2 * Math.PI * 150) / 3) * (878 / 2048), 64, 1, true),
     new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false, depthWrite: false }),
   );
+  sky.scale.y = 1.2; // שלא ייראה קצה התמונה כשהשדה נפתח במהירות
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   scene.add(sky);
@@ -377,6 +378,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     sky.material.needsUpdate = true;
     scene.environment = tex.env?.texture ?? null;
     scene.environmentIntensity = 1;
+    renderer.setClearColor(w.fog);
     sun.color.set(w.sun);
     sun.intensity = w.sunPower;
     hemi.color.set(w.sky);
@@ -512,7 +514,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       camera.fov += (open - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();
     }
-    sky.position.set(camera.position.x, camera.position.y + 4, camera.position.z);
+    sky.position.set(camera.position.x, camera.position.y + 9, camera.position.z);
 
     sun.target.position.set(at.x, st.y, at.z - 2);
     sun.position.set(at.x + 6.5, st.y + 13, at.z + 3.5);
