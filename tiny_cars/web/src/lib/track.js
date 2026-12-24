@@ -11,10 +11,11 @@ const GATE = 7; // מרחק בין מכשולים בסלאלום
 export function levelSpec(level) {
   const L = Math.max(0, level);
   return {
-    speed: 8.2 + L * 0.45,
-    drift: 0.096, // כמה העיקול דוחף החוצה
-    width: 2.7 - L * 0.07,
-    pieces: 13 + L * 2,
+    speed: 8.2 + L * 0.35, // מהירות שיוט: לפיה מתוכננות המקפצות
+    top: (8.2 + L * 0.35) * 1.5, // הכי מהר שאפשר עם גז
+    drift: 0.27, // כמה העיקול דוחף החוצה כשנוסעים מהר
+    width: 3 - L * 0.06,
+    pieces: 32 + L * 3,
   };
 }
 
@@ -131,7 +132,7 @@ export function buildTrack(world, level) {
       run(6, { w: spec.width + 0.3 });
     },
     narrow() {
-      const w = 1.65 - level * 0.05;
+      const w = 2.15 - level * 0.07;
       const s = here();
       run(1.5, { w });
       run(8, { w });
@@ -227,7 +228,7 @@ export function sample(track, s) {
   const y = same ? a.y + (b.y - a.y) * t : near.y;
   return {
     x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y, h: a.h + (b.h - a.h) * t,
-    w: a.w + (b.w - a.w) * t, k: near.k, solid: near.solid, slope: same ? (b.y - a.y) / STEP : edge,
+    w: a.w + (b.w - a.w) * t, k: near.k, solid: near.solid, paint: near.paint, slope: same ? (b.y - a.y) / STEP : edge,
   };
 }
 

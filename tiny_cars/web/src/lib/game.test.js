@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import sprites from '../data/sprites.json';
 import { isOpen, nextLevel, safeProgress, totalStars, withResult } from './progress.js';
 import { makeWatch, pickTier, pixelRatio, TIERS } from './quality.js';
-import { autopilot, newRun, starsFor, step } from './sim.js';
+import { autopilot, LIVES, newRun, starsFor, step } from './sim.js';
 import { buildTrack, sample, STEP } from './track.js';
 import { LEVELS, WORLDS } from './worlds.js';
 
@@ -52,11 +52,35 @@ describe('נסיעה', () => {
       expect(starsFor(st, t)).toBe(3);
     }
   });
-  it('בלי לגעת בהגה נופלים, ואחרי שלוש פעמים נגמר', () => {
+  it.each(all)('מסלול %#: גם לאט מאוד וגם עם גז מלא עוברים כל מקפצה', (w, l) => {
+    const t = buildTrack(w, l);
+    const time = {};
+    for (const pace of [0.35, 1, 'fast']) {
+      const { st, log } = drive(t, (s) => autopilot(s, t, 1 / 60, pace), 500);
+      expect(log.filter(([e]) => e === 'fall')).toEqual([]);
+      expect(st.phase).toBe('done');
+      time[pace] = st.time;
+    }
+    expect(time.fast).toBeLessThan(time[1] * 0.93);
+  });
+  it('בלי גז לא זזים, הבלם עוצר, ובמרוץ הלבבות לא נגמרים', () => {
+    const t = buildTrack(WORLDS[1], 0);
+    expect(drive(t, () => ({}), 5).st.s).toBeCloseTo(2, 1);
+    const st = newRun(t);
+    for (let i = 0; i < 60; i++) step(st, t, { gas: 1 }, 1 / 60);
+    expect(st.v).toBeGreaterThan(5);
+    for (let i = 0; i < 60; i++) step(st, t, { brake: 1 }, 1 / 60);
+    expect(st.v).toBe(0);
+    const r = newRun(t, { race: true });
+    for (let i = 0; i < 60 * 150; i++) step(r, t, { gas: 1 }, 1 / 60);
+    expect(r.falls).toBeGreaterThanOrEqual(LIVES);
+    expect(r.phase).not.toBe('over');
+  });
+  it('בלי לגעת בהגה נופלים, ואחרי שהלבבות נגמרים – סוף', () => {
     const t = buildTrack(WORLDS[0], 1);
-    const { st } = drive(t, () => ({ move: 0, dir: 0 }));
+    const { st } = drive(t, () => ({ gas: 1 }));
     expect(st.phase).toBe('over');
-    expect(st.falls).toBe(3);
+    expect(st.falls).toBe(LIVES);
     expect(starsFor(st, t)).toBe(0);
   });
 });

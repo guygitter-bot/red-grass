@@ -23,6 +23,7 @@ export function trackGeometry(track) {
   const N = 10;
   const { pts } = track;
   let open = false;
+  const marks = []; // כמה אינדקסים יש עד כל נקודה – כדי לצייר רק את הקטע הקרוב
   const row = (p, s, push = 0) => {
     const cx = Math.cos(p.h);
     const cz = Math.sin(p.h);
@@ -52,6 +53,7 @@ export function trackGeometry(track) {
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
     const prev = pts[i - 1];
+    marks.push(idx.length);
     if (!p.solid) {
       if (open) cap(pos.length / 3 - N, false);
       open = false;
@@ -83,6 +85,11 @@ export function trackGeometry(track) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('extra', new THREE.Float32BufferAttribute(extra, 2));
   g.setIndex(idx);
+  g.userData.window = (from, to) => {
+    const a = marks[Math.max(0, Math.floor(from / STEP))] ?? 0;
+    const b = marks[Math.ceil(to / STEP)] ?? idx.length;
+    g.setDrawRange(a, b - a);
+  };
   return g;
 }
 

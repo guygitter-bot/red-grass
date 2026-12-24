@@ -89,6 +89,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     new THREE.CylinderGeometry(150, 150, ((2 * Math.PI * 150) / 3) * (878 / 2048), 64, 1, true),
     new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false, depthWrite: false }),
   );
+  sky.scale.y = 1.2; // שלא ייראה קצה התמונה כשהשדה נפתח במהירות
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   scene.add(sky);
@@ -129,7 +130,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
   let running = false;
   let level = null; // כל מה ששייך לשלב הנוכחי
   let ticket = 0;
-  const input = { move: 0, dir: 0 };
+  const input = { move: 0, dir: 0, gas: 0, brake: 0 };
   const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), ready: false, shake: 0 };
 
   function clearLevel() {
@@ -282,7 +283,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const coinAt = t.coins.map((c) => {
       const p = sample(t, c.s);
-      return { ...place(p, c.d), y: p.y + c.up + 0.42, h: p.h };
+      return { ...place(p, c.d), y: p.y + c.up + 0.42, h: p.h, s: c.s };
     });
     group.add(coins);
 
@@ -330,7 +331,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     motes.renderOrder = 5;
     group.add(motes);
     scene.add(group);
-    return { group, own, ground, side, blobs, balls, coins, coinAt, motes, popped: new Map() };
+    return { group, own, board, ground, side, blobs, balls, coins, coinAt, motes, popped: new Map() };
   }
 
   // קונפטי / רסיסים
@@ -377,6 +378,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     sky.material.needsUpdate = true;
     scene.environment = tex.env?.texture ?? null;
     scene.environmentIntensity = 1;
+    renderer.setClearColor(w.fog);
     sun.color.set(w.sun);
     sun.intensity = w.sunPower;
     hemi.color.set(w.sky);
@@ -386,8 +388,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     skids.clear();
     skids.add(0, -5, 0, 0, false);
     cam.ready = false;
-    input.move = 0;
-    input.dir = 0;
+    Object.assign(input, { move: 0, dir: 0, gas: 0, brake: 0 });
     running = mode === 'demo';
     resize();
     lighten();
@@ -443,13 +444,10 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     clock += dt;
     if (running) {
       acc = Math.min(acc + dt, 0.1);
-      // הקלט מתחלק בין הצעדים כדי שההיגוי יהיה זהה בכל קצב תמונות
       const n = Math.floor(acc / DT);
-      const part = n ? input.move / n : 0;
       for (let i = 0; i < n; i++) {
-        step(st, track, mode === 'demo' ? autopilot(st, track, DT) : { move: part, dir: input.dir }, DT);
+        step(st, track, mode === 'demo' ? autopilot(st, track, DT, 1.1) : input, DT);
       }
-      if (n) input.move = 0;
       acc -= n * DT;
       events();
       if (mode === 'demo' && (st.phase === 'done' || st.phase === 'over')) {
@@ -510,11 +508,18 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     camera.position.y += Math.cos(clock * 53) * cam.shake * 0.14;
     camera.lookAt(cam.look);
     camera.rotateZ(-lean * 0.25);
-    sky.position.set(camera.position.x, camera.position.y + 4, camera.position.z);
+    // תחושת מהירות: השדה נפתח מעט ככל שנוסעים מהר
+    const open = (camera.aspect > 1 ? 50 : 60) + 11 * THREE.MathUtils.smoothstep(st.v / track.spec.speed, 0.95, 1.5);
+    if (Math.abs(open - camera.fov) > 0.05) {
+      camera.fov += (open - camera.fov) * Math.min(1, dt * 3);
+      camera.updateProjectionMatrix();
+    }
+    sky.position.set(camera.position.x, camera.position.y + 9, camera.position.z);
 
     sun.target.position.set(at.x, st.y, at.z - 2);
     sun.position.set(at.x + 6.5, st.y + 13, at.z + 3.5);
     level.ground.position.set(Math.round(at.x), 0, Math.round(at.z));
+    level.board.geometry.userData.window(st.s - 9, st.s + 74); // רק הקטע הקרוב, גם במסלול ארוך
     level.side.material.uniforms.time.value = clock;
     level.motes.material.uniforms.t.value = clock;
     level.motes.material.uniforms.c.value.copy(camera.position);
@@ -527,7 +532,9 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       b.g.rotation.y = -b.p.h;
       b.ball.rotation.z = -d / b.o.r;
     }
+    let shown = 0;
     level.coinAt.forEach((c, i) => {
+      if (c.s < st.s - 5 || c.s > st.s + 60) return;
       let k = 1;
       let up = 0;
       if (st.coins.has(i)) {
@@ -542,8 +549,10 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
         k = THREE.MathUtils.smoothstep(Math.hypot(c.x - camera.position.x, c.z - camera.position.z), 1.6, 2.6);
       }
       m4.compose(tmp.set(c.x, c.y + up + Math.sin(clock * 3 + i) * 0.05, c.z), q4.setFromEuler(e4.set(0, clock * 2.6 + i * 0.35, 0)), look.setScalar(k));
-      level.coins.setMatrixAt(i, m4);
+      level.coins.setMatrixAt(shown, m4);
+      shown += 1;
     });
+    level.coins.count = shown;
     level.coins.instanceMatrix.needsUpdate = true;
     bit.forEach((b, i) => {
       if (b.life > 0) {
@@ -602,7 +611,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     renderer.setPixelRatio(pixelRatio(tier, w, h, window.devicePixelRatio, scale));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w > h ? 50 : 60;
+    if (!cam.ready) camera.fov = w > h ? 50 : 60;
     // במסך הבית החלק התחתון מכוסה בבחירת העולם – מרימים את התמונה כדי שהמכונית תיראה
     if (mode === 'demo') camera.setViewOffset(w, h, 0, h * (w > h ? 0.2 : 0.25), w, h);
     else camera.clearViewOffset();
@@ -649,17 +658,14 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     pause(on) {
       running = !on;
     },
-    /** תזוזת אצבע בפיקסלים */
-    drag(px) {
-      if (running && mode === 'play') input.move += (px / Math.min(canvas.clientWidth, 520)) * 6.2;
-    },
-    dir(d) {
-      input.dir = d;
+    /** הגה (-1..1), גז ובלם (0..1) */
+    drive(d) {
+      Object.assign(input, d);
     },
     setColor: (hex) => car.setColor(hex),
     speed: () => (running && st ? st.v : 0),
     // לבדיקות בלבד
-    _debug: { draw, get st() { return st; }, get track() { return track; }, auto: (dt) => { input.move += autopilot(st, track, dt).move; }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, down, px: [canvas.width, canvas.height] }), lose: () => renderer.forceContextLoss() },
+    _debug: { draw, get st() { return st; }, get track() { return track; }, auto: (dt, pace) => { const a = autopilot(st, track, dt, pace); Object.assign(input, a, { move: a.move / Math.max(1, Math.round(dt / DT)) }); }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, down, px: [canvas.width, canvas.height] }), lose: () => renderer.forceContextLoss() },
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
