@@ -1,40 +1,43 @@
 @import "tailwindcss";
 
-/* מציאות – "דוכן בשוק": נייר חם, דיו ירוק-יער, ותווית מחיר בצהוב-מרקר. ההנחה באדום-עגבנייה.
+/* Roni’s Wishlist – בוטיק: לבן נקי, אדום-יין כמו בלוגו, קולב דק, Bodoni לכותרות וכתב יד ל-"wishlist".
    כל הצבעים כאן; במצב לילה (לפי המכשיר) מחליפים רק אותם. פירוט ב-deals/DESIGN.md.
    page = רקע, card = משטחים, ink = טקסט, muted = טקסט משני, line = קווים, stone = רקע לתמונה,
-   forest = כפתור ראשי וכותרת עליונה, forest-ink = טקסט עליו, marker = תווית המחיר (צהוב), marker-ink = טקסט עליה,
-   deal = אחוז ההנחה (אדום), bad = שגיאה */
+   wine = הצבע של הלוגו: כפתור ראשי, תווית המחיר, לשונית פעילה; wine-ink = טקסט עליו,
+   tag = ורוד-אבקה עדין (הודעות, ערוץ הטלגרם), tag-ink = טקסט עליו, deal = אחוז ההנחה, bad = שגיאה */
 @theme {
-  --color-page: #f5f1e6;
-  --color-card: #fffdf7;
-  --color-ink: #17251f;
-  --color-muted: #5e655c;
-  --color-line: #e3dccb;
-  --color-stone: #ece6d6;
-  --color-forest: #10201b;
-  --color-forest-ink: #f5f1e6;
-  --color-marker: #e4f046;
-  --color-marker-ink: #10201b;
-  --color-deal: #c8371f;
+  --color-page: #fcf9f8;
+  --color-card: #ffffff;
+  --color-ink: #2b1515;
+  --color-muted: #7d6563;
+  --color-line: #ecdfdd;
+  --color-stone: #f5eceb;
+  --color-wine: #8e1b1b;
+  --color-wine-ink: #ffffff;
+  --color-tag: #f7e6e3;
+  --color-tag-ink: #6f1515;
+  --color-deal: #b3261e;
   --color-bad: #b42318;
   --font-sans: "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-display: "Secular One", "Assistant", system-ui, sans-serif;
+  --font-display: "Bodoni Moda", "Frank Ruhl Libre", Georgia, serif;
+  --font-script: "Pinyon Script", cursive;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --color-page: #0c1713;
-    --color-card: #13211c;
-    --color-ink: #eef0e4;
-    --color-muted: #9fab9f;
-    --color-line: #233a31;
-    --color-stone: #1a2b24;
-    --color-forest: #1b3a2f;
-    --color-forest-ink: #eef0e4;
-    --color-deal: #ff7a5c;
+    --color-page: #140c0c;
+    --color-card: #1e1414;
+    --color-ink: #f6ecea;
+    --color-muted: #b9a3a0;
+    --color-line: #3a2626;
+    --color-stone: #2a1b1b;
+    --color-wine: #e0716b;
+    --color-wine-ink: #1a0b0b;
+    --color-tag: #3a1f1f;
+    --color-tag-ink: #f6d9d5;
+    --color-deal: #ff8f86;
     --color-bad: #ff8a7a;
   }
 }
@@ -49,8 +52,8 @@ body {
   font-feature-settings: "tnum" 1;
 }
 ::selection {
-  background: var(--color-marker);
-  color: var(--color-marker-ink);
+  background: var(--color-tag);
+  color: var(--color-tag-ink);
 }
 :focus-visible {
   outline: 2px solid var(--color-ink);
@@ -64,10 +67,22 @@ select {
 }
 
 @layer components {
-  /* תווית המחיר: צהוב-מרקר עם פינה חתוכה, כמו מדבקה על מדף */
+  /* באנר: אדום-יין מלא ביום; בלילה – יין עמוק עם טקסט בהיר (צבע מלא בהיר מסנוור בחושך) */
+  .panel-wine {
+    background: var(--color-wine);
+    color: var(--color-wine-ink);
+  }
+  @media (prefers-color-scheme: dark) {
+    .panel-wine {
+      background: #3b1818;
+      color: var(--color-ink);
+      box-shadow: inset 0 0 0 1px #5a2727;
+    }
+  }
+  /* תווית המחיר: אדום-יין עם חוד, כמו תווית שתלויה על בגד */
   .price-tag {
-    background: var(--color-marker);
-    color: var(--color-marker-ink);
+    background: var(--color-wine);
+    color: var(--color-wine-ink);
     /* החוד בצד שמאל (סוף השורה בעברית) – שם גם הריווח הנוסף */
     clip-path: polygon(0.45rem 0, 100% 0, 100% 100%, 0.45rem 100%, 0 50%);
     padding-left: 0.85rem !important;
@@ -101,8 +116,8 @@ select {
     opacity: 0.5;
   }
   .btn-main {
-    background: var(--color-forest);
-    color: var(--color-forest-ink);
+    background: var(--color-wine);
+    color: var(--color-wine-ink);
   }
   .btn-soft {
     background: var(--color-stone);

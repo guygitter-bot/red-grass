@@ -24,7 +24,7 @@ export default function DealCard({ deal, wide = false }) {
           <div className="grid h-full place-items-center text-muted"><Icon name="image" size={32} /></div>
         )}
         {deal.hot && (
-          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-full bg-forest px-2 py-0.5 text-xs font-bold text-forest-ink">
+          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-full bg-wine px-2 py-0.5 text-xs font-bold text-wine-ink">
             <Icon name="flame" size={13} /> חם
           </span>
         )}

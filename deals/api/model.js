@@ -20,8 +20,8 @@ export const DEFAULT_CATEGORIES = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  siteName: 'מציאות',
-  tagline: 'דילים וקופונים שבאמת שווים',
+  siteName: 'Roni’s Wishlist',
+  tagline: 'קישורים לאלי אקספרס – הדברים שאני באמת אוהבת',
   telegram: '',
   whatsapp: '',
   about: '',

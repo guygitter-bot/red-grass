@@ -6,7 +6,7 @@ import { fakeNamespace } from './fake.js';
 import { safeDeal, safeCoupon, safeUrl, discountOf, isLive } from './model.js';
 import { readWrite, WRITE_TOOL } from './ai.js';
 
-const ORIGIN = 'https://metziot-dilim.pages.dev';
+const ORIGIN = 'https://ronis-wishlist.pages.dev';
 let env;
 let now;
 
@@ -48,9 +48,9 @@ test('דיל ישן / חסר לא נשבר, הנחה מחושבת, רק קישו
 
 test('CORS: בקשות רק מהאתר', async () => {
   assert.equal((await call('/site', {}, '', 'https://evil.example')).status, 403);
-  assert.equal((await call('/site', {}, '', 'https://abc123.metziot-dilim.pages.dev')).status, 200);
-  assert.equal((await call('/site', {}, '', 'https://metziot-dilim-x.pages.dev')).status, 403);
-  assert.equal((await call('/site', {}, '', 'https://metziot-dilim.pages.dev.evil.com')).status, 403);
+  assert.equal((await call('/site', {}, '', 'https://abc123.ronis-wishlist.pages.dev')).status, 200);
+  assert.equal((await call('/site', {}, '', 'https://ronis-wishlist-x.pages.dev')).status, 403);
+  assert.equal((await call('/site', {}, '', 'https://ronis-wishlist.pages.dev.evil.com')).status, 403);
 });
 
 test('סיסמה: נקבעת פעם אחת, כניסה, נעילה אחרי 6 טעויות, החלפה מנתקת', async () => {

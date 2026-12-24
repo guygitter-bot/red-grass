@@ -23,12 +23,12 @@ function Banner({ b, categories }) {
   const href = cat ? `#/c/${cat.id}` : b.search ? `#/search?q=${encodeURIComponent(b.search)}` : '';
   const Tag = href ? 'a' : 'div';
   return (
-    <Tag href={href || undefined} className="flex min-h-28 flex-col justify-between gap-3 rounded-2xl bg-forest p-5 text-forest-ink">
+    <Tag href={href || undefined} className="panel-wine flex min-h-28 flex-col justify-between gap-3 rounded-2xl p-5">
       <div>
         <p className="font-display text-xl leading-snug lg:text-2xl">{b.title}</p>
         {b.sub && <p className="mt-1 text-sm opacity-80">{b.sub}</p>}
       </div>
-      {href && <span className="inline-flex items-center gap-1 self-start rounded-full bg-marker px-3 py-1 text-sm font-bold text-marker-ink">לכל הדילים <Icon name="next" size={14} /></span>}
+      {href && <span className="inline-flex items-center gap-1 self-start rounded-full bg-tag px-3 py-1 text-sm font-bold text-tag-ink">לכל הדילים <Icon name="next" size={14} /></span>}
     </Tag>
   );
 }
@@ -188,7 +188,7 @@ export function Deal({ data, id }) {
           <p className="text-xs text-muted">בדקנו את המחיר כשהעלינו את הדיל, ובחנות הוא יכול לזוז. במוצר עם כמה דגמים או צבעים – המחיר כאן הוא בדרך כלל של האפשרות הזולה.</p>
           <ShareButtons deal={deal} />
           {data.settings.telegram && (
-            <a href={data.settings.telegram} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-2xl bg-marker p-4 text-marker-ink">
+            <a href={data.settings.telegram} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-2xl bg-tag p-4 text-tag-ink">
               <Icon name="send" size={22} />
               <span><b>דילים חדשים מגיעים קודם לטלגרם.</b> להצטרפות לערוץ</span>
             </a>

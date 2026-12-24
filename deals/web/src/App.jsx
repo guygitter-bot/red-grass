@@ -39,7 +39,7 @@ export default function App() {
     load();
   }, []);
   useEffect(() => {
-    if (data) document.title = `${data.settings.siteName} – דילים וקופונים`;
+    if (data) document.title = `${data.settings.siteName} – קישורים לאלי אקספרס`;
   }, [data]);
 
   const d = data || EMPTY;

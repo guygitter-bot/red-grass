@@ -1,11 +1,11 @@
 {
-  "name": "מציאות – דילים וקופונים",
-  "short_name": "מציאות",
+  "name": "Roni’s Wishlist – קישורים לאלי אקספרס",
+  "short_name": "Roni’s Wishlist",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f5f1e6",
-  "theme_color": "#10201b",
+  "background_color": "#ffffff",
+  "theme_color": "#8e1b1b",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

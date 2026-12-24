@@ -1,21 +1,21 @@
-name: metziot-dilim
+name: ronis-wishlist
 
-# מציאות – אתר דילים וקופונים (deals/):
-#   api -> Cloudflare Worker "metziot-dilim-api" (Durable Object אחד: דילים, קופונים, תמונות, סיסמת הניהול)
-#   web -> Cloudflare Pages "metziot-dilim" -> https://metziot-dilim.pages.dev  (#/admin = ניהול)
+# Roni’s Wishlist – אתר דילים וקופונים (deals/):
+#   api -> Cloudflare Worker "ronis-wishlist-api" (Durable Object אחד: דילים, קופונים, תמונות, סיסמת הניהול)
+#   web -> Cloudflare Pages "ronis-wishlist" -> https://ronis-wishlist.pages.dev  (#/admin = ניהול)
 on:
   push:
     branches: [main]
-    paths: ["deals/**", ".github/workflows/metziot-dilim.yml"]
+    paths: ["deals/**", ".github/workflows/ronis-wishlist.yml"]
   pull_request:
-    paths: ["deals/**", ".github/workflows/metziot-dilim.yml"]
+    paths: ["deals/**", ".github/workflows/ronis-wishlist.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: metziot-dilim-${{ github.ref }}
+  group: ronis-wishlist-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -94,7 +94,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: deals/web
           wranglerVersion: "4.146.0"
-          command: pages project create metziot-dilim --production-branch=main
+          command: pages project create ronis-wishlist --production-branch=main
       - name: Publish
         id: publish
         uses: cloudflare/wrangler-action@v3
@@ -103,11 +103,11 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: deals/web
           wranglerVersion: "4.146.0"
-          command: pages deploy dist --project-name=metziot-dilim --branch=main --commit-dirty=true
+          command: pages deploy dist --project-name=ronis-wishlist --branch=main --commit-dirty=true
       - name: Summary
         env:
           URL: ${{ steps.publish.outputs.deployment-url }}
         run: |
-          echo "Published: https://metziot-dilim.pages.dev ($URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published: https://ronis-wishlist.pages.dev ($URL)" >> "$GITHUB_STEP_SUMMARY"
           # אם השם היה תפוס, Cloudflare נותן כתובת אחרת – ואז צריך לעדכן את SITE_URL ו-ALLOWED_ORIGIN_RE ב-wrangler.toml
-          case "$URL" in *.metziot-dilim.pages.dev*|"") ;; *) echo "::warning::Unexpected Pages URL $URL - update deals/api/wrangler.toml" ;; esac
+          case "$URL" in *.ronis-wishlist.pages.dev*|"") ;; *) echo "::warning::Unexpected Pages URL $URL - update deals/api/wrangler.toml" ;; esac

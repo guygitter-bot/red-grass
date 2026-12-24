@@ -29,7 +29,7 @@ function Label({ title, hint, children }) {
 function Toggle({ checked, onChange, children }) {
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[var(--color-forest)]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[var(--color-wine)]" />
       {children}
     </label>
   );
@@ -37,7 +37,7 @@ function Toggle({ checked, onChange, children }) {
 
 function Notice({ msg }) {
   if (!msg) return null;
-  return <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.bad ? 'bg-bad/10 text-bad' : 'bg-marker text-marker-ink'}`}>{msg.text}</p>;
+  return <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.bad ? 'bg-bad/10 text-bad' : 'bg-tag text-tag-ink'}`}>{msg.text}</p>;
 }
 
 // ---------- כניסה ----------
@@ -424,7 +424,7 @@ export default function Admin({ onChange }) {
       </div>
       <nav className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {TABS.map(([k, he]) => (
-          <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${tab === k ? 'bg-forest text-forest-ink' : 'bg-card ring-1 ring-line'}`}>{he}</button>
+          <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${tab === k ? 'bg-wine text-wine-ink' : 'bg-card ring-1 ring-line'}`}>{he}</button>
         ))}
       </nav>
       {err && <Notice msg={{ bad: true, text: err }} />}

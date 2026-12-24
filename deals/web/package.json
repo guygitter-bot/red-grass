@@ -1,5 +1,5 @@
 {
-  "name": "metziot-dilim",
+  "name": "ronis-wishlist",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@fontsource/assistant": "^5.3.1",
-    "@fontsource/secular-one": "^5.3.1",
+    "@fontsource/bodoni-moda": "^5.3.1",
+    "@fontsource/frank-ruhl-libre": "^5.3.1",
+    "@fontsource/pinyon-script": "^5.3.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

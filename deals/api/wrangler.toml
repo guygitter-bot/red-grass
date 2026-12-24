@@ -1,14 +1,14 @@
-name = "metziot-dilim-api"
+name = "ronis-wishlist-api"
 main = "worker.js"
 compatibility_date = "2026-09-01"
 workers_dev = true
 
 [vars]
 # האתר (לדף השיתוף ולהפניה כשדיל לא נמצא)
-SITE_URL = "https://metziot-dilim.pages.dev"
-# האתרים שמותר להם לשלוח בקשות לשרת: האתר, גרסאות התצוגה שלו (<משהו>.metziot-dilim.pages.dev) ופיתוח מקומי.
-# בלי "metziot-dilim-*": כל אחד יכול לפתוח פרויקט Pages בשם כזה
-ALLOWED_ORIGIN_RE = "^https://([a-z0-9-]+\\.)?metziot-dilim\\.pages\\.dev$|^http://localhost:[0-9]+$"
+SITE_URL = "https://ronis-wishlist.pages.dev"
+# האתרים שמותר להם לשלוח בקשות לשרת: האתר, גרסאות התצוגה שלו (<משהו>.ronis-wishlist.pages.dev) ופיתוח מקומי.
+# בלי "ronis-wishlist-*": כל אחד יכול לפתוח פרויקט Pages בשם כזה
+ALLOWED_ORIGIN_RE = "^https://([a-z0-9-]+\\.)?ronis-wishlist\\.pages\\.dev$|^http://localhost:[0-9]+$"
 # תקרה יומית לכתיבה האוטומטית (Claude)
 DAILY_AI = "100"
 
@@ -21,5 +21,5 @@ class_name = "Site"
 tag = "v1"
 new_sqlite_classes = ["Site"]
 
-# סודות, לא כאן (נקבעים אוטומטית מ-GitHub, ראו .github/workflows/metziot-dilim.yml):
+# סודות, לא כאן (נקבעים אוטומטית מ-GitHub, ראו .github/workflows/ronis-wishlist.yml):
 #   ANTHROPIC_API_KEY – Claude: כותב כותרת ותיאור בעברית לדיל

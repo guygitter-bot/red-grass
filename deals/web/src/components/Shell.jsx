@@ -3,18 +3,36 @@ import { useState } from 'react';
 import { go } from '../lib/route.js';
 import Icon from './Icon.jsx';
 
-function Logo({ name }) {
+export function Hanger({ className = '' }) {
   return (
-    <a href="#/" className="flex items-center gap-2">
-      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--color-forest)" /><path d="M14 30 31 13h18v18L32 48a3 3 0 0 1-4 0L14 34a3 3 0 0 1 0-4z" fill="var(--color-marker)" /><circle cx="42" cy="20" r="3.5" fill="var(--color-forest)" /></svg>
-      <span className="font-display text-2xl leading-none">{name}</span>
+    <svg viewBox="0 0 64 34" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M28 7a4 4 0 1 1 5.5 3.7c-1 .4-1.5 1.2-1.5 2.3v1.5L4 29.5a2 2 0 0 0 1 3.5h54a2 2 0 0 0 1-3.5L32 14.5" />
+    </svg>
+  );
+}
+
+// השם המקורי ("Roni’s Wishlist") מצויר כמו בלוגו; שם אחר שנקבע בהגדרות – בכתב רגיל
+function Logo({ name }) {
+  const [first, ...rest] = String(name).split(' ');
+  const brand = /^roni/i.test(first) && rest.length;
+  return (
+    <a href="#/" className="flex items-center gap-2 text-wine" aria-label={name}>
+      <Hanger className="w-9 shrink-0" />
+      {brand ? (
+        <span dir="ltr" className="flex flex-col items-center leading-none">
+          <span className="font-display text-[1.35rem] tracking-[0.06em] uppercase">{first}</span>
+          <span className="font-script -mt-2.5 ps-5 text-[1.9rem] leading-none">{rest.join(' ').toLowerCase()}</span>
+        </span>
+      ) : (
+        <span className="font-display text-2xl leading-none">{name}</span>
+      )}
     </a>
   );
 }
 
 function Tab({ href, icon, active, children }) {
   return (
-    <a href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${active ? 'bg-forest text-forest-ink' : 'bg-card ring-1 ring-line hover:bg-stone'}`}>
+    <a href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${active ? 'bg-wine text-wine-ink' : 'bg-card ring-1 ring-line hover:bg-stone'}`}>
       {icon && <Icon name={icon} size={16} />}
       {children}
     </a>
@@ -30,7 +48,7 @@ export default function Shell({ data, route, children }) {
   };
   return (
     <div className="flex min-h-dvh flex-col">
-      {settings.notice && <div className="bg-forest px-4 py-2 text-center text-sm text-forest-ink">{settings.notice}</div>}
+      {settings.notice && <div className="bg-wine px-4 py-2 text-center text-sm text-wine-ink">{settings.notice}</div>}
       <header className="sticky top-0 z-20 border-b border-line bg-page/95 backdrop-blur-sm">
         <div className="mx-auto max-w-6xl px-4 pt-3 lg:px-6">
           <div className="flex items-center gap-3">

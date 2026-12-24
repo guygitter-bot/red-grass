@@ -1,5 +1,5 @@
 // פניות לשרת. בניהול – האסימון נשמר במכשיר (localStorage) ונשלח בכל בקשה.
-export const API = (import.meta.env.VITE_API_URL || 'https://metziot-dilim-api.guygitter.workers.dev').replace(/\/$/, '');
+export const API = (import.meta.env.VITE_API_URL || 'https://ronis-wishlist-api.guygitter.workers.dev').replace(/\/$/, '');
 const TOKEN = 'dh_token';
 
 export const getToken = () => localStorage.getItem(TOKEN) || '';

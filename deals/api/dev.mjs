@@ -33,7 +33,7 @@ if (!EMPTY) SAMPLE.forEach(([title, category, price, was, hot], i) => {
 });
 if (!EMPTY) s.map.set('coupons', [{ id: 'c1', code: 'WINTER5', title: '5$ הנחה בקנייה מעל 39$', store: 'AliExpress', expires: now + 6 * 864e5, active: true }]);
 if (!EMPTY) s.map.set('banners', [{ id: 'b1', title: 'הכול לחורף: שמיכות, תנורים ומעילים', sub: 'במחיר שלא תמצאו בחנות', category: 'home' }, { id: 'b2', title: 'גאדג׳טים מתחת ל-50 ₪', category: 'tech' }]);
-s.map.set('settings', { siteName: 'מציאות', tagline: 'דילים וקופונים שבאמת שווים', telegram: 'https://t.me/example' });
+s.map.set('settings', { siteName: 'Roni’s Wishlist', tagline: 'קישורים לאלי אקספרס – הדברים שאני באמת אוהבת', telegram: 'https://t.me/example' });
 // תמונות לדוגמה: ריבועי צבע (נוצרות ב-dev-images/ אם הקבצים קיימים)
 import { readFileSync, existsSync } from 'node:fs';
 for (let i = 0; i < 7; i++) {
