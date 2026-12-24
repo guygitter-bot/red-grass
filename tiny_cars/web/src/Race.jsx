@@ -165,7 +165,7 @@ export function Podium({ room, onAgain, onLeave, now }) {
             <h3>האליפות אחרי {room.round + 1} מתוך {room.cup}</h3>
             {table}
             <button type="button" className="key go" disabled={mine?.next} onClick={onAgain}>
-              {mine?.next ? `מחכים לכולם (${ready}/${room.players.filter((p) => p.on).length})` : 'למרוץ הבא'}
+              {room.players.filter((p) => p.on).length < 2 ? 'מחכים שמישהו יחזור' : mine?.next ? `מחכים לכולם (${ready}/${room.players.filter((p) => p.on).length})` : 'למרוץ הבא'}
               <small>{worldById(room.order[room.round + 1]).name}, מתחיל בעוד {Math.max(0, Math.ceil((room.autoAt - now()) / 1000))}</small>
             </button>
           </>

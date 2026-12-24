@@ -18,6 +18,7 @@ export const AUTO_MS = 12000; // מרוץ מהיר: כמה מחכים לעוד �
 export const AUTO_FULL_MS = 4000;
 export const AFTER_FIRST_MS = 45000; // כמה זמן יש לאחרים אחרי שהראשון סיים
 export const NEXT_MS = 20000; // באליפות: כמה מחכים בין מרוץ למרוץ
+export const BACK_MS = 60000; // נשאר רק אחד: כמה מחכים שמישהו יחזור לפני שהאליפות נגמרת
 const USE_GAP_MS = 700; // בין מתנה למתנה
 export const MAX_RACE_MS = 5 * 60000;
 export const MIN_RACE_MS = 20000; // מהר מזה אי אפשר
@@ -257,6 +258,11 @@ export class Room {
     const r = this.room;
     if (!this.between()) return false;
     const here = r.players.filter((p) => this.online(p.id));
+    if (here.length < 2 && force && !r.waited) {
+      Object.assign(r, { waited: true, autoAt: this.now() + BACK_MS });
+      await this.share();
+      return true;
+    }
     if (here.length < 2 && force) {
       Object.assign(r, { over: true, autoAt: 0 });
       await this.share();
@@ -274,7 +280,7 @@ export class Room {
     // באליפות מי שהתנתק נשאר ברשימה עם הניצחונות שלו, ויכול לחזור
     if (!r.cup) r.players = r.players.filter((p) => this.online(p.id));
     this.used.clear();
-    Object.assign(r, { phase: 'loading', autoAt: 0, startAt: 0, endAt: this.now() + LOAD_MS });
+    Object.assign(r, { phase: 'loading', waited: false, autoAt: 0, startAt: 0, endAt: this.now() + LOAD_MS });
     // מסלול אחר מהפעם הקודמת
     r.seed = 1 + ((r.seed + Math.floor(this.random() * (SEEDS - 1))) % SEEDS);
     for (const p of r.players) Object.assign(p, { ready: false, ms: 0, coins: 0, s: 0, out: !this.online(p.id), next: false });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { Lobby, newCode, originAllowed, Room } from './worker.js';
-import { AFTER_FIRST_MS, AUTO_MS, COUNT_MS, LOAD_MS, NEXT_MS } from './room.js';
+import { AFTER_FIRST_MS, AUTO_MS, BACK_MS, COUNT_MS, LOAD_MS, NEXT_MS } from './room.js';
 import { cleanName, CODE_RE, NICKS, standings, VERSION, WORLD_IDS } from './model.js';
 
 // Durable Object מדומה: זיכרון, שעון וחיבורים שאוספים את מה שנשלח אליהם
@@ -254,6 +254,8 @@ test('אליפות שנשאר בה רק אחד נגמרת', async () => {
   await g.say(a, { t: 'again' });
   assert.equal(a.room.phase, 'result');
   await g.wait(NEXT_MS);
+  assert.equal(a.room.over, false); // אולי הרשת שלו נפלה: מחכים עוד קצת
+  await g.wait(BACK_MS);
   assert.equal(a.room.over, true);
   assert.equal(by(a, 1).wins, 1);
 });
