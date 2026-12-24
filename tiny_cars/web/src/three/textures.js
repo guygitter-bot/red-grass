@@ -143,6 +143,25 @@ export function ballTexture(kind, color) {
   });
 }
 
+/** שלט עם שם מעל מכונית במרוץ */
+export function nameTexture(name, color) {
+  return canvas(256, 72, (g, w, h) => {
+    g.font = '800 38px Rubik, sans-serif';
+    g.direction = 'rtl';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const wide = Math.min(w - 8, g.measureText(name).width + 44);
+    g.fillStyle = '#1c2f38';
+    g.beginPath();
+    g.roundRect((w - wide) / 2, 6, wide, 54, 18);
+    g.fill();
+    g.fillStyle = color;
+    g.fillRect((w - wide) / 2 + 16, 50, wide - 32, 5);
+    g.fillStyle = '#fff4d9';
+    g.fillText(name, w / 2, 31, w - 40);
+  });
+}
+
 export function finishTexture(accent) {
   return canvas(1024, 192, (g, w, h) => {
     g.fillStyle = accent;

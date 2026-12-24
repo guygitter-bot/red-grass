@@ -1,6 +1,7 @@
 name: tiny-cars
 
 # מכונית קטנה (tiny_cars/):
+# tiny_cars/api -> Cloudflare Worker "tiny-cars-api" (המרוצים, Durable Object לכל מרוץ)
 # tiny_cars/web -> Cloudflare Pages "mechonit-ktana" -> https://mechonit-ktana.pages.dev
 on:
   push:
@@ -25,6 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Server tests
+        working-directory: tiny_cars/api
+        run: npm test
       - name: App tests and build
         working-directory: tiny_cars/web
         run: |
@@ -32,8 +36,44 @@ jobs:
           npm test
           npm run build
 
-  web:
+  api:
     needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Deploy worker
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: tiny_cars/api
+          wranglerVersion: "4.146.0"
+      - name: Check that the server answers
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS https://tiny-cars-api.guygitter.workers.dev/health && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Check that a race opens
+        run: |
+          code=$(curl -fsS -X POST -H "origin: https://mechonit-ktana.pages.dev" -d '{"world":"kids","level":0}' https://tiny-cars-api.guygitter.workers.dev/create | sed 's/.*"code":"\([A-Z0-9]*\)".*/\1/')
+          export code
+          node -e '
+            const http = require("https");
+            const req = http.request(`https://tiny-cars-api.guygitter.workers.dev/ws/${process.env.code}`, { headers: { origin: "https://mechonit-ktana.pages.dev", connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==" } });
+            req.on("upgrade", (r) => { console.log("websocket", r.statusCode); process.exit(0); });
+            req.on("response", (r) => { console.log("no websocket", r.statusCode); process.exit(1); });
+            req.setTimeout(15000, () => process.exit(1));
+            req.end();'
+
+  web:
+    needs: [test, api]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:

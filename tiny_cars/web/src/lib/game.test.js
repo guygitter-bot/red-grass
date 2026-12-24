@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import sprites from '../data/sprites.json';
-import { isOpen, nextLevel, safeProgress, totalStars, withResult } from './progress.js';
+import { COLOR_IDS, LEVELS as RACE_LEVELS, SEEDS, WORLD_IDS } from '../../../api/model.js';
+import { COLORS, isOpen, nextLevel, safeProgress, totalStars, withResult } from './progress.js';
 import { makeWatch, pickTier, pixelRatio, TIERS } from './quality.js';
 import { autopilot, LIVES, newRun, starsFor, step } from './sim.js';
+import { rankOf, Trail } from './rivals.js';
 import { buildTrack, sample, STEP } from './track.js';
 import { LEVELS, WORLDS } from './worlds.js';
 
@@ -82,6 +84,42 @@ describe('נסיעה', () => {
     expect(st.phase).toBe('over');
     expect(st.falls).toBe(LIVES);
     expect(starsFor(st, t)).toBe(0);
+  });
+});
+
+describe('מרוץ מול אחרים', () => {
+  it('השרת והאפליקציה מסכימים על עולמות, שלבים וצבעים', () => {
+    expect(WORLD_IDS).toEqual(WORLDS.map((w) => w.id));
+    expect(RACE_LEVELS).toBe(LEVELS);
+    expect([...COLOR_IDS].sort()).toEqual(COLORS.map((c) => c.id).sort());
+  });
+  it.each(WORLDS.map((w) => [w.id, w]))('כל מסלולי המרוץ ב-%s ניתנים לסיום בלי ליפול', (_, w) => {
+    for (const l of [0, 2, 4]) {
+      for (let seed = 1; seed <= SEEDS; seed++) {
+        const t = buildTrack(w, l, seed);
+        for (const pace of [0.5, 'fast']) {
+          const { st, log } = drive(t, (s) => autopilot(s, t, 1 / 60, pace), 500);
+          expect([seed, l, pace, log.filter(([e]) => e === 'fall')]).toEqual([seed, l, pace, []]);
+          expect(st.phase).toBe('done');
+        }
+      }
+    }
+  });
+  it('מכונית אחרת לא יכולה לדחוף מעבר לשפה', () => {
+    const t = buildTrack(WORLDS[1], 0);
+    const st = newRun(t, { race: true });
+    for (let i = 0; i < 300; i++) step(st, t, { push: 5 }, 1 / 60);
+    expect(st.falls).toBe(0);
+    expect(Math.abs(st.d)).toBeLessThan(sample(t, st.s).w / 2);
+  });
+  it('תנועת היריבים חלקה גם כשהודעות מתעכבות', () => {
+    const r = new Trail([4, 0, 1, 0, 0, 0]);
+    expect(r.at(1e6)[0]).toBe(4);
+    for (let i = 0; i < 9; i++) r.add([10 + i, 0, 1, 8, 0, 0], 1000 + i * 125);
+    expect(r.at(1000 + 180 + 62.5)[0]).toBeCloseTo(10.5);
+    expect(r.at(2000 + 180 + 100)[0]).toBeCloseTo(18.8);
+    expect(r.at(9000)[0]).toBeLessThan(21);
+    expect(rankOf(10, [12, 5, 11])).toBe(3);
   });
 });
 

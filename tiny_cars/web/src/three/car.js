@@ -31,9 +31,9 @@ function split(geo) {
   return { body, wheels };
 }
 
-export async function loadCar() {
-  cache ||= new GLTFLoader().loadAsync(asset('car.glb'));
-  const gltf = await cache;
+// הדגם נטען ונחתך פעם אחת; כל המכוניות במרוץ חולקות אותו
+async function model() {
+  const gltf = await new GLTFLoader().loadAsync(asset('car.glb'));
   let mesh = null;
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
@@ -49,8 +49,24 @@ export async function loadCar() {
     v.toArray(flat, i * 3);
   }
   geo.setAttribute('position', new THREE.BufferAttribute(flat, 3));
+  const { body, wheels } = split(geo);
+  const piece = (index) => {
+    const g = new THREE.BufferGeometry();
+    for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.attributes[k]);
+    g.setIndex(index);
+    return g;
+  };
+  return { material: mesh.material, body: piece(body), wheels: wheels.map((w) => ({ ...w, geo: piece(w.idx) })) };
+}
 
-  const mat = mesh.material.clone();
+/** rival = מכונית של מישהו אחר: בלי צל כבד */
+export async function loadCar({ rival = false } = {}) {
+  cache ||= model();
+  cache.catch(() => {
+    cache = null;
+  });
+  const { material, body, wheels } = await cache;
+  const mat = material.clone();
   mat.envMapIntensity = 1.15;
   const paint = { value: new THREE.Color('#fff') };
   const paintOn = { value: 0 };
@@ -63,17 +79,13 @@ export async function loadCar() {
         { vec3 c = diffuseColor.rgb; float blue = smoothstep(.02, .12, min(c.b, c.g * 1.6) - c.r * 1.25);
           diffuseColor.rgb = mix(c, paint * clamp(c.b / .5, .12, 1.7), blue * paintOn); }`);
   };
-  const { body, wheels } = split(geo);
   const root = new THREE.Group();
   const tilt = new THREE.Group();
   root.add(tilt);
   tilt.scale.setScalar(SCALE);
-  const part = (index) => {
-    const g = new THREE.BufferGeometry();
-    for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.attributes[k]);
-    g.setIndex(index);
+  const part = (g) => {
     const m = new THREE.Mesh(g, mat);
-    m.castShadow = true;
+    m.castShadow = !rival;
     return m;
   };
   const shell = new THREE.Group();
@@ -91,7 +103,7 @@ export async function loadCar() {
   const spin = wheels.map((w) => {
     const pivot = new THREE.Group();
     pivot.position.set(w.side * 0.012, w.r * FAT - 0.2125 - LIFT, w.z);
-    const m = part(w.idx);
+    const m = part(w.geo);
     m.position.set(0, 0.2125 - w.r, -w.z);
     // צמיגים עבים יותר מהדגם – נראים טוב מאחור
     const fat = new THREE.Group();
@@ -119,7 +131,7 @@ export async function loadCar() {
     },
     dispose() {
       mat.dispose();
-      geo.dispose();
+      lamp.dispose();
     },
   };
 }

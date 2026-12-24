@@ -5,9 +5,10 @@ import { ballOffset, buildTrack, place, sample } from '../lib/track.js';
 import { worldById } from '../lib/worlds.js';
 import sprites from '../data/sprites.json';
 import { allGood, makeWatch, mark, pixelRatio, stayLight } from '../lib/quality.js';
+import { Trail } from '../lib/rivals.js';
 import { loadCar, makeSkids, REST } from './car.js';
 import { blobMesh, layout, ropeMesh, sceneryMesh } from './scenery.js';
-import { ballTexture, blobTexture, dappleTexture, finishTexture, loadTex, shrink } from './textures.js';
+import { ballTexture, blobTexture, dappleTexture, finishTexture, loadTex, nameTexture, shrink } from './textures.js';
 import { trackGeometry, trackMaterial } from './trackMesh.js';
 
 const DT = 1 / 120;
@@ -362,18 +363,75 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     queue = job.catch(() => {});
     return job;
   }
-  async function loadNow(mine, worldId, levelIndex, nextMode) {
+  // המכוניות של האחרים במרוץ: { id, car, tag, under, trail, slot }
+  let rivals = [];
+  function clearRivals() {
+    for (const r of rivals) {
+      scene.remove(r.group);
+      r.car.dispose();
+      r.tag.material.map.dispose();
+      r.tag.material.dispose();
+      r.under.geometry.dispose();
+      r.under.material.dispose();
+    }
+    rivals = [];
+  }
+  /** מקום הזינוק: שתי שורות של שתיים */
+  const grid = (slot) => ({ s: slot < 2 ? 4 : 2.2, d: slot % 2 ? 0.62 : -0.62 });
+  async function addRivals(list) {
+    for (const { id, name, hex, slot } of list) {
+      const c = await loadCar({ rival: true });
+      c.root.rotation.order = 'YXZ';
+      c.setColor(hex);
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(name, hex || '#1b93b4'), transparent: true, depthWrite: false, toneMapped: false }));
+      tag.scale.set(1.25, 0.35, 1);
+      const shade = new THREE.Mesh(under.geometry.clone(), under.material.clone());
+      shade.renderOrder = 3;
+      const group = new THREE.Group();
+      group.add(c.root, tag, shade);
+      scene.add(group);
+      const at = grid(slot);
+      rivals.push({ id, car: c, tag, under: shade, group, trail: new Trail([at.s, at.d, sample(track, at.s).y, 0, 0, 0]) });
+      await breath();
+    }
+  }
+  let push = 0;
+  function drawRivals(dt) {
+    push = 0;
+    for (const r of rivals) {
+      const [s, d, y, v, side, crash] = r.trail.at(performance.now());
+      const away = s - st.s;
+      r.now = s + (crash ? 0 : v * 0.18); // הציור מאחר קצת, אז הדירוג מסתכל קדימה
+      // מי שממש מאחור עומד בין המצלמה לבינינו – לא מציירים אותו
+      r.group.visible = away > -1.7 && away < 62;
+      r.tag.visible = away > -0.7;
+      if (!r.group.visible) continue;
+      const p = sample(track, s);
+      const at = place(p, d);
+      r.car.root.position.set(at.x, Math.max(y, 0.25), at.z);
+      r.car.root.rotation.set(Math.atan(p.slope), -p.h - Math.atan2(side, Math.max(5, v)) * 0.85, crash ? 1.6 : 0);
+      r.car.turn(crash ? 0 : v * dt, 0);
+      r.tag.position.set(at.x, y + 1.02, at.z);
+      r.under.visible = p.solid && !crash;
+      r.under.position.set(at.x, p.y + 0.01, at.z);
+      r.under.rotation.set(Math.atan(p.slope), -p.h, 0, 'YXZ');
+      if (!crash && st.phase === 'drive' && Math.abs(away) < 1.05 && Math.abs(d - st.d) < 0.6 && Math.abs(y - st.y) < 0.5) push += (st.d >= d ? 1 : -1) * 2.6;
+    }
+  }
+
+  async function loadNow(mine, worldId, levelIndex, nextMode, race = null) {
     const w = worldById(worldId);
     drawing = false;
     await step1('images');
     const tex = await texturesFor(w);
     if (mine !== ticket) return false;
     await step1('build');
+    clearRivals();
     clearLevel();
     world = w;
     mode = nextMode;
-    track = buildTrack(w, levelIndex);
-    st = newRun(track);
+    track = buildTrack(w, levelIndex, race?.seed);
+    st = newRun(track, race ? { race: true, ...grid(race.slot) } : {});
     sky.material.map = tex.bg;
     sky.material.needsUpdate = true;
     scene.environment = tex.env?.texture ?? null;
@@ -385,6 +443,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     hemi.groundColor.set(w.bounce);
     hemi.intensity = tex.env ? 1.1 : 2.6; // בלי השתקפויות צריך יותר אור כללי
     level = buildLevel(w, track, tex);
+    if (race) await addRivals(race.rivals);
     skids.clear();
     skids.add(0, -5, 0, 0, false);
     cam.ready = false;
@@ -419,7 +478,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
   function events() {
     for (const e of st.events) {
       const p = place(sample(track, st.s), st.d);
-      if (e === 'coin' && mode === 'play') burst(p.x, st.y + 0.6, p.z, 4, 1.4);
+      if (e === 'coin' && mode !== 'demo') burst(p.x, st.y + 0.6, p.z, 4, 1.4);
       if (e === 'hit') {
         cam.shake = 0.5;
         burst(p.x, st.y + 0.5, p.z, 22, 3);
@@ -435,7 +494,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
         cam.ready = false;
         skids.clear();
       }
-      if (mode === 'play') onEvent(e, st, track);
+      if (mode !== 'demo') onEvent(e, st, track);
     }
     st.events.length = 0;
   }
@@ -446,7 +505,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       acc = Math.min(acc + dt, 0.1);
       const n = Math.floor(acc / DT);
       for (let i = 0; i < n; i++) {
-        step(st, track, mode === 'demo' ? autopilot(st, track, DT, 1.1) : input, DT);
+        step(st, track, mode === 'demo' ? autopilot(st, track, DT, 1.1) : { ...input, push }, DT);
       }
       acc -= n * DT;
       events();
@@ -525,6 +584,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     level.motes.material.uniforms.c.value.copy(camera.position);
     level.motes.material.uniforms.ph.value = renderer.domElement.height;
 
+    drawRivals(dt);
     for (const b of level.balls) {
       const d = ballOffset(b.o, st.time);
       const q = place(b.p, d);
@@ -572,7 +632,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     });
     bits.instanceMatrix.needsUpdate = true;
     if (!blind) renderer.render(scene, camera);
-    if (mode === 'play') onState(st, track);
+    if (mode !== 'demo') onState(st, track, rivals);
   }
 
   // שומר על חלקות: כשהתמונות איטיות מורידים בקפיצות – רזולוציה, צללים וחפצים בצדדים
@@ -652,8 +712,17 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       running = false;
       if (!dead) allGood();
     },
-    start() {
+    /** late = כמה שניות עברו מהזינוק (למי שנכנס למרוץ באיחור; הכדורים המתגלגלים זהים אצל כולם) */
+    start(late = 0) {
+      st.time = Math.max(0, late);
       running = true;
+    },
+    rival(id, p) {
+      rivals.find((r) => r.id === id)?.trail.add(p, performance.now());
+    },
+    rivalLeft(id) {
+      const r = rivals.find((x) => x.id === id);
+      if (r) r.group.position.y = -50;
     },
     pause(on) {
       running = !on;
@@ -672,6 +741,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       dead = true;
       canvas.removeEventListener('webglcontextlost', onLost);
       document.removeEventListener('visibilitychange', onShow);
+      clearRivals();
       clearLevel();
       worldTex.forEach((j) => j.then((t) => Object.values(t).forEach((x) => x?.dispose())).catch(() => {}));
       car.dispose();

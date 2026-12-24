@@ -25,8 +25,9 @@ export function jumpLength(speed, slope, drop) {
   return speed * (vy + Math.sqrt(vy * vy + 2 * GRAVITY * drop)) / GRAVITY;
 }
 
-export function buildTrack(world, level) {
-  const rng = makeRng(world.seed * 1000 + level * 77 + 5);
+/** seed = מסלול מרוץ (1 והלאה); 0 = השלב הרגיל */
+export function buildTrack(world, level, seed = 0) {
+  const rng = makeRng(world.seed * 1000 + level * 77 + 5 + seed * 7919);
   const spec = levelSpec(level);
   const pts = [];
   const coins = [];
@@ -189,7 +190,7 @@ export function buildTrack(world, level) {
   const finish = here();
   run(12, { w: 3.4 });
   smoothWidths(pts);
-  return { pts, coins, obstacles, safe, finish, length: here(), spec, world: world.id, level };
+  return { pts, coins, obstacles, safe, finish, length: here(), spec, world: world.id, level, seed };
 }
 
 /** מעברי רוחב רכים (בתוך אותו קרש), כדי ששפת המסלול לא תהיה משוננת */
