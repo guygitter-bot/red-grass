@@ -4,9 +4,10 @@ import { autopilot, newRun, step } from '../lib/sim.js';
 import { ballOffset, buildTrack, place, sample } from '../lib/track.js';
 import { worldById } from '../lib/worlds.js';
 import sprites from '../data/sprites.json';
+import { allGood, makeWatch, mark, pixelRatio, stayLight } from '../lib/quality.js';
 import { loadCar, makeSkids, REST } from './car.js';
 import { blobMesh, layout, ropeMesh, sceneryMesh } from './scenery.js';
-import { ballTexture, blobTexture, dappleTexture, finishTexture, loadTex } from './textures.js';
+import { ballTexture, blobTexture, dappleTexture, finishTexture, loadTex, shrink } from './textures.js';
 import { trackGeometry, trackMaterial } from './trackMesh.js';
 
 const DT = 1 / 120;
@@ -24,20 +25,43 @@ function starGeometry() {
   return g;
 }
 
-export async function createStage(canvas, { onEvent, onState }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// מנוחה קצרה בין שלבי הטעינה, כדי שהטלפון לא ייתקע
+const breath = () => new Promise((ok) => {
+  setTimeout(ok, 16);
+});
+
+export async function createStage(canvas, { tier, onEvent, onState, onStep, onFail }) {
+  const step1 = async (name) => {
+    onStep?.(name);
+    await mark(name);
+    await breath();
+  };
+  await step1('start');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: tier.aa, powerPreference: tier.shadow ? 'high-performance' : 'default' });
+  let dead = false; // הגרפיקה נעצרה – לא מציירים יותר
+  const fail = (why) => {
+    if (dead) return;
+    dead = true;
+    mark(why);
+    stayLight();
+    onFail?.(why);
+  };
+  const onLost = (e) => {
+    e.preventDefault();
+    fail('lost');
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  let ratio = Math.min(window.devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(ratio);
+  renderer.shadowMap.enabled = tier.shadow > 0;
+  renderer.shadowMap.type = tier.aa ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  let scale = 1; // יורד כשהמכשיר איטי
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 220);
   const sun = new THREE.DirectionalLight('#fff', 2.6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.castShadow = tier.shadow > 0;
+  sun.shadow.mapSize.set(tier.shadow || 16, tier.shadow || 16);
   Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 9, bottom: -5, near: 1, far: 34 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
@@ -45,7 +69,8 @@ export async function createStage(canvas, { onEvent, onState }) {
   const hemi = new THREE.HemisphereLight('#fff', '#886', 1.1);
   scene.add(sun, sun.target, hemi);
 
-  const [car, wood] = await Promise.all([loadCar(), loadTex('wood.webp', { repeat: true })]);
+  await step1('car');
+  const [car, wood] = await Promise.all([loadCar(), loadTex('wood.webp', { repeat: true, aniso: tier.aniso })]);
   const dapple = dappleTexture();
   const blob = blobTexture();
   const skids = makeSkids();
@@ -68,19 +93,27 @@ export async function createStage(canvas, { onEvent, onState }) {
   sky.frustumCulled = false;
   scene.add(sky);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = tier.env ? new THREE.PMREMGenerator(renderer) : null;
   const worldTex = new Map();
   async function texturesFor(w) {
     if (!worldTex.has(w.id)) {
-      const job = Promise.all([loadTex(`bg_${w.id}.webp`), loadTex(`g_${w.id}.webp`, { repeat: true }), loadTex(`sp_${w.id}.webp`)])
-        .then(([bg, ground, sp]) => {
-          const eq = bg.clone();
-          eq.mapping = THREE.EquirectangularReflectionMapping;
-          const env = pmrem.fromEquirectangular(eq).texture;
-          eq.dispose();
+      const job = Promise.all([loadTex(`bg_${w.id}.webp`), loadTex(`g_${w.id}.webp`, { repeat: true, aniso: tier.aniso }), loadTex(`sp_${w.id}.webp`)])
+        .then(async ([bg, ground, sp]) => {
+          let env = null;
+          if (pmrem) {
+            await step1('light');
+            const eq = shrink(bg, tier.env);
+            eq.mapping = THREE.EquirectangularReflectionMapping;
+            env = pmrem.fromEquirectangular(eq);
+            eq.dispose();
+          }
           bg.wrapS = THREE.MirroredRepeatWrapping;
           bg.repeat.set(-3, 1);
           bg.offset.set(1, 0);
+          for (const t of [bg, ground, sp]) {
+            renderer.initTexture(t);
+            await breath();
+          }
           return { bg, ground, sp, env };
         });
       job.catch(() => worldTex.delete(w.id));
@@ -167,7 +200,7 @@ export async function createStage(canvas, { onEvent, onState }) {
     group.add(legMesh);
 
     // צדדים
-    const list = layout(w, t);
+    const list = layout(w, t, tier);
     // מכשולים עומדים: חפץ אחד מתוך אותה תמונה
     const blocks = t.obstacles.filter((o) => o.type === 'block');
     const bl = blocks.map((o) => {
@@ -179,7 +212,7 @@ export async function createStage(canvas, { onEvent, onState }) {
     });
     const blobs = blobMesh([...list], blob);
     group.add(blobs);
-    const side = sceneryMesh(w, [...list, ...bl], tex.sp);
+    const side = sceneryMesh(w, [...list, ...bl], tex.sp, { aa: tier.aa, fixed: bl.length });
     group.add(side);
     const rope = ropeMesh(list);
     if (rope) group.add(rope);
@@ -212,9 +245,9 @@ export async function createStage(canvas, { onEvent, onState }) {
         }
         sg.computeVertexNormals();
       }
-      const ball = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({
+      const ball = new THREE.Mesh(sg, new (tier.aa ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
         map: ballTex, roughness: w.ball.kind === 'snowball' ? 0.95 : w.ball.kind === 'orange' ? 0.5 : 0.26,
-        clearcoat: w.ball.kind === 'tomato' ? 0.7 : 0, clearcoatRoughness: 0.15, envMapIntensity: 0.8,
+        envMapIntensity: 0.8, ...(tier.aa && w.ball.kind === 'tomato' ? { clearcoat: 0.7, clearcoatRoughness: 0.15 } : {}),
       }));
       ball.castShadow = true;
       if (w.ball.kind === 'tomato') {
@@ -277,7 +310,7 @@ export async function createStage(canvas, { onEvent, onState }) {
 
     // חלקיקים באוויר: אבק שמש / שלג
     const snow = w.id === 'snow';
-    const n = snow ? 700 : 130;
+    const n = Math.round((snow ? 700 : 130) * tier.motes);
     const mp = new Float32Array(n * 3);
     for (let i = 0; i < n * 3; i++) mp[i] = Math.random() * 24;
     const mg = new THREE.BufferGeometry();
@@ -289,15 +322,15 @@ export async function createStage(canvas, { onEvent, onState }) {
         void main(){ vec3 p = position + vec3(sin(t * .5 + position.z) * .6, fall * t, cos(t * .4 + position.x) * .6);
           p = mod(p - c + 12., 24.) + c - 12.;
           vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v;
-          a = smoothstep(12., 7., length(v.xyz)) * smoothstep(.6, 1.6, -v.z);
-          gl_PointSize = size * ph / max(.5, -v.z); }`,
-      fragmentShader: 'uniform vec3 col; uniform float op; varying float a; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(col, a * op * smoothstep(1., .15, d)); }',
+          a = (1. - smoothstep(7., 12., length(v.xyz))) * smoothstep(.6, 1.6, -v.z);
+          gl_PointSize = min(48., size * ph / max(.5, -v.z)); }`,
+      fragmentShader: 'uniform vec3 col; uniform float op; varying float a; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(col, a * op * (1. - smoothstep(.15, 1., d))); }',
     }));
     motes.frustumCulled = false;
     motes.renderOrder = 5;
     group.add(motes);
     scene.add(group);
-    return { group, own, ground, side, balls, coins, coinAt, motes, popped: new Map() };
+    return { group, own, ground, side, blobs, balls, coins, coinAt, motes, popped: new Map() };
   }
 
   // קונפטי / רסיסים
@@ -320,11 +353,21 @@ export async function createStage(canvas, { onEvent, onState }) {
     }
   }
 
-  async function load(worldId, levelIndex, nextMode) {
+  // טעינה אחת בכל רגע: בקשה חדשה מחכה לקודמת, ובקשה שהתיישנה מדלגת
+  let queue = Promise.resolve();
+  function load(...args) {
     const mine = ++ticket;
+    const job = queue.then(() => (mine === ticket && !dead ? loadNow(mine, ...args) : false));
+    queue = job.catch(() => {});
+    return job;
+  }
+  async function loadNow(mine, worldId, levelIndex, nextMode) {
     const w = worldById(worldId);
+    drawing = false;
+    await step1('images');
     const tex = await texturesFor(w);
     if (mine !== ticket) return false;
+    await step1('build');
     clearLevel();
     world = w;
     mode = nextMode;
@@ -332,12 +375,13 @@ export async function createStage(canvas, { onEvent, onState }) {
     st = newRun(track);
     sky.material.map = tex.bg;
     sky.material.needsUpdate = true;
-    scene.environment = tex.env;
+    scene.environment = tex.env?.texture ?? null;
     scene.environmentIntensity = 1;
     sun.color.set(w.sun);
     sun.intensity = w.sunPower;
     hemi.color.set(w.sky);
     hemi.groundColor.set(w.bounce);
+    hemi.intensity = tex.env ? 1.1 : 2.6; // בלי השתקפויות צריך יותר אור כללי
     level = buildLevel(w, track, tex);
     skids.clear();
     skids.add(0, -5, 0, 0, false);
@@ -346,6 +390,18 @@ export async function createStage(canvas, { onEvent, onState }) {
     input.dir = 0;
     running = mode === 'demo';
     resize();
+    lighten();
+    // מכינים את כל הצבעים ברקע, ורק אחר כך מציירים
+    await step1('paint');
+    draw(0, true);
+    if (dead) return false;
+    await renderer.compileAsync(scene, camera);
+    if (mine !== ticket) return false;
+    await step1('first');
+    good = 0;
+    prev = performance.now();
+    meter.reset();
+    drawing = true;
     return true;
   }
 
@@ -510,27 +566,40 @@ export async function createStage(canvas, { onEvent, onState }) {
     if (mode === 'play') onState(st, track);
   }
 
-  // שומר על חלקות: אם התמונות איטיות – מורידים רזולוציה
-  let slow = 0;
-  let frames = 0;
-  function watch(dt) {
-    if (document.hidden || dt > 0.25) return;
-    frames += 1;
-    slow += dt;
-    if (frames < 50) return;
-    const avg = slow / frames;
-    frames = 0;
-    slow = 0;
-    if (avg > 1 / 42 && ratio > 0.8 && !window.__TC_FIXED) {
-      ratio = Math.max(0.8, ratio * 0.82);
-      renderer.setPixelRatio(ratio);
-      if (ratio < 1.2) renderer.shadowMap.type = THREE.PCFShadowMap;
-      resize();
+  // שומר על חלקות: כשהתמונות איטיות מורידים בקפיצות – רזולוציה, צללים וחפצים בצדדים
+  let drawing = false;
+  let good = 0;
+  let down = 0;
+  const meter = makeWatch(3);
+  function lighten() {
+    if (!down) return;
+    scale = [1, 0.72, 0.56, 0.45][down];
+    if (down >= 2) sun.castShadow = false;
+    if (level) {
+      level.side.material.uniforms.keep.value = [1, 0.8, 0.5, 0.3][down];
+      level.blobs.visible = down < 2;
     }
+  }
+  function watch(dt) {
+    // אחרי 60 תמונות סבירות הטעינה הצליחה, ומוחקים את הפירור
+    if (good >= 0 && dt < 0.12) good += 1;
+    if (good > 60) {
+      good = -1;
+      allGood();
+    }
+    if (window.__TC_FIXED) return;
+    const say = meter.add(dt);
+    if (say === 'down') {
+      down += 1;
+      lighten();
+      resize();
+      meter.reset();
+    } else if (say === 'stop') fail('heavy');
   }
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
+    renderer.setPixelRatio(pixelRatio(tier, w, h, window.devicePixelRatio, scale));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = w > h ? 50 : 60;
@@ -544,18 +613,36 @@ export async function createStage(canvas, { onEvent, onState }) {
   resize();
   let raf = 0;
   let prev = performance.now();
+  let skip = false; // התמונה הראשונה אחרי חזרה למסך לא נמדדת
+  const onShow = () => {
+    skip = true;
+    meter.reset();
+  };
+  document.addEventListener('visibilitychange', onShow);
   const loop = (now) => {
     raf = requestAnimationFrame(loop);
     const dt = Math.max(0, (now - prev) / 1000);
     prev = now;
-    if (!level || window.__TC_MANUAL) return;
+    if (!level || !drawing || dead || document.hidden || window.__TC_MANUAL) return;
+    if (skip) {
+      skip = false;
+      return;
+    }
     watch(dt);
+    if (dead) return;
     draw(Math.min(dt, 0.1));
   };
   raf = requestAnimationFrame(loop);
 
   return {
     load,
+    /** מסך הבית בטלפון: מפסיקים לצייר לגמרי */
+    rest() {
+      ticket += 1;
+      drawing = false;
+      running = false;
+      if (!dead) allGood();
+    },
     start() {
       running = true;
     },
@@ -572,15 +659,18 @@ export async function createStage(canvas, { onEvent, onState }) {
     setColor: (hex) => car.setColor(hex),
     speed: () => (running && st ? st.v : 0),
     // לבדיקות בלבד
-    _debug: { draw, get st() { return st; }, get track() { return track; }, auto: (dt) => { input.move += autopilot(st, track, dt).move; }, info: () => renderer.info.render },
+    _debug: { draw, get st() { return st; }, get track() { return track; }, auto: (dt) => { input.move += autopilot(st, track, dt).move; }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, down, px: [canvas.width, canvas.height] }), lose: () => renderer.forceContextLoss() },
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      dead = true;
+      canvas.removeEventListener('webglcontextlost', onLost);
+      document.removeEventListener('visibilitychange', onShow);
       clearLevel();
-      worldTex.forEach((j) => j.then((t) => Object.values(t).forEach((x) => x.dispose())).catch(() => {}));
+      worldTex.forEach((j) => j.then((t) => Object.values(t).forEach((x) => x?.dispose())).catch(() => {}));
       car.dispose();
       [wood, dapple, blob].forEach((t) => t.dispose());
-      pmrem.dispose();
+      pmrem?.dispose();
       renderer.dispose();
     },
   };

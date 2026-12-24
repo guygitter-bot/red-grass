@@ -7,7 +7,7 @@ import { place, sample, STEP } from '../lib/track.js';
 const NEAR_TRACK = 0.28;
 
 /** רשימת החפצים בצדדים – לא חוסמים את המסלול גם כשהוא מתעקל */
-export function layout(world, track) {
+export function layout(world, track, q = { dense: 1, rows: 9 }) {
   const rng = makeRng(world.seed * 31 + track.level * 7 + 1);
   const list = [];
   const clear = (x, z, s, half) => {
@@ -39,13 +39,13 @@ export function layout(world, track) {
   };
   for (const side of [-1, 1]) {
     // שורה נמוכה צמודה לקרש
-    for (let s = -6; s < end; s += world.lowGap * between(rng, 0.7, 1.3)) {
+    for (let s = -6; s < end; s += (world.lowGap / q.dense) * between(rng, 0.7, 1.3)) {
       const off = between(rng, 0.35, 2.6);
       add(pick(rng, world.low), s, side, off, between(rng, ...world.lowSize) * (off > 1.4 ? 1.15 : 1));
     }
     // שורות גבוהות מאחור
-    for (let r = 0; r < world.tallRows; r++) {
-      for (let s = -6; s < end; s += world.tallGap * (1 + r * 0.35) * between(rng, 0.75, 1.3)) {
+    for (let r = 0; r < Math.min(world.tallRows, q.rows); r++) {
+      for (let s = -6; s < end; s += (world.tallGap / q.dense) * (1 + r * 0.35) * between(rng, 0.75, 1.3)) {
         add(pick(rng, world.tall), s, side, 2.5 + r * 1.9 + between(rng, -0.4, 1), between(rng, ...world.tallSize) * (1 + r * 0.1));
       }
     }
@@ -65,7 +65,8 @@ export function layout(world, track) {
   return list;
 }
 
-export function sceneryMesh(world, list, tex) {
+/** fixed = כמה פריטים בסוף הרשימה הם מכשולים, שאסור להעלים כשמדללים */
+export function sceneryMesh(world, list, tex, { aa = true, fixed = 0 } = {}) {
   const geo = new THREE.InstancedBufferGeometry();
   const plane = new THREE.PlaneGeometry(1, 1);
   plane.translate(0, 0.5, 0);
@@ -75,32 +76,32 @@ export function sceneryMesh(world, list, tex) {
   const n = list.length;
   const a = new Float32Array(n * 4);
   const b = new Float32Array(n * 4);
-  const c = new Float32Array(n * 2);
+  const c = new Float32Array(n * 3);
   list.forEach((o, i) => {
     const sp = sprites[world.id][o.kind];
     a.set([o.x, o.y - o.h * 0.02, o.z, o.tone], i * 4);
     b.set([o.flip ? sp.u + sp.w : sp.u, sp.v, o.flip ? -sp.w : sp.w, sp.h], i * 4);
-    c.set([o.w, o.h], i * 2);
+    c.set([o.w, o.h, i >= n - fixed ? 0 : (i * 0.618034) % 1], i * 3);
   });
   geo.setAttribute('iPos', new THREE.InstancedBufferAttribute(a, 4));
   geo.setAttribute('iUv', new THREE.InstancedBufferAttribute(b, 4));
-  geo.setAttribute('iSize', new THREE.InstancedBufferAttribute(c, 2));
+  geo.setAttribute('iSize', new THREE.InstancedBufferAttribute(c, 3));
   geo.instanceCount = n;
   const organic = world.id === 'garden' || world.id === 'beach';
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      map: { value: tex }, time: { value: 0 }, fogCol: { value: new THREE.Color(world.fog) }, sway: { value: organic ? 1 : 0 },
+      map: { value: tex }, time: { value: 0 }, keep: { value: 1 }, fogCol: { value: new THREE.Color(world.fog) }, sway: { value: organic ? 1 : 0 },
       sun: { value: new THREE.Color(world.sun) },
     },
-    alphaToCoverage: true,
+    alphaToCoverage: aa,
     vertexShader: `
-      attribute vec4 iPos; attribute vec4 iUv; attribute vec2 iSize;
-      uniform float time, sway; varying vec2 vUv; varying float vD, vTone, vY;
+      attribute vec4 iPos; attribute vec4 iUv; attribute vec3 iSize;
+      uniform float time, sway, keep; varying vec2 vUv; varying float vD, vTone, vY;
       void main() {
         vec3 to = cameraPosition - iPos.xyz; float d = length(to.xz);
         vec2 f = to.xz / max(d, .001);
         vec3 right = vec3(f.y, 0., -f.x);
-        float grow = smoothstep(64., 52., d);
+        float grow = (1. - smoothstep(52., 64., d)) * step(iSize.z, keep);
         float sw = sin(time * 1.3 + iPos.x * 1.7 + iPos.z) * .018 * sway * position.y * iSize.y;
         vec3 p = iPos.xyz + right * (position.x * iSize.x * grow + sw) + vec3(0., position.y * iSize.y * grow, 0.);
         vUv = iUv.xy + uv * iUv.zw; vD = d; vTone = iPos.w; vY = position.y * iSize.y + iPos.y;
@@ -113,7 +114,7 @@ export function sceneryMesh(world, list, tex) {
         // חידוד הקצה כך שיישאר נקי בכל מרחק
         float al = clamp((t.a - .42) / max(fwidth(t.a), .0001) + .5, 0., 1.);
         // חפץ ממש ליד המצלמה נעלם בעדינות במקום לחסום
-        if (al < .35 || vD < 1.1) discard;
+        if (al < ${aa ? '.35' : '.5'} || vD < 1.1) discard;
         vec3 c = t.rgb * vTone * mix(vec3(1.), sun, .5) * 1.12;
         // כהה למטה ליד הקרקע (צל בין הצמחים)
         c *= mix(.45, 1., smoothstep(-.1, 1.3, vY));

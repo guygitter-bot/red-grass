@@ -4,12 +4,20 @@ import * as THREE from 'three';
 const loader = new THREE.TextureLoader();
 export const asset = (name) => `${import.meta.env.BASE_URL}assets/${name}`;
 
-export async function loadTex(name, { repeat = false, aniso = 8 } = {}) {
+export async function loadTex(name, { repeat = false, aniso = 2 } = {}) {
   const t = await loader.loadAsync(asset(name));
   t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = aniso;
   return t;
+}
+
+/** עותק קטן של תמונה (לאור ולהשתקפויות לא צריך את הגודל המלא) */
+export function shrink(tex, width) {
+  const im = tex.image;
+  return canvas(width, width / 2, (g, w, h) => {
+    g.drawImage(im, 0, 0, w, h);
+  });
 }
 
 function canvas(w, h, draw, { srgb = true, repeat = false } = {}) {
@@ -24,6 +32,18 @@ function canvas(w, h, draw, { srgb = true, repeat = false } = {}) {
   return t;
 }
 
+// ריכוך: מקטינים ומגדילים בחזרה. לא g.filter = 'blur' – הוא מטשטש מחדש בכל ציור, ותקע טלפון שלם
+function soften(g, w, h, k) {
+  const small = document.createElement('canvas');
+  small.width = Math.round(w / k);
+  small.height = Math.round(h / k);
+  const s = small.getContext('2d');
+  s.imageSmoothingQuality = 'high';
+  s.drawImage(g.canvas, 0, 0, small.width, small.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, w, h);
+}
+
 // צל עלים מנוקד: לבן = אור, כהה = צל. נמרח על הקרש ועל הקרקע לפי המקום בעולם
 export function dappleTexture() {
   return canvas(512, 512, (g, w) => {
@@ -31,7 +51,6 @@ export function dappleTexture() {
     g.fillRect(0, 0, w, w);
     let a = 7;
     const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
-    g.filter = 'blur(5px)';
     for (let k = 0; k < 46; k++) {
       const cx = r() * w;
       const cy = r() * w;
@@ -51,6 +70,7 @@ export function dappleTexture() {
         }
       }
     }
+    soften(g, w, w, 6);
   }, { srgb: false, repeat: true });
 }
 
@@ -112,13 +132,13 @@ export function ballTexture(kind, color) {
         g.fillRect((i * w) / 6, 0, w / 6 + 1, h);
       });
     } else {
-      g.filter = 'blur(6px)';
       for (let i = 0; i < 90; i++) {
         g.fillStyle = r() > 0.4 ? 'rgba(150,175,225,.22)' : 'rgba(255,255,255,.7)';
         g.beginPath();
         g.arc(r() * w, r() * h, 6 + r() * 22, 0, 7);
         g.fill();
       }
+      soften(g, w, h, 6);
     }
   });
 }
