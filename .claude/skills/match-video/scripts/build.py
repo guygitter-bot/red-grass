@@ -73,7 +73,8 @@ def silences(path):
 
 
 def split_chunks(text):
-    return [c.strip() for c in text.split('|') if c.strip()]
+    # בכתוביות אין נקודה בסוף משפט (המשתמש ביקש, 24.12.2026); סימן שאלה, קריאה ושלוש נקודות נשארים
+    return [re.sub(r'(?<!\.)\.$', '', c.strip()) for c in text.split('|') if c.strip()]
 
 
 def cut_times(chunks, weights_src, length, quiet):
