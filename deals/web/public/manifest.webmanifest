@@ -1,0 +1,11 @@
+{
+  "name": "מציאות – דילים וקופונים",
+  "short_name": "מציאות",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f1e6",
+  "theme_color": "#10201b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

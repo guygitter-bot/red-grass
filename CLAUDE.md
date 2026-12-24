@@ -402,6 +402,14 @@
 - **המאגר ציבורי – אין תמונות אמיתיות של המשתמש בקוד, בבדיקות או בלוגים** (ה-probe מצייר דמות בדויה).
 - בקשות שינוי מתוך האפליקציה (`#/requests`): `api/requests.js` + `meltacha-fix.yml` + `meltacha/fixbot/` (כמו ביס; ענפים `meltacha-fix/*`, מאשרים מהאפליקציה). בלי סיסמה (המשתמש בחר), עד 5 ביום.
 
+### מציאות – אתר דילים וקופונים (`deals/`)
+- תיאור: `deals/README.md`; עיצוב: `deals/DESIGN.md` (דוכן בשוק: ירוק-יער, תווית מחיר צהובה); רעיונות שלא בוצעו: `deals/IDEAS.md`; התאמה מול אתר קיים: `deals/GAP-REPORT.md`.
+- דילים וקופונים (בעיקר AliExpress) שמוסיפים ביד בניהול (`#/admin`), Claude כותב כותרת ותיאור בעברית (`api/ai.js`, תקרה `DAILY_AI`, לא ממציא מחירים). לא חנות – "לקנייה" עובר דרך `/go/<id>` (ספירה + הפניה רק לקישור השמור).
+- `deals/web` → https://metziot-dilim.pages.dev · `deals/api` → Worker `metziot-dilim-api` (Durable Object `Site` אחד, גם התמונות). עלייה: `metziot-dilim.yml` אחרי מיזוג ל-main.
+- בדיקה: `cd deals/api && npm test` · `cd deals/web && npm test && npm run build`. מסכים: `node api/dev.mjs` (דילים לדוגמה רק שם). טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
+- **ניהול בסיסמה** שנקבעת בכניסה הראשונה, נבדקת בשרת (נעילה אחרי 6 טעויות). המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeDeal` / `safeCoupon`.
+- **רק מה שגלוי** באתרים אחרים – בלי להעתיק קוד, טקסטים, עיצוב, שם או לוגו. בלי דילים / מחירים מומצאים באתר האמיתי. קישור שותפים – של המשתמש בלבד (שדה `affiliate`).
+
 ### טוטו (`toto_predictor/`)
 - תיאור: `toto_predictor/README.md`. רץ בהפעלה ידנית (`toto-weekly.yml`), האתר ב-GitHub Pages (`pages-deploy.yml`).
 

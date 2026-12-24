@@ -1,0 +1,8 @@
+{
+  "name": "metziot-dilim-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

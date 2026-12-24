@@ -1,0 +1,113 @@
+name: metziot-dilim
+
+# מציאות – אתר דילים וקופונים (deals/):
+#   api -> Cloudflare Worker "metziot-dilim-api" (Durable Object אחד: דילים, קופונים, תמונות, סיסמת הניהול)
+#   web -> Cloudflare Pages "metziot-dilim" -> https://metziot-dilim.pages.dev  (#/admin = ניהול)
+on:
+  push:
+    branches: [main]
+    paths: ["deals/**", ".github/workflows/metziot-dilim.yml"]
+  pull_request:
+    paths: ["deals/**", ".github/workflows/metziot-dilim.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metziot-dilim-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Server tests
+        working-directory: deals/api
+        run: npm test
+      - name: Site tests and build
+        working-directory: deals/web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+  api:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ANTHROPIC_API_KEY לא חובה כדי לעלות: בלי המפתח האתר עובד, רק "Claude יכתוב בשבילך" לא זמין
+      - name: Check secrets
+        id: secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          missing=""
+          [ -n "$CF_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CF_ACCOUNT" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see deals/README.md)"
+            exit 1
+          fi
+          if [ -n "$API_KEY" ]; then echo "list=ANTHROPIC_API_KEY" >> "$GITHUB_OUTPUT"; else echo "::warning::ANTHROPIC_API_KEY is not set - the writer is off"; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Deploy worker
+        uses: cloudflare/wrangler-action@v3
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: deals/api
+          wranglerVersion: "4.146.0"
+          secrets: ${{ steps.secrets.outputs.list }}
+
+  web:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build
+        working-directory: deals/web
+        run: |
+          npm ci
+          npm run build
+      - name: Create the Pages project (first run only)
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: deals/web
+          wranglerVersion: "4.146.0"
+          command: pages project create metziot-dilim --production-branch=main
+      - name: Publish
+        id: publish
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: deals/web
+          wranglerVersion: "4.146.0"
+          command: pages deploy dist --project-name=metziot-dilim --branch=main --commit-dirty=true
+      - name: Summary
+        env:
+          URL: ${{ steps.publish.outputs.deployment-url }}
+        run: |
+          echo "Published: https://metziot-dilim.pages.dev ($URL)" >> "$GITHUB_STEP_SUMMARY"
+          # אם השם היה תפוס, Cloudflare נותן כתובת אחרת – ואז צריך לעדכן את SITE_URL ו-ALLOWED_ORIGIN_RE ב-wrangler.toml
+          case "$URL" in *.metziot-dilim.pages.dev*|"") ;; *) echo "::warning::Unexpected Pages URL $URL - update deals/api/wrangler.toml" ;; esac

@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+/* מציאות – "דוכן בשוק": נייר חם, דיו ירוק-יער, ותווית מחיר בצהוב-מרקר. ההנחה באדום-עגבנייה.
+   כל הצבעים כאן; במצב לילה (לפי המכשיר) מחליפים רק אותם. פירוט ב-deals/DESIGN.md.
+   page = רקע, card = משטחים, ink = טקסט, muted = טקסט משני, line = קווים, stone = רקע לתמונה,
+   forest = כפתור ראשי וכותרת עליונה, forest-ink = טקסט עליו, marker = תווית המחיר (צהוב), marker-ink = טקסט עליה,
+   deal = אחוז ההנחה (אדום), bad = שגיאה */
+@theme {
+  --color-page: #f5f1e6;
+  --color-card: #fffdf7;
+  --color-ink: #17251f;
+  --color-muted: #5e655c;
+  --color-line: #e3dccb;
+  --color-stone: #ece6d6;
+  --color-forest: #10201b;
+  --color-forest-ink: #f5f1e6;
+  --color-marker: #e4f046;
+  --color-marker-ink: #10201b;
+  --color-deal: #c8371f;
+  --color-bad: #b42318;
+  --font-sans: "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-display: "Secular One", "Assistant", system-ui, sans-serif;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-page: #0c1713;
+    --color-card: #13211c;
+    --color-ink: #eef0e4;
+    --color-muted: #9fab9f;
+    --color-line: #233a31;
+    --color-stone: #1a2b24;
+    --color-forest: #1b3a2f;
+    --color-forest-ink: #eef0e4;
+    --color-deal: #ff7a5c;
+    --color-bad: #ff8a7a;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}
+::selection {
+  background: var(--color-marker);
+  color: var(--color-marker-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+input,
+textarea,
+select {
+  caret-color: var(--color-deal);
+}
+
+@layer components {
+  /* תווית המחיר: צהוב-מרקר עם פינה חתוכה, כמו מדבקה על מדף */
+  .price-tag {
+    background: var(--color-marker);
+    color: var(--color-marker-ink);
+    /* החוד בצד שמאל (סוף השורה בעברית) – שם גם הריווח הנוסף */
+    clip-path: polygon(0.45rem 0, 100% 0, 100% 100%, 0.45rem 100%, 0 50%);
+    padding-left: 0.85rem !important;
+  }
+  .field {
+    width: 100%;
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    font-size: 1rem;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-ink);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    padding: 0.6rem 1.1rem;
+    font-weight: 700;
+    transition: transform 150ms var(--ease-out-expo), opacity 150ms;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+  }
+  .btn-main {
+    background: var(--color-forest);
+    color: var(--color-forest-ink);
+  }
+  .btn-soft {
+    background: var(--color-stone);
+    color: var(--color-ink);
+  }
+  /* כרטיס שמופיע בגלילה – הכניסה היחידה באתר */
+  .rise {
+    animation: rise 500ms var(--ease-out-expo) both;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.001;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+}
