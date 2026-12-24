@@ -1,19 +1,24 @@
 // מרוץ אחד (Durable Object לכל קוד), עד 4 מכוניות, דרך WebSocket.
 //
 // אחסון: room -> { code, open, hostId, phase, world, level, seed, startAt, autoAt, endAt, touched,
-//                  players: [{ id, token, name, color, ready, ms, coins, s, out }] }
+//                  players: [{ id, token, name, color, trail, ready, ms, coins, s, out, wins, stars, next }],
+//                  cup, order, round, over }
 //   open  = מרוץ מהיר (מתחיל לבד כשיש שניים); אחרת מרוץ של חברים, ומי שפתח מתחיל
 //   phase = lobby (מחכים) | loading (כולם טוענים את המסלול) | race | result
+//   cup   = כמה מרוצים באליפות (0 = מרוץ אחד); order = העולמות לפי הסדר; round = איזה מרוץ עכשיו; over = האליפות נגמרה
+//   wins / stars = ניצחונות וכוכבים שנאספו באליפות; next = מוכן למרוץ הבא
 //   ms    = זמן הסיום; s = כמה רחוק הגיע (למי שלא סיים); out = עזב באמצע
 // מקום המכוניות בזמן המרוץ עובר מיד לאחרים ולא נשמר – רק שינויים אמיתיים נכתבים.
 // כל לקוח מחשב את המכונית של עצמו; השרת קובע מתי מתחילים, מי סיים ומתי נגמר.
-import { cleanName, COLOR_IDS, LEVELS, MAX_PLAYERS, NICKS, SEEDS, VERSION, WORLD_IDS } from './model.js';
+import { cleanName, COLOR_IDS, CUPS, LEVELS, MAX_PLAYERS, NICKS, RUDE, SEEDS, TRAIL_IDS, VERSION, WORLD_IDS } from './model.js';
 
 export const LOAD_MS = 25000; // כמה מחכים למי שטוען לאט
 export const COUNT_MS = 4000; // ספירה לאחור
 export const AUTO_MS = 12000; // מרוץ מהיר: כמה מחכים לעוד שחקנים אחרי שיש שניים
 export const AUTO_FULL_MS = 4000;
 export const AFTER_FIRST_MS = 45000; // כמה זמן יש לאחרים אחרי שהראשון סיים
+export const NEXT_MS = 20000; // באליפות: כמה מחכים בין מרוץ למרוץ
+const USE_GAP_MS = 700; // בין מתנה למתנה
 export const MAX_RACE_MS = 5 * 60000;
 export const MIN_RACE_MS = 20000; // מהר מזה אי אפשר
 const KEEP_MS = 6 * 3600000;
@@ -28,6 +33,7 @@ export class Room {
     this.now = env.NOW || (() => Date.now());
     this.random = env.RANDOM || Math.random;
     this.rate = new Map();
+    this.used = new Map();
     this.room = null;
     state.blockConcurrencyWhile(async () => {
       this.room = (await state.storage.get('room')) || null;
@@ -41,6 +47,7 @@ export class Room {
       const b = await request.json();
       this.room = {
         code: b.code, open: Boolean(b.open), hostId: null, phase: 'lobby', seed: 0, startAt: 0, autoAt: 0, endAt: 0, players: [],
+        cup: 0, order: [], round: 0, over: false,
         world: WORLD_IDS.includes(b.world) ? b.world : WORLD_IDS[0],
         level: Number.isInteger(b.level) ? num(b.level, 0, LEVELS - 1) : 0,
       };
@@ -91,7 +98,7 @@ export class Room {
     const r = this.room;
     r.touched = this.now();
     await this.state.storage.put('room', r);
-    const next = { lobby: r.autoAt, loading: r.endAt, race: r.endAt, result: 0 }[r.phase];
+    const next = { lobby: r.autoAt, loading: r.endAt, race: r.endAt, result: r.autoAt }[r.phase];
     await this.state.storage.setAlarm(next || r.touched + KEEP_MS);
   }
 
@@ -115,9 +122,9 @@ export class Room {
     const me = r?.players.find((p) => p.id === id);
     if (!me) return;
 
-    // מקום המכונית: [s, d, y, v, מהירות הצידה, נפל?]. ממשיך גם אחרי קו הסיום, עד שהמכונית נעצרת
+    // מקום המכונית: [s, d, y, v, מהירות הצידה, נפל?, השפעות]. ממשיך גם אחרי קו הסיום, עד שהמכונית נעצרת
     if (m.t === 'p') {
-      if (r.phase !== 'race' || !Array.isArray(m.p) || m.p.length !== 6 || !m.p.every(Number.isFinite)) return;
+      if (r.phase !== 'race' || !Array.isArray(m.p) || m.p.length !== 7 || !m.p.every(Number.isFinite)) return;
       if (!me.ms) me.s = num(m.p[0], 0, 5000);
       const out = JSON.stringify({ t: 'p', id, p: m.p });
       for (const w of this.sockets()) {
@@ -130,12 +137,25 @@ export class Room {
       }
       return;
     }
+    // מתנה שפועלת על יריבים: ברק ודיו על מי שלפניי (ואם אני ראשון – על כולם), קליפה נשארת על המסלול
+    if (m.t === 'use') {
+      if (r.phase !== 'race' || !RUDE.includes(m.k) || this.now() < r.startAt || this.now() - (this.used.get(id) || 0) < USE_GAP_MS) return;
+      this.used.set(id, this.now());
+      const others = r.players.filter((p) => p !== me && !p.ms && !p.out);
+      const ahead = others.filter((p) => p.s > me.s);
+      const to = (m.k === 'peel' || !ahead.length ? others : ahead).map((p) => p.id);
+      const out = { t: 'use', id, k: m.k, to, s: num(m.s, 0, 5000), d: num(m.d, -3, 3) };
+      for (const w of this.sockets()) this.send(w, out);
+      return;
+    }
     const host = this.view(id).hostId === id;
     if (m.t === 'set' && host && !r.open && r.phase === 'lobby') {
       if (WORLD_IDS.includes(m.world)) r.world = m.world;
       if (Number.isInteger(m.level) && m.level >= 0 && m.level < LEVELS) r.level = m.level;
+      if (CUPS.includes(m.cup)) r.cup = m.cup;
       await this.share();
     } else if (m.t === 'start' && host && !r.open && r.phase === 'lobby' && this.sockets().length >= 2) {
+      if (r.cup) this.openCup();
       await this.begin();
     } else if (m.t === 'ready' && ['loading', 'race'].includes(r.phase) && m.seed === r.seed) {
       if (me.ready) return;
@@ -151,6 +171,9 @@ export class Room {
       if (r.players.filter((p) => p.ms).length === 1) r.endAt = Math.min(r.endAt, this.now() + AFTER_FIRST_MS);
       this.maybeEnd();
       await this.share();
+    } else if (m.t === 'again' && this.between()) {
+      me.next = true;
+      if (!await this.maybeNext()) await this.share();
     } else if (m.t === 'again' && r.phase === 'result') {
       this.toLobby();
       await this.share();
@@ -178,7 +201,7 @@ export class Room {
       }
       if (r.players.length >= MAX_PLAYERS) r.players = r.players.filter((p) => this.online(p.id));
       if (r.players.length >= MAX_PLAYERS) return no(4008, 'full');
-      me = { id: m.id, token: m.token, name: '', color: '', ready: false, ms: 0, coins: 0, s: 0, out: false };
+      me = { id: m.id, token: m.token, name: '', color: '', ready: false, ms: 0, coins: 0, s: 0, out: false, wins: 0, stars: 0, next: false };
       r.players.push(me);
       r.hostId ||= me.id;
     }
@@ -191,6 +214,7 @@ export class Room {
     }
     ws.serializeAttachment({ id: m.id });
     me.out = false;
+    me.trail = TRAIL_IDS.includes(m.trail) ? m.trail : TRAIL_IDS[0];
     const others = r.players.filter((p) => p !== me);
     if (r.phase === 'lobby') {
       const free = (c) => COLOR_IDS.includes(c) && !others.some((p) => p.color === c);
@@ -216,13 +240,44 @@ export class Room {
     else if (n >= MAX_PLAYERS) r.autoAt = Math.min(r.autoAt || Infinity, this.now() + AUTO_FULL_MS);
     else r.autoAt ||= this.now() + AUTO_MS;
   }
+  openCup() {
+    const r = this.room;
+    // מתחילים בעולם שנבחר, ואחריו השאר בסדר מקרי
+    const rest = WORLD_IDS.filter((w) => w !== r.world).map((w) => [this.random(), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    Object.assign(r, { order: [r.world, ...rest].slice(0, r.cup), round: 0, over: false });
+    for (const p of r.players) Object.assign(p, { wins: 0, stars: 0 });
+  }
+  /** באמצע אליפות, בין מרוץ למרוץ */
+  between() {
+    const r = this.room;
+    return r.phase === 'result' && r.cup > 0 && !r.over;
+  }
+  /** כולם מוכנים (או שהזמן נגמר) – למרוץ הבא. נשאר רק אחד? האליפות נגמרת */
+  async maybeNext(force = false) {
+    const r = this.room;
+    if (!this.between()) return false;
+    const here = r.players.filter((p) => this.online(p.id));
+    if (here.length < 2 && force) {
+      Object.assign(r, { over: true, autoAt: 0 });
+      await this.share();
+      return true;
+    }
+    if (here.length < 2 || (!force && !here.every((p) => p.next))) return false;
+    r.round += 1;
+    r.world = r.order[r.round];
+    r.players.reverse(); // מי שסיים אחרון יוצא מהשורה הראשונה
+    await this.begin();
+    return true;
+  }
   async begin() {
     const r = this.room;
-    r.players = r.players.filter((p) => this.online(p.id));
+    // באליפות מי שהתנתק נשאר ברשימה עם הניצחונות שלו, ויכול לחזור
+    if (!r.cup) r.players = r.players.filter((p) => this.online(p.id));
+    this.used.clear();
     Object.assign(r, { phase: 'loading', autoAt: 0, startAt: 0, endAt: this.now() + LOAD_MS });
     // מסלול אחר מהפעם הקודמת
     r.seed = 1 + ((r.seed + Math.floor(this.random() * (SEEDS - 1))) % SEEDS);
-    for (const p of r.players) Object.assign(p, { ready: false, ms: 0, coins: 0, s: 0, out: false });
+    for (const p of r.players) Object.assign(p, { ready: false, ms: 0, coins: 0, s: 0, out: !this.online(p.id), next: false });
     await this.share();
   }
   async maybeGo(force = false) {
@@ -244,10 +299,15 @@ export class Room {
     r.endAt = 0;
     // מי שסיים לפי הזמן, ואחריו השאר לפי כמה רחוק הגיעו
     r.players.sort((a, b) => (a.ms || Infinity) - (b.ms || Infinity) || b.s - a.s || 0);
+    if (!r.cup) return;
+    for (const p of r.players) p.stars += p.coins;
+    if (r.players[0].ms) r.players[0].wins += 1;
+    r.over = r.round + 1 >= r.order.length;
+    r.autoAt = r.over ? 0 : this.now() + NEXT_MS;
   }
   toLobby() {
     const r = this.room;
-    r.phase = 'lobby';
+    Object.assign(r, { phase: 'lobby', round: 0, over: false, order: [] });
     r.players = r.players.filter((p) => this.online(p.id));
     if (r.open) r.world = WORLD_IDS[(WORLD_IDS.indexOf(r.world) + 1) % WORLD_IDS.length];
     r.autoAt = 0;
@@ -267,6 +327,10 @@ export class Room {
       // מי שעוד לא סיים לטעון יצטרף באיחור
       await this.maybeGo(true);
       return this.share();
+    }
+    if (this.between() && t >= r.autoAt - 50) {
+      await this.maybeNext(true);
+      return;
     }
     if (r.phase === 'race' && t >= r.endAt - 50) {
       this.end();
@@ -302,6 +366,7 @@ export class Room {
     if (r.phase === 'loading') await this.maybeGo();
     // כל מי שנשאר סיים, או שכולם התנתקו
     if (r.phase === 'race' && r.players.every((p) => p.ms || p.out || !this.online(p.id))) this.end();
+    if (await this.maybeNext()) return;
     await this.share();
   }
 }

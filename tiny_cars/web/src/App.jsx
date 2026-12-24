@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CODE_RE } from '../../api/model.js';
+import { CODE_RE, RUDE, standings } from '../../api/model.js';
 import { Controls } from './Controls.jsx';
-import { clockText, COLORS, isOpen, load, nextLevel, save, totalStars, withResult } from './lib/progress.js';
+import { GiftButton, Ink, Presents } from './Gifts.jsx';
+import { ITEMS, packFx, TIME } from './lib/items.js';
+import { clockText, COLORS, isOpen, load, nextLevel, save, totalStars, waitingPresents, withResult } from './lib/progress.js';
 import { isTouch, lastRun, pickTier, STEPS, TIERS } from './lib/quality.js';
 import { LIVES, starsFor } from './lib/sim.js';
 import { connect, newRace } from './lib/net.js';
@@ -24,6 +26,7 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [stepName, setStepName] = useState('start');
   const making = useRef(null);
+  const say = useCallback((text, bad = false) => setShout((s) => ({ text, bad, n: (s?.n || 0) + 1 })), []);
   const [failed, setFailed] = useState('');
   const [screen, setScreen] = useState('home'); // home | play | paused | over | done, ובמרוץ: menu | wait | lobby | race | podium
   const [level, setLevel] = useState(() => nextLevel(saved, saved.world));
@@ -31,7 +34,11 @@ export default function App() {
   const [count, setCount] = useState(null);
   const [hud, setHud] = useState({ coins: 0, total: 0, lives: LIVES });
   const [result, setResult] = useState(null);
-  const [colors, setColors] = useState(false);
+  const [colors, setColors] = useState(false); // false | 'paint' | 'gift'
+  // מתנות והשפעות בזמן נסיעה
+  const [bag, setBag] = useState({ gifts: [], meter: 0 });
+  const [shout, setShout] = useState(null); // מה קרה עכשיו: { text, bad, n }
+  const [ink, setInk] = useState(0);
   // מרוץ מול אחרים
   const net = useRef(null);
   const [room, setRoom] = useState(null);
@@ -65,16 +72,26 @@ export default function App() {
     making.current ||= (async () => {
     const onEvent = (e, st, track) => {
       play(e);
+      if (ITEMS[e]?.tell) say(e === 'zap' ? 'ברק! התכווצת' : e === 'ink' ? 'דיו!' : ITEMS[e].tell, ['lemon', 'peel', 'zap', 'ink'].includes(e));
+      if (e === 'save') say('הבועה הצילה אותך!');
+      if (e === 'block') say('נהדף!');
+      if (e === 'ink') setInk((n) => n + 1);
+      if (e === 'heart') setHud((h) => ({ ...h, lives: st.lives }));
       if (['coin', 'hit', 'fall'].includes(e)) {
         setHud({ coins: st.coins.size, total: track.coins.length, lives: st.lives });
         if (e !== 'coin') navigator.vibrate?.(e === 'hit' ? 90 : 50);
       }
+      if (['zap', 'lemon', 'peel', 'smash'].includes(e)) navigator.vibrate?.(60);
       const race = live.current.room;
       if (race) {
         // במרוץ הזמן נמדד לפי השעון המשותף, ברגע שחוצים את הקו
         if (e === 'finish') {
           net.current?.send({ t: 'fin', ms: Math.round(net.current.now() - race.startAt), coins: st.coins.size });
           setFinished(true);
+          // הכוכבים מהמרוץ נספרים גם למתנות
+          const next = { ...live.current.saved, coins: live.current.saved.coins + st.coins.size };
+          save(next);
+          setSaved(next);
         }
         return;
       }
@@ -94,13 +111,19 @@ export default function App() {
       }
     };
     let sent = 0;
+    let bagKey = '';
     const onState = (st, track, rivals) => {
+      const key = `${st.gifts}|${st.meter}`;
+      if (key !== bagKey) {
+        bagKey = key;
+        setBag({ gifts: [...st.gifts], meter: st.meter });
+      }
       const race = live.current.room;
       if (race) {
         const t = performance.now();
         if (t - sent > 120 && st.time > 0 && race.phase === 'race') {
           sent = t;
-          net.current?.send({ t: 'p', p: [st.s, st.d, st.y, st.v, st.side, st.phase === 'crash' ? 1 : 0].map((x) => Math.round(x * 100) / 100) });
+          net.current?.send({ t: 'p', p: [st.s, st.d, st.y, st.v, st.side, st.phase === 'crash' ? 1 : 0, packFx(st.fx)].map((x) => Math.round(x * 100) / 100) });
         }
         const put = (id, s) => {
           if (dots.current[id]) dots.current[id].style.insetInlineStart = `${Math.min(1, s / track.finish) * 100}%`;
@@ -135,7 +158,7 @@ export default function App() {
       }
     })();
     return making.current;
-  }, [tier]);
+  }, [tier, say]);
   useEffect(() => {
     if (tier?.demo) makeStage();
   }, [tier, makeStage]);
@@ -149,6 +172,32 @@ export default function App() {
     // במרוץ השרת נותן לכל אחד צבע אחר
     if (ready) stage.current?.setColor(COLORS.find((c) => c.id === (raceColor || saved.color))?.hex || null);
   }, [ready, saved.color, raceColor]);
+  useEffect(() => {
+    if (ready) stage.current?.setTrail(saved.trail);
+  }, [ready, saved.trail]);
+  useEffect(() => {
+    if (!shout) return undefined;
+    const t = setTimeout(() => setShout(null), 1300);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [shout]);
+  useEffect(() => {
+    if (!ink) return undefined;
+    const t = setTimeout(() => setInk(0), TIME.ink * 1000);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [ink]);
+  // כפתור המתנה
+  const useIt = useCallback(() => {
+    if (!['play', 'race'].includes(live.current.screen)) return;
+    const did = stage.current?.use();
+    if (!did || !RUDE.includes(did.k)) return;
+    play(did.k === 'peel' ? 'tap' : 'gift');
+    say(did.k === 'peel' ? 'השארת קליפה' : ITEMS[did.k].tell);
+    net.current?.send({ t: 'use', ...did });
+  }, [say]);
   useEffect(() => {
     setSound(saved.sound);
   }, [saved.sound]);
@@ -180,6 +229,7 @@ export default function App() {
     setLevel(l);
     setResult(null);
     setColors(false);
+    setInk(0);
     setBusy(true);
     setScreen('play');
     setCount(null);
@@ -248,10 +298,14 @@ export default function App() {
     setRoom(null);
     setScreen('wait');
     window.history.replaceState(null, '', `#/r/${code}`);
-    const { name, color } = live.current.saved;
-    net.current = connect(code, { name, color }, {
+    const { name, color, trail } = live.current.saved;
+    net.current = connect(code, { name, color, trail }, {
       room: (r) => setRoom(r),
       pos: (id, p) => stage.current?.rival(id, p),
+      use: (m) => {
+        const r = live.current.room;
+        if (r && m.to.includes(r.you)) stage.current?.suffer(m.k, m.s, m.d);
+      },
       link: setLinked,
       wait: () => setScreen('wait'),
       end: (why) => leaveRace(why),
@@ -290,7 +344,7 @@ export default function App() {
 
   // השרת מוביל: חדר המתנה -> טעינה -> זינוק משותף -> תוצאות
   const phase = room?.phase;
-  const raceKey = room && ['loading', 'race'].includes(phase) ? `${room.code}-${room.seed}` : '';
+  const raceKey = room && ['loading', 'race'].includes(phase) ? `${room.code}-${room.round}-${room.seed}` : '';
   useEffect(() => {
     if (phase === 'lobby') setScreen('lobby');
     if (phase === 'lobby' || phase === 'result') {
@@ -303,6 +357,9 @@ export default function App() {
       setScreen('podium');
       const r = live.current.room;
       if (r.players[0].id === r.you && r.players[0].ms) keep((p) => ({ ...p, wins: p.wins + 1 }));
+      if (r.cup && r.over && standings(r.players)[0].id === r.you) keep((p) => ({ ...p, cups: p.cups + 1 }));
+      // באליפות: מורידים מראש את התמונות של העולם הבא
+      if (r.cup && !r.over) for (const f of ['bg', 'g', 'sp']) new Image().src = `${base}assets/${f}_${r.order[r.round + 1]}.webp`;
     }
   }, [phase, keep]);
   useEffect(() => {
@@ -313,11 +370,12 @@ export default function App() {
     setScreen('race');
     setBusy(true);
     setFinished(false);
+    setInk(0);
     setCount(null);
     (async () => {
       if (!await makeStage() || dead) return;
       const slot = r.players.findIndex((p) => p.id === r.you);
-      const rivals = r.players.map((p, i) => ({ id: p.id, name: p.name, slot: i, hex: COLORS.find((c) => c.id === p.color)?.hex || null })).filter((p) => p.id !== r.you);
+      const rivals = r.players.map((p, i) => ({ id: p.id, name: p.name, slot: i, trail: p.trail, hex: COLORS.find((c) => c.id === p.color)?.hex || null })).filter((p) => p.id !== r.you);
       const ok = await stage.current.load(r.world, r.level, 'race', { seed: r.seed, slot, rivals });
       if (!ok || dead) return;
       setBusy(false);
@@ -413,11 +471,13 @@ export default function App() {
             <h1>מכונית קטנה</h1>
             <div className="tools">
               <span className="tally" aria-label={`${stars} כוכבים`}><Star on />{stars}</span>
-              <button type="button" className="round" aria-label="צבע המכונית" aria-expanded={colors} onClick={() => setColors((v) => !v)}><Icon name="paint" /></button>
+              <button type="button" className="round" aria-label={waitingPresents(saved) ? 'מתנות: יש מתנה שמחכה' : 'מתנות'} aria-expanded={colors === 'gift'} data-new={waitingPresents(saved) > 0 || undefined} onClick={() => setColors((v) => (v === 'gift' ? false : 'gift'))}><Icon name="gift" /></button>
+              <button type="button" className="round" aria-label="צבע המכונית" aria-expanded={colors === 'paint'} onClick={() => setColors((v) => (v === 'paint' ? false : 'paint'))}><Icon name="paint" /></button>
               <SoundButton saved={saved} keep={keep} />
             </div>
           </header>
-          {colors && (
+          {colors === 'gift' && <Presents saved={saved} keep={keep} tap={() => { unlock(); play('gift'); }} />}
+          {colors === 'paint' && (
             <div className="panel colors">
               <h2>צבע המכונית</h2>
               <div>
@@ -488,10 +548,13 @@ export default function App() {
           onName={(name) => { keep((p) => ({ ...p, name })); net.current?.update({ name }); }}
         />
       )}
-      {screen === 'podium' && room && <Podium room={room} onLeave={() => leaveRace()} onAgain={() => net.current?.send({ t: 'again' })} />}
+      {screen === 'podium' && room && <Podium room={room} now={() => net.current?.now() ?? Date.now()} onLeave={() => leaveRace()} onAgain={() => net.current?.send({ t: 'again' })} />}
       {inRace && room && !failed && (
         <>
-          <Controls onDrive={drive} />
+          <Controls onDrive={drive} onUse={useIt} />
+          <GiftButton {...bag} onUse={useIt} />
+          {ink > 0 && <Ink />}
+          {shout && <div className="shout" key={shout.n} data-bad={shout.bad || undefined} role="status">{shout.text}</div>}
           <div className="speed" dir="ltr"><b ref={speedo}>0</b> קמ״ש</div>
           <RaceBar room={room} dots={dots} rank={rank} onLeave={() => setQuitting(true)} />
           {count !== null && !busy && <div className="count" key={count}>{count || 'סע!'}</div>}
@@ -509,7 +572,10 @@ export default function App() {
 
       {['play', 'paused', 'over', 'done'].includes(screen) && !failed && (
         <>
-          <Controls onDrive={drive} />
+          <Controls onDrive={drive} onUse={useIt} />
+          <GiftButton {...bag} onUse={useIt} />
+          {ink > 0 && <Ink />}
+          {shout && <div className="shout" key={shout.n} data-bad={shout.bad || undefined} role="status">{shout.text}</div>}
           <div className="speed" dir="ltr"><b ref={speedo}>0</b> קמ״ש</div>
           <div className="hud">
             <button type="button" className="round" aria-label="עצירה" onClick={pause}><Icon name="pause" /></button>
@@ -521,7 +587,7 @@ export default function App() {
           </div>
           {screen === 'play' && count !== null && !busy && <div className="count" key={count}>{count || 'סע!'}</div>}
           {screen === 'play' && !saved.seenHelp && !busy && count !== null && count > 0 && (
-            <div className="help"><Icon name="finger" /><p>גז כדי לנסוע, ההגה כדי להישאר על הקרש<span>לפני עיקול כדאי לבלום{!isTouch() && '. במקלדת: מקשי החצים'}</span></p></div>
+            <div className="help"><Icon name="finger" /><p>גז כדי לנסוע, ההגה כדי להישאר על הקרש<span>לפני עיקול כדאי לבלום{!isTouch() && '. במקלדת: מקשי החצים, ורווח למתנה'}</span></p></div>
           )}
         </>
       )}

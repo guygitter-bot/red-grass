@@ -14,6 +14,8 @@ export function Heart({ on }) {
 }
 const P = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  gift: <><rect x="4" y="11" width="16" height="9.500" rx="1.500" /><path d="M3 7.500h18V11H3zM12 7.500v13M12 7.500C9 7.500 7 6.500 7 5s2.500-2.500 5 2.500C14.500 2.500 17 3.500 17 5s-2 2.500-5 2.500z" /></>,
+  cup: <><path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20.500h8M7 5.500H4c0 3 1 5 3.500 5M17 5.500h3c0 3-1 5-3.500 5" /></>,
   flag: <path d="M6 21V4h12l-3 4 3 4H6" />,
   pause: <path d="M8 5v14M16 5v14" />,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,

@@ -87,7 +87,7 @@ export function sceneryMesh(world, list, tex, { aa = true, fixed = 0 } = {}) {
   geo.setAttribute('iUv', new THREE.InstancedBufferAttribute(b, 4));
   geo.setAttribute('iSize', new THREE.InstancedBufferAttribute(c, 3));
   geo.instanceCount = n;
-  const organic = world.id === 'garden' || world.id === 'beach';
+  const organic = ['garden', 'beach', 'dino', 'reef'].includes(world.id);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       map: { value: tex }, time: { value: 0 }, keep: { value: 1 }, fogCol: { value: new THREE.Color(world.fog) }, sway: { value: organic ? 1 : 0 },

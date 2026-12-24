@@ -1,12 +1,13 @@
 // מסכי המרוץ: תפריט, חדר המתנה, ותוצאות
 import { useEffect, useState } from 'react';
-import { CODE_RE, MAX_NAME, MAX_PLAYERS } from '../../api/model.js';
-import { Icon } from './Icons.jsx';
+import { CODE_RE, CUPS, MAX_NAME, MAX_PLAYERS, standings } from '../../api/model.js';
+import { Icon, Star } from './Icons.jsx';
 import { clockText, COLORS } from './lib/progress.js';
 import { WORLDS, worldById } from './lib/worlds.js';
 
 export const hexOf = (id) => COLORS.find((c) => c.id === id)?.hex || '#1b93b4';
 const HARD = [[0, 'קל'], [2, 'בינוני'], [4, 'קשה']];
+const cupName = (n) => (n ? `אליפות: ${n} מרוצים` : 'מרוץ אחד');
 export const raceLink = (code) => `${window.location.origin}${window.location.pathname}#/r/${code}`;
 
 export function RaceMenu({ name, onName, onQuick, onFriends, onCode, onClose, busy, error }) {
@@ -91,16 +92,19 @@ export function Lobby({ room, now, linked, onSet, onStart, onLeave, onName }) {
                 </button>
               ))}
             </div>
+            <div className="picks" role="group" aria-label="כמה מרוצים">
+              {CUPS.map((n) => <button type="button" key={n} aria-pressed={room.cup === n} onClick={() => onSet({ cup: n })}>{n ? <>אליפות<small>{n === WORLDS.length ? `כל ${n} העולמות` : `${n} מרוצים`}</small></> : 'מרוץ אחד'}</button>)}
+            </div>
             <div className="picks" role="group" aria-label="רמת קושי">
               {HARD.map(([l, n]) => <button type="button" key={l} aria-pressed={room.level === l} onClick={() => onSet({ level: l })}>{n}</button>)}
             </div>
           </>
-        ) : <p>המרוץ הבא: <b>{worldById(room.world).name}</b></p>}
+        ) : <p>{room.cup > 0 && <><b>{cupName(room.cup)}</b>. מתחילים ב</>}{!room.cup && 'המרוץ הבא: '}<b>{worldById(room.world).name}</b></p>}
         <button type="button" className="key" onClick={share}>{copied ? 'הקישור הועתק' : 'להזמין חברים'}<small>קוד המרוץ: <bdi dir="ltr">{room.code}</bdi></small></button>
         {room.open
           ? <p className="wait" role="status">{left === null ? 'מחפשים יריבים. אפשר גם להזמין חבר בקישור' : `יוצאים לדרך בעוד ${left}`}</p>
           : host
-            ? <button type="button" className="key go" disabled={here.length < 2} onClick={onStart}>{here.length < 2 ? 'מחכים לעוד שחקן' : 'מתחילים!'}</button>
+            ? <button type="button" className="key go" disabled={here.length < 2} onClick={onStart}>{here.length < 2 ? 'מחכים לעוד שחקן' : room.cup ? 'מתחילים אליפות!' : 'מתחילים!'}</button>
             : <p className="wait" role="status">מחכים שמי שפתח את המרוץ יתחיל</p>}
         <button type="button" className="plain" onClick={onLeave}>לצאת מהמרוץ</button>
       </div>
@@ -108,10 +112,42 @@ export function Lobby({ room, now, linked, onSet, onStart, onLeave, onName }) {
   );
 }
 
-export function Podium({ room, onAgain, onLeave }) {
+export function Podium({ room, onAgain, onLeave, now }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 500);
+    return () => clearInterval(t);
+  }, []);
   const place = room.players.findIndex((p) => p.id === room.you);
   const mine = room.players[place];
   const title = !mine?.ms ? 'הזמן נגמר' : ['ניצחת!', 'מקום שני!', 'מקום שלישי', 'מקום רביעי'][place];
+  const table = room.cup > 0 && (
+    <ol className="grid board cup">
+      {standings(room.players).map((p, i) => (
+        <li key={p.id} data-me={p.id === room.you || undefined} data-first={(room.over && i === 0) || undefined}>
+          <b>{i + 1}</b><i style={{ background: hexOf(p.color) }} /><span>{p.name}</span>
+          <span className="score"><Icon name="cup" />{p.wins}</span><span className="score"><Star on />{p.stars}</span>
+        </li>
+      ))}
+    </ol>
+  );
+  if (room.cup > 0 && room.over) {
+    const best = standings(room.players)[0];
+    return (
+      <div className="shade" role="dialog" aria-modal="true" aria-label="סיום האליפות">
+        <div className="panel race champ">
+          <Icon name="cup" />
+          <h2>{best.id === room.you ? 'האליפות שלך!' : `האליפות של ${best.name}!`}</h2>
+          <p>{best.wins === 1 ? 'ניצחון אחד' : `${best.wins} ניצחונות`} מתוך {room.round + 1} מרוצים</p>
+          {table}
+          <p className="fine">בשוויון בניצחונות, מי שאסף יותר כוכבים מנצח</p>
+          <button type="button" className="key go" onClick={onAgain}>עוד אליפות</button>
+          <button type="button" className="plain" onClick={onLeave}>למסך הבית</button>
+        </div>
+      </div>
+    );
+  }
+  const ready = room.players.filter((p) => p.on && p.next).length;
   return (
     <div className="shade" role="dialog" aria-modal="true" aria-label="תוצאות המרוץ">
       <div className="panel race">
@@ -124,7 +160,16 @@ export function Podium({ room, onAgain, onLeave }) {
             </li>
           ))}
         </ol>
-        <button type="button" className="key go" onClick={onAgain}>עוד מרוץ</button>
+        {room.cup > 0 ? (
+          <>
+            <h3>האליפות אחרי {room.round + 1} מתוך {room.cup}</h3>
+            {table}
+            <button type="button" className="key go" disabled={mine?.next} onClick={onAgain}>
+              {mine?.next ? `מחכים לכולם (${ready}/${room.players.filter((p) => p.on).length})` : 'למרוץ הבא'}
+              <small>{worldById(room.order[room.round + 1]).name}, מתחיל בעוד {Math.max(0, Math.ceil((room.autoAt - now()) / 1000))}</small>
+            </button>
+          </>
+        ) : <button type="button" className="key go" onClick={onAgain}>עוד מרוץ</button>}
         <button type="button" className="plain" onClick={onLeave}>למסך הבית</button>
       </div>
     </div>

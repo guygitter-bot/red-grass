@@ -190,7 +190,49 @@ export function buildTrack(world, level, seed = 0) {
   const finish = here();
   run(12, { w: 3.4 });
   smoothWidths(pts);
-  return { pts, coins, obstacles, safe, finish, length: here(), spec, world: world.id, level, seed };
+  const track = { pts, coins, obstacles, safe, finish, length: here(), spec, world: world.id, level, seed };
+  track.items = placeItems(track, makeRng(world.seed * 977 + level * 131 + 17 + seed * 6151));
+  // מה שהנהג האוטומטי עוקף, לפי הסדר
+  track.avoid = [...obstacles, ...track.items.filter((o) => ['lemon', 'peel'].includes(o.kind))].sort((a, b) => a.s - b.s);
+  return track;
+}
+
+/** ההפתעות על המסלול: רק במקום ישר, רחב ורגוע, ותמיד נשאר לאן לעקוף. זהה אצל כולם במרוץ */
+function placeItems(track, rng) {
+  const items = [];
+  const calm = (s) => {
+    for (let a = -3.5; a <= 3; a += 0.5) {
+      const p = sample(track, s + a);
+      if (!p.solid || p.paint || Math.abs(p.slope) > 0.22 || Math.abs(p.k) > 0.07 || p.w < 2.5) return false;
+    }
+    return !track.obstacles.some((o) => Math.abs(o.s - s) < 7);
+  };
+  const GOOD = ['chili', 'donut', 'bubble', 'magnet', 'chili'];
+  const plan = ['box', 'good', 'mix', 'bad', 'box', 'mix', 'good', 'bad'];
+  let n = Math.floor(rng() * 3);
+  let bag = [];
+  const good = () => {
+    if (!bag.length) bag = GOOD.map((k) => [rng(), k]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+    return bag.pop();
+  };
+  const bad = () => (rng() < 0.5 ? 'lemon' : 'peel');
+  for (let s = 16; s < track.finish - 10; s += 0.5) {
+    if (!calm(s)) continue;
+    const lane = sample(track, s).w / 2 - 0.55;
+    const side = rng() < 0.5 ? -1 : 1;
+    const put = (kind, d) => items.push({ s, d, kind });
+    const what = plan[n % plan.length];
+    if (what === 'box') [-1, 1].forEach((k) => put('box', k * lane * 0.8));
+    else if (what === 'good') put(good(), pick(rng, [-1, 0, 1]) * lane * 0.8);
+    else if (what === 'bad') put(bad(), side * lane * 0.7);
+    else {
+      put(good(), side * lane);
+      put(bad(), -side * lane);
+    }
+    n += 1;
+    s += between(rng, 13, 21);
+  }
+  return items;
 }
 
 /** מעברי רוחב רכים (בתוך אותו קרש), כדי ששפת המסלול לא תהיה משוננת */

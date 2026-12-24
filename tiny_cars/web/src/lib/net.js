@@ -27,7 +27,7 @@ export async function newRace(kind, setup) {
 // סיבות שאין טעם לנסות שוב אחריהן
 const FINAL = { full: 'המרוץ מלא, אפשר עד 4', missing: 'המרוץ הזה כבר לא קיים', version: 'יש גרסה חדשה של המשחק. סגרו אותו ופתחו שוב', bad: 'לא הצלחנו להיכנס למרוץ' };
 
-/** on: { room, pos, link(מחובר?), wait(ממתינים שהמרוץ ייגמר), end(סיבה) } */
+/** on: { room, pos, use(יריב השתמש במתנה), link(מחובר?), wait(ממתינים שהמרוץ ייגמר), end(סיבה) } */
 export function connect(code, who, on) {
   let ws = null;
   let closed = false;
@@ -67,6 +67,7 @@ export function connect(code, who, on) {
       if (mine !== ws || closed) return;
       const m = JSON.parse(e.data);
       if (m.t === 'p') on.pos(m.id, m.p);
+      else if (m.t === 'use') on.use(m);
       else if (m.t === 'pong') {
         const trip = performance.now() - m.c;
         if (trip < best) {

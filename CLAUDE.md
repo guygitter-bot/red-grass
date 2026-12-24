@@ -262,7 +262,7 @@
 - התוכן ב-`web/src/data/`; שירים: רק טקסטים מסורתיים או בנחלת הכלל (בלי מילים של שירים מודרניים). תאריכי החג ב-`web/src/lib/dates.js` – להוסיף שנים.
 
 ### מכונית קטנה – משחק נסיעה (`tiny_cars/`)
-- תיאור: `tiny_cars/README.md`; עיצוב: `tiny_cars/DESIGN.md`. מכונית צעצוע על מסלול עץ, 5 עולמות לבחירה × 5 שלבים (Three.js, גרפיקה פוטוריאליסטית), גז / בלם / הגה, ומרוצים לעד 4 יחד. ההתקדמות ב-localStorage (`safeProgress`).
+- תיאור: `tiny_cars/README.md`; עיצוב: `tiny_cars/DESIGN.md`. מכונית צעצוע על מסלול עץ, 10 עולמות לבחירה × 5 שלבים (Three.js, גרפיקה פוטוריאליסטית), גז / בלם / הגה, הפתעות ומתנות על המסלול (`web/src/lib/items.js`), מרוצים לעד 4 יחד ואליפות. ההתקדמות ב-localStorage (`safeProgress`).
 - `tiny_cars/web` → https://mechonit-ktana.pages.dev · `tiny_cars/api` → Worker `tiny-cars-api` (Durable Object `Room` לכל מרוץ, WebSocket). עלייה: `tiny-cars.yml` אחרי מיזוג ל-main.
 - בדיקה: `cd tiny_cars/api && npm test` · `cd tiny_cars/web && npm test && npm run build` (נהג אוטומטי מוודא שכל שלב ניתן לסיום). אותם כללים: טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
 - בהשראת משחק קיים – סגנון בלבד: לא להעתיק שם, מכונית או מסכים שלו. תמונות חדשות עולות קרדיטים – רק באישור המשתמש.

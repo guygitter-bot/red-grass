@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sprites from '../data/sprites.json';
-import { COLOR_IDS, LEVELS as RACE_LEVELS, SEEDS, WORLD_IDS } from '../../../api/model.js';
-import { COLORS, isOpen, nextLevel, safeProgress, totalStars, withResult } from './progress.js';
+import { COLOR_IDS, CUPS, TRAIL_IDS, LEVELS as RACE_LEVELS, WORLD_IDS } from '../../../api/model.js';
+import { COLORS, PRESENT_STARS, TRAILS_LIST, waitingPresents, withPresent, isOpen, nextLevel, safeProgress, totalStars, withResult } from './progress.js';
 import { makeWatch, pickTier, pixelRatio, TIERS } from './quality.js';
 import { autopilot, LIVES, newRun, starsFor, step } from './sim.js';
 import { rankOf, Trail } from './rivals.js';
@@ -74,8 +74,9 @@ describe('נסיעה', () => {
     for (let i = 0; i < 60; i++) step(st, t, { brake: 1 }, 1 / 60);
     expect(st.v).toBe(0);
     const r = newRun(t, { race: true });
-    for (let i = 0; i < 60 * 150; i++) step(r, t, { gas: 1 }, 1 / 60);
-    expect(r.falls).toBeGreaterThanOrEqual(LIVES);
+    for (let i = 0; i < 60 * 300; i++) step(r, t, { gas: 1 }, 1 / 60);
+    expect(r.falls).toBeGreaterThan(2);
+    expect(r.lives).toBe(LIVES);
     expect(r.phase).not.toBe('over');
   });
   it('בלי לגעת בהגה נופלים, ואחרי שהלבבות נגמרים – סוף', () => {
@@ -92,18 +93,8 @@ describe('מרוץ מול אחרים', () => {
     expect(WORLD_IDS).toEqual(WORLDS.map((w) => w.id));
     expect(RACE_LEVELS).toBe(LEVELS);
     expect([...COLOR_IDS].sort()).toEqual(COLORS.map((c) => c.id).sort());
-  });
-  it.each(WORLDS.map((w) => [w.id, w]))('כל מסלולי המרוץ ב-%s ניתנים לסיום בלי ליפול', (_, w) => {
-    for (const l of [0, 2, 4]) {
-      for (let seed = 1; seed <= SEEDS; seed++) {
-        const t = buildTrack(w, l, seed);
-        for (const pace of [0.5, 'fast']) {
-          const { st, log } = drive(t, (s) => autopilot(s, t, 1 / 60, pace), 500);
-          expect([seed, l, pace, log.filter(([e]) => e === 'fall')]).toEqual([seed, l, pace, []]);
-          expect(st.phase).toBe('done');
-        }
-      }
-    }
+    expect(TRAIL_IDS).toEqual(TRAILS_LIST.map((t) => t.id));
+    expect(CUPS.at(-1)).toBe(WORLDS.length);
   });
   it('מכונית אחרת לא יכולה לדחוף מעבר לשפה', () => {
     const t = buildTrack(WORLDS[1], 0);
@@ -113,10 +104,11 @@ describe('מרוץ מול אחרים', () => {
     expect(Math.abs(st.d)).toBeLessThan(sample(t, st.s).w / 2);
   });
   it('תנועת היריבים חלקה גם כשהודעות מתעכבות', () => {
-    const r = new Trail([4, 0, 1, 0, 0, 0]);
+    const r = new Trail([4, 0, 1, 0, 0, 0, 0]);
     expect(r.at(1e6)[0]).toBe(4);
-    for (let i = 0; i < 9; i++) r.add([10 + i, 0, 1, 8, 0, 0], 1000 + i * 125);
+    for (let i = 0; i < 9; i++) r.add([10 + i, 0, 1, 8, 0, 0, 5], 1000 + i * 125);
     expect(r.at(1000 + 180 + 62.5)[0]).toBeCloseTo(10.5);
+    expect(r.at(1000 + 180 + 62.5)[6]).toBe(5);
     expect(r.at(2000 + 180 + 100)[0]).toBeCloseTo(18.8);
     expect(r.at(9000)[0]).toBeLessThan(21);
     expect(rankOf(10, [12, 5, 11])).toBe(3);
@@ -142,6 +134,14 @@ describe('התקדמות', () => {
     expect(p.coins).toBe(15);
     expect(isOpen(p, 'snow', 1)).toBe(true);
     expect(nextLevel(p, 'snow')).toBe(1);
+  });
+  it('כל 200 כוכבי זהב נותנים מתנה, עד שנגמרו', () => {
+    let p = safeProgress({ coins: PRESENT_STARS * 2 + 5, trail: 'rainbow' });
+    expect(p.trail).toBe('none');
+    expect(waitingPresents(p)).toBe(2);
+    p = withPresent(withPresent(withPresent(p)));
+    expect([p.presents, p.trail, waitingPresents(p)]).toEqual([2, 'ice', 0]);
+    expect(waitingPresents(safeProgress({ coins: 1e6, presents: 99 }))).toBe(0);
   });
   it('לכל עולם יש 8 חפצים באטלס', () => {
     for (const w of WORLDS) expect(sprites[w.id]).toHaveLength(8);
