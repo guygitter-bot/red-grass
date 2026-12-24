@@ -2,7 +2,7 @@
 const DELAY = 180; // אלפיות שנייה
 const AHEAD = 350; // כמה זמן מנחשים קדימה כשההודעה מתעכבת
 
-/** p = [s, d, y, v, side, נפל?] */
+/** p = [s, d, y, v, side, נפל?, השפעות] */
 export class Trail {
   constructor(first) {
     this.list = [{ t: -1e9, p: first }];
@@ -26,7 +26,7 @@ export class Trail {
     // קפיצה (חזרה אחרי נפילה) או הזינוק עצמו: בלי החלקה
     const far = Math.abs(b.p[0] - a.p[0]) > 8;
     const k = far || a.t < 0 ? (a.t < 0 ? 1 : 0) : Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
-    return a.p.map((v, j) => (j === 5 ? v : v + (b.p[j] - v) * k));
+    return a.p.map((v, j) => (j >= 5 ? v : v + (b.p[j] - v) * k));
   }
 }
 

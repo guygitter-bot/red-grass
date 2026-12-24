@@ -131,6 +131,38 @@ export function ballTexture(kind, color) {
         g.fillStyle = c;
         g.fillRect((i * w) / 6, 0, w / 6 + 1, h);
       });
+    } else if (kind === 'gumball') {
+      // סוכרייה מפוספסת בספירלה
+      for (let y = 0; y < h; y += 2) {
+        for (let i = 0; i < 8; i++) {
+          g.fillStyle = i % 2 ? '#ffffff' : i % 4 ? '#7ae0c3' : color;
+          g.fillRect((((i * w) / 8 + y * 1.1) % w) - 1, y, w / 8 + 2, 2);
+          g.fillRect((((i * w) / 8 + y * 1.1) % w) - 1 - w, y, w / 8 + 2, 2);
+        }
+      }
+    } else if (kind === 'planet') {
+      const bands = ['#ffb36b', '#e87a3e', '#ffd9a0', '#c95a3a', '#ffb98a', '#e8925a', '#fff0c9'];
+      for (let y = 0; y < h; y += 1) {
+        g.fillStyle = bands[Math.floor((y / h) * 13 + Math.sin(y * 0.21) * 0.5 + 7) % 7];
+        g.fillRect(0, y, w, 1);
+      }
+      g.fillStyle = '#b8402c';
+      g.beginPath();
+      g.ellipse(w * 0.3, h * 0.6, 34, 17, 0, 0, 7);
+      g.fill();
+      soften(g, w, h, 3);
+    } else if (kind === 'pearl') {
+      const s = g.createLinearGradient(0, 0, w, h);
+      ['#fff6f4', '#f3dfee', '#e3f1f6', '#fdf0e2', '#f6e2ee', '#fff6f4'].forEach((c, i) => s.addColorStop(i / 5, c));
+      g.fillStyle = s;
+      g.fillRect(0, 0, w, h);
+    } else if (kind === 'boulder') {
+      for (let i = 0; i < 700; i++) {
+        g.fillStyle = [`rgba(60,48,36,${r() * 0.3})`, `rgba(205,190,165,${r() * 0.35})`, `rgba(86,120,50,${r() * 0.35})`][Math.floor(r() * 3)];
+        g.beginPath();
+        g.ellipse(r() * w, r() * h, 3 + r() * 16, 2 + r() * 9, r() * 3, 0, 7);
+        g.fill();
+      }
     } else {
       for (let i = 0; i < 90; i++) {
         g.fillStyle = r() > 0.4 ? 'rgba(150,175,225,.22)' : 'rgba(255,255,255,.7)';

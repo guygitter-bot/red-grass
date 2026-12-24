@@ -3,16 +3,19 @@ import { useEffect, useRef } from 'react';
 import { isTouch } from './lib/quality.js';
 
 const KEYS = {
-  ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake',
+  ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
 
-/** onDrive({ dir: -1..1, gas: 0/1, brake: 0/1 }) בכל שינוי */
-export function Controls({ onDrive }) {
+/** רווח = שימוש במתנה (onUse).
+    onDrive({ dir: -1..1, gas: 0/1, brake: 0/1 }) בכל שינוי */
+export function Controls({ onDrive, onUse }) {
   const stick = useRef(null);
   const knob = useRef(null);
   const held = useRef({ keys: new Set(), x: 0, gas: 0, brake: 0, id: null });
   const send = useRef(null);
+  const use = useRef(null);
+  use.current = onUse;
   send.current = () => {
     const { keys, x, gas, brake } = held.current;
     const has = (k) => ([...keys].some((c) => KEYS[c] === k) ? 1 : 0);
@@ -24,6 +27,11 @@ export function Controls({ onDrive }) {
   useEffect(() => {
     const h = held.current;
     const down = (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) use.current?.();
+        return;
+      }
       if (!KEYS[e.code] || /INPUT|TEXTAREA/.test(e.target?.tagName || '')) return;
       e.preventDefault();
       h.keys.add(e.code);

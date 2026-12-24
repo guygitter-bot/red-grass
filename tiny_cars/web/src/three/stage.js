@@ -1,17 +1,25 @@
 // הבמה: סצנה, תאורה, מצלמה ולולאת המשחק. הפיזיקה עצמה ב-lib/sim.js.
 import * as THREE from 'three';
-import { autopilot, newRun, step } from '../lib/sim.js';
+import { hasFx, packFx } from '../lib/items.js';
+import { affect, autopilot, newRun, sizeOf, step, useGift } from '../lib/sim.js';
 import { ballOffset, buildTrack, place, sample } from '../lib/track.js';
 import { worldById } from '../lib/worlds.js';
 import sprites from '../data/sprites.json';
 import { allGood, makeWatch, mark, pixelRatio, stayLight } from '../lib/quality.js';
 import { Trail } from '../lib/rivals.js';
 import { loadCar, makeSkids, REST } from './car.js';
+import { bubbleMesh, flameMesh, itemsLayer } from './items.js';
 import { blobMesh, layout, ropeMesh, sceneryMesh } from './scenery.js';
 import { ballTexture, blobTexture, dappleTexture, finishTexture, loadTex, nameTexture, shrink } from './textures.js';
 import { trackGeometry, trackMaterial } from './trackMesh.js';
 
 const DT = 1 / 120;
+
+// צבעי השובל מאחורי המכונית (נפתחים מהמתנות במסך הבית)
+export const TRAILS = {
+  gold: ['#ffd43b', '#ffae00', '#fff3b0'], ice: ['#d0f4ff', '#74c0fc', '#ffffff'], lava: ['#ff3b1f', '#ff922b', '#ffe066'],
+  neon: ['#39ff8b', '#00e5ff', '#b5ff3a'], candy: ['#ff8ad4', '#ffffff', '#c77dff'], rainbow: ['#ff4d4d', '#ffb03b', '#ffe94d', '#51cf66', '#4dabf7', '#b06cff'],
+};
 
 function starGeometry() {
   const s = new THREE.Shape();
@@ -77,6 +85,48 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
   const skids = makeSkids();
   scene.add(car.root, skids.mesh);
   car.root.rotation.order = 'YXZ';
+  // מה שמתלבש על מכונית: גודל, בועה, להבות וגלגול
+  function dress(c, group) {
+    const bubble = bubbleMesh(0.95);
+    const flame = flameMesh();
+    bubble.visible = false;
+    flame.group.visible = false;
+    group.add(bubble);
+    c.root.add(flame.group);
+    let size = 1;
+    let roll = 0;
+    return {
+      get size() { return size; },
+      reset() {
+        size = 1;
+        roll = 0;
+      },
+      /** bits = ההשפעות הפעילות (packFx) */
+      draw(bits, dt) {
+        const want = sizeOf(hasFx(bits, 'giant'), hasFx(bits, 'tiny'));
+        size += (want - size) * Math.min(1, dt * 9);
+        c.root.scale.setScalar(size);
+        // הקליפה הופכת את המכונית: סיבוב שלם באוויר
+        roll = hasFx(bits, 'flip') ? Math.min(1, roll + dt / 1.05) : 0;
+        if (roll > 0 && roll < 1) {
+          c.root.position.y += Math.sin(Math.PI * roll) * 0.95 + (1 - Math.cos(roll * 6.283)) * 0.16 * size;
+          c.root.rotation.z += roll * 6.283;
+          c.root.rotation.y += roll * 6.283;
+        }
+        bubble.visible = c.root.visible && hasFx(bits, 'bubble');
+        if (bubble.visible) {
+          bubble.position.copy(c.root.position);
+          bubble.position.y += 0.34 * size;
+          bubble.scale.setScalar(0.95 * size * (1 + Math.sin(clock * 5) * 0.02));
+        }
+        flame.group.visible = hasFx(bits, 'turbo');
+        if (flame.group.visible) flame.flicker(clock);
+      },
+      dispose: () => flame.dispose(),
+    };
+  }
+  const outfit = dress(car, scene);
+  let trail = 'none';
   // צל מגע צמוד מתחת למכונית
   const under = new THREE.Mesh(
     new THREE.PlaneGeometry(1.0, 1.75).rotateX(-Math.PI / 2),
@@ -154,7 +204,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     gm.onBeforeCompile = (sh) => {
       sh.uniforms.dapple = { value: dapple };
       sh.uniforms.amt = { value: w.dapple };
-      sh.uniforms.gain = { value: w.id === 'garden' ? 1.7 : 1 };
+      sh.uniforms.gain = { value: w.gain ?? 1 };
       sh.uniforms.sc = { value: 1 / w.groundScale };
       sh.uniforms.fogCol = { value: new THREE.Color(w.fog) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
@@ -216,14 +266,30 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     group.add(blobs);
     const side = sceneryMesh(w, [...list, ...bl], tex.sp, { aa: tier.aa, fixed: bl.length });
     group.add(side);
+    const sizes = side.geometry.attributes.iSize;
+    const props = blocks.map((o, i) => ({ o, i: sizes.count - bl.length + i, w: bl[i].w, h: bl[i].h, off: false }));
     const rope = ropeMesh(list);
     if (rope) group.add(rope);
-    bl.forEach((o) => {
+    bl.forEach((o, i) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob, color: 0, transparent: true, opacity: 0.6, depthWrite: false }));
       m.position.set(o.x + 0.1, o.y + 0.012, o.z + 0.05);
       m.renderOrder = 2;
       group.add(m);
+      props[i].shade = m;
     });
+    /** מכשול שהועף נעלם (ובמסך הבית חוזר בסיבוב הבא) */
+    const sweep = (smashed) => {
+      for (const b of props) {
+        const off = smashed.has(b.o);
+        if (off === b.off) continue;
+        b.off = off;
+        b.shade.visible = !off;
+        sizes.setXY(b.i, off ? 0 : b.w, off ? 0 : b.h);
+        sizes.needsUpdate = true;
+      }
+    };
+    const items = itemsLayer(t);
+    group.add(items.group);
 
     // כדורים מתגלגלים
     const ballTex = ballTexture(w.ball.kind, w.ball.color);
@@ -248,7 +314,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
         sg.computeVertexNormals();
       }
       const ball = new THREE.Mesh(sg, new (tier.aa ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
-        map: ballTex, roughness: w.ball.kind === 'snowball' ? 0.95 : w.ball.kind === 'orange' ? 0.5 : 0.26,
+        map: ballTex, roughness: ['snowball', 'boulder', 'planet'].includes(w.ball.kind) ? 0.92 : w.ball.kind === 'orange' ? 0.5 : 0.26,
         envMapIntensity: 0.8, ...(tier.aa && w.ball.kind === 'tomato' ? { clearcoat: 0.7, clearcoatRoughness: 0.15 } : {}),
       }));
       ball.castShadow = true;
@@ -332,17 +398,28 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     motes.renderOrder = 5;
     group.add(motes);
     scene.add(group);
-    return { group, own, board, ground, side, blobs, balls, coins, coinAt, motes, popped: new Map() };
+    return { group, own, board, ground, side, blobs, balls, coins, coinAt, motes, items, sweep, popped: new Map() };
   }
 
   // קונפטי / רסיסים
-  const PN = 160;
+  const PN = 230;
   const bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.09), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), PN);
   bits.frustumCulled = false;
   const bit = Array.from({ length: PN }, () => ({ life: 0 }));
   const colors = ['#ff4d4d', '#ffd43b', '#4dabf7', '#51cf66', '#ff8ad4', '#ffffff'].map((c) => new THREE.Color(c));
   for (let i = 0; i < PN; i++) bits.setColorAt(i, colors[i % colors.length]);
   scene.add(bits);
+  const tone = {};
+  /** רסיס אחד של השובל */
+  function puff(name, x, y, z) {
+    const i = bit.findIndex((b) => b.life <= 0);
+    if (i < 0) return;
+    tone[name] ||= TRAILS[name].map((c) => new THREE.Color(c));
+    bits.setColorAt(i, tone[name][Math.floor(Math.random() * tone[name].length)]);
+    bits.instanceColor.needsUpdate = true;
+    Object.assign(bit[i], { life: 0.55 + Math.random() * 0.4, x: x + (Math.random() - 0.5) * 0.36, y, z, vx: (Math.random() - 0.5) * 0.7, vy: 1 + Math.random() * 1.3, vz: (Math.random() - 0.5) * 0.7, r: Math.random() * 6 });
+  }
+  let puffAt = 0;
   function burst(x, y, z, n, power) {
     let k = 0;
     for (const b of bit) {
@@ -368,6 +445,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
   function clearRivals() {
     for (const r of rivals) {
       scene.remove(r.group);
+      r.outfit.dispose();
       r.car.dispose();
       r.tag.material.map.dispose();
       r.tag.material.dispose();
@@ -379,7 +457,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
   /** מקום הזינוק: שתי שורות של שתיים */
   const grid = (slot) => ({ s: slot < 2 ? 4 : 2.2, d: slot % 2 ? 0.62 : -0.62 });
   async function addRivals(list) {
-    for (const { id, name, hex, slot } of list) {
+    for (const { id, name, hex, slot, trail: tail } of list) {
       const c = await loadCar({ rival: true });
       c.root.rotation.order = 'YXZ';
       c.setColor(hex);
@@ -391,17 +469,20 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       group.add(c.root, tag, shade);
       scene.add(group);
       const at = grid(slot);
-      rivals.push({ id, car: c, tag, under: shade, group, trail: new Trail([at.s, at.d, sample(track, at.s).y, 0, 0, 0]) });
+      rivals.push({ id, car: c, tag, under: shade, group, trail: new Trail([at.s, at.d, sample(track, at.s).y, 0, 0, 0, 0]), outfit: dress(c, group), tail });
       await breath();
     }
   }
   let push = 0;
+  let puffNow = false;
   function drawRivals(dt) {
     push = 0;
+    let ahead = 0;
     for (const r of rivals) {
-      const [s, d, y, v, side, crash] = r.trail.at(performance.now());
+      const [s, d, y, v, side, crash, bits = 0] = r.trail.at(performance.now());
       const away = s - st.s;
       r.now = s + (crash ? 0 : v * 0.18); // הציור מאחר קצת, אז הדירוג מסתכל קדימה
+      if (r.now > st.s) ahead += 1;
       // מי שממש מאחור עומד בין המצלמה לבינינו – לא מציירים אותו
       r.group.visible = away > -1.7 && away < 62;
       r.tag.visible = away > -0.7;
@@ -411,12 +492,19 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       r.car.root.position.set(at.x, Math.max(y, 0.25), at.z);
       r.car.root.rotation.set(Math.atan(p.slope), -p.h - Math.atan2(side, Math.max(5, v)) * 0.85, crash ? 1.6 : 0);
       r.car.turn(crash ? 0 : v * dt, 0);
-      r.tag.position.set(at.x, y + 1.02, at.z);
+      r.outfit.draw(bits, dt);
+      const { size } = r.outfit;
+      if (r.tail && r.tail !== 'none' && puffNow && v > 3 && !crash) puff(r.tail, at.x - Math.sin(p.h) * 0.7, y + 0.15, at.z + Math.cos(p.h) * 0.7);
+      r.under.scale.setScalar(size);
+      r.tag.position.set(at.x, y + 0.2 + 0.82 * size, at.z);
       r.under.visible = p.solid && !crash;
       r.under.position.set(at.x, p.y + 0.01, at.z);
       r.under.rotation.set(Math.atan(p.slope), -p.h, 0, 'YXZ');
-      if (!crash && st.phase === 'drive' && Math.abs(away) < 1.05 && Math.abs(d - st.d) < 0.6 && Math.abs(y - st.y) < 0.5) push += (st.d >= d ? 1 : -1) * 2.6;
+      if (!crash && st.phase === 'drive' && Math.abs(away) < 1.05 * Math.max(1, size) && Math.abs(d - st.d) < 0.3 * (size + outfit.size) && Math.abs(y - st.y) < 0.5) {
+        push += (st.d >= d ? 1 : -1) * 2.6 * (size / outfit.size); // גדול הודף קטן
+      }
     }
+    input.rank = rivals.length ? ahead / rivals.length : 0;
   }
 
   async function loadNow(mine, worldId, levelIndex, nextMode, race = null) {
@@ -444,6 +532,13 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     hemi.intensity = tex.env ? 1.1 : 2.6; // בלי השתקפויות צריך יותר אור כללי
     level = buildLevel(w, track, tex);
     if (race) await addRivals(race.rivals);
+    // טלפון לא מחזיק עשרה עולמות בזיכרון הגרפי: משחררים את כל מה שלא על המסך
+    for (const [id, job] of worldTex) {
+      if (id === w.id) continue;
+      worldTex.delete(id);
+      job.then((x) => Object.values(x).forEach((one) => one?.dispose())).catch(() => {});
+    }
+    outfit.reset();
     skids.clear();
     skids.add(0, -5, 0, 0, false);
     cam.ready = false;
@@ -483,6 +578,12 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
         cam.shake = 0.5;
         burst(p.x, st.y + 0.5, p.z, 22, 3);
       }
+      if (e === 'smash') {
+        cam.shake = 0.3;
+        burst(p.x, st.y + 0.5, p.z, 30, 4);
+      }
+      if (['chili', 'donut', 'bubble', 'magnet', 'gift', 'heart'].includes(e) && mode !== 'demo') burst(p.x, st.y + 0.6, p.z, 14, 2.2);
+      if (['lemon', 'zap', 'peel'].includes(e)) cam.shake = 0.35;
       if (e === 'land') cam.shake = Math.max(cam.shake, 0.16);
       if (e === 'finish') {
         for (const k of [-1.6, 1.6]) {
@@ -532,22 +633,30 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     } else if (running && !st.air) car.shell.position.y = REST + Math.sin(clock * 38) * 0.0022;
     car.turn(running && !crash ? st.v * dt : 0, -Math.max(-0.45, Math.min(0.45, st.side * 0.13)));
     car.root.visible = !(st.shield > 0 && Math.floor(st.shield * 9) % 2 && !crash);
+    outfit.draw(packFx(st.fx), dt);
+    const { size } = outfit;
+    puffAt -= dt;
+    puffNow = running && puffAt <= 0;
+    if (puffNow) puffAt = tier.motes < 0.5 ? 0.07 : 0.035;
+    if (puffNow && trail !== 'none' && mode !== 'demo' && !crash && st.v > 3) puff(trail, at.x - Math.sin(p.h) * 0.7, st.y + 0.15, at.z + Math.cos(p.h) * 0.7);
     if (running && !crash) skids.add(at.x - Math.sin(p.h) * 0.22, st.y, at.z + Math.cos(p.h) * 0.22, p.h - Math.atan2(-st.side, 9) * 0.6, !st.air && p.solid);
 
     under.visible = car.root.visible && p.solid && !crash;
     under.position.set(at.x, p.y + 0.01, at.z);
     under.rotation.set(Math.atan(p.slope), yaw, 0, 'YXZ');
+    under.scale.setScalar(size);
     under.material.opacity = 0.62 * Math.max(0, 1 - (st.y - p.y) * 0.9);
 
     // מצלמה: מאחור ומעט מלמעלה, זזה בעדינות אחרי המכונית
     const wide = camera.aspect > 1;
-    const back = sample(track, st.s - (wide ? 3.5 : 3.75));
+    const dist = (wide ? 3.5 : 3.75) + Math.max(0, size - 1) * 1.3;
+    const back = sample(track, st.s - dist);
     const ahead = sample(track, st.s + 4);
     const cp = place(back, st.d * 0.72);
     const lp = place(ahead, st.d * 0.55);
-    const backOff = Math.max(0, (wide ? 3.5 : 3.75) - st.s);
+    const backOff = Math.max(0, dist - st.s);
     const baseY = crash && st.how === 'fall' ? p.y : st.y * 0.6 + p.y * 0.4;
-    tmp.set(cp.x - Math.sin(back.h) * backOff, baseY + (wide ? 1.55 : 1.72), cp.z + Math.cos(back.h) * backOff);
+    tmp.set(cp.x - Math.sin(back.h) * backOff, baseY + (wide ? 1.55 : 1.72) + Math.max(0, size - 1) * 0.7, cp.z + Math.cos(back.h) * backOff);
     look.set(lp.x, baseY * 0.7 + ahead.y * 0.3 + 0.38, lp.z);
     if (!cam.ready) {
       cam.pos.copy(tmp);
@@ -585,7 +694,10 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     level.motes.material.uniforms.ph.value = renderer.domElement.height;
 
     drawRivals(dt);
+    level.items.draw(st, clock, dt);
+    level.sweep(st.smashed);
     for (const b of level.balls) {
+      b.g.visible = !st.smashed.has(b.o);
       const d = ballOffset(b.o, st.time);
       const q = place(b.p, d);
       b.g.position.set(q.x, b.p.y + b.o.r * (world.ball.kind === 'tomato' ? 0.96 : 1), q.z);
@@ -731,10 +843,30 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
     drive(d) {
       Object.assign(input, d);
     },
+    /** כפתור המתנה: מה שפועל עליי קורה מיד; מה שמכוון ליריבים מוחזר כדי לשלוח לשרת */
+    use() {
+      if (!running) return null;
+      const k = useGift(st);
+      if (!k) return null;
+      let s = Math.max(1, st.s - 1.7);
+      while (s > 1 && !sample(track, s).solid) s -= 0.5;
+      const { d } = st;
+      if (k === 'peel') st.traps.push({ s, d, from: Infinity }); // רואים את הקליפה שלנו, אבל לא מחליקים עליה
+      return { k, s, d };
+    },
+    /** יריב השתמש עלינו במשהו */
+    suffer(k, s, d) {
+      if (!st || st.crossed || mode !== 'race') return;
+      if (k === 'peel') st.traps.push({ s, d });
+      else if (st.phase === 'drive') affect(st, k);
+    },
+    setTrail(name) {
+      trail = TRAILS[name] ? name : 'none';
+    },
     setColor: (hex) => car.setColor(hex),
     speed: () => (running && st ? st.v : 0),
     // לבדיקות בלבד
-    _debug: { draw, get st() { return st; }, get track() { return track; }, auto: (dt, pace) => { const a = autopilot(st, track, dt, pace); Object.assign(input, a, { move: a.move / Math.max(1, Math.round(dt / DT)) }); }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, down, px: [canvas.width, canvas.height] }), lose: () => renderer.forceContextLoss() },
+    _debug: { draw, affect: (k) => affect(st, k), get st() { return st; }, get track() { return track; }, auto: (dt, pace) => { const a = autopilot(st, track, dt, pace); Object.assign(input, a, { move: a.move / Math.max(1, Math.round(dt / DT)) }); }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, down, px: [canvas.width, canvas.height] }), lose: () => renderer.forceContextLoss() },
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
@@ -742,6 +874,7 @@ export async function createStage(canvas, { tier, onEvent, onState, onStep, onFa
       canvas.removeEventListener('webglcontextlost', onLost);
       document.removeEventListener('visibilitychange', onShow);
       clearRivals();
+      outfit.dispose();
       clearLevel();
       worldTex.forEach((j) => j.then((t) => Object.values(t).forEach((x) => x?.dispose())).catch(() => {}));
       car.dispose();

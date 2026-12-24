@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { Lobby, newCode, originAllowed, Room } from './worker.js';
-import { AFTER_FIRST_MS, AUTO_MS, COUNT_MS, LOAD_MS } from './room.js';
-import { cleanName, CODE_RE, NICKS, VERSION } from './model.js';
+import { AFTER_FIRST_MS, AUTO_MS, BACK_MS, COUNT_MS, LOAD_MS, NEXT_MS } from './room.js';
+import { cleanName, CODE_RE, NICKS, standings, VERSION, WORLD_IDS } from './model.js';
 
 // Durable Object מדומה: זיכרון, שעון וחיבורים שאוספים את מה שנשלח אליהם
 function fakeState() {
@@ -68,8 +68,8 @@ test('מרוץ חברים: הצטרפות, צבעים שונים, התחלה ר�
   await toRace(g, [a, b]);
   assert.equal(b.room.phase, 'race');
   assert.equal(b.room.startAt, g.env.time);
-  await g.say(a, { t: 'p', p: [50, 0.1, 1, 9, 0, 0] });
-  assert.deepEqual(b.got.at(-1), { t: 'p', id: 'player-1', p: [50, 0.1, 1, 9, 0, 0] });
+  await g.say(a, { t: 'p', p: [50, 0.1, 1, 9, 0, 0, 3] });
+  assert.deepEqual(b.got.at(-1), { t: 'p', id: 'player-1', p: [50, 0.1, 1, 9, 0, 0, 3] });
   await g.say(a, { t: 'fin', ms: 100 });
   assert.equal(a.room.players[0].ms, 0); // מוקדם מדי
   await g.wait(60000);
@@ -178,4 +178,108 @@ test('השרת: אתר זר נחסם, קודים תקינים, ומרוץ מהי
   const code = (await one.json()).code;
   assert.equal((await two.json()).code, code);
   assert.notEqual((await (await post('/create', site)).json()).code, code);
+});
+
+/** מרוץ שלם; order = מי מסיים, לפי הסדר, ו-coins כמה כוכבים לכל אחד */
+async function raceOnce(g, socks, coins = []) {
+  await toRace(g, socks);
+  await g.wait(40000);
+  for (let i = 0; i < socks.length; i++) {
+    await g.wait(1000);
+    await g.say(socks[i], { t: 'fin', ms: 41000 + i * 1000, coins: coins[i] || 0 });
+  }
+}
+const by = (w, n) => w.room.players.find((p) => p.id === `player-${n}`);
+
+test('אליפות שלמה: 10 עולמות שונים, ניצחונות נספרים, ומי שהתנתק חוזר עם הניצחונות שלו', async () => {
+  const g = await setup();
+  const a = await g.join(1);
+  let b = await g.join(2);
+  const c = await g.join(3);
+  await g.say(b, { t: 'set', cup: 10 });
+  assert.equal(a.room.cup, 0); // רק מי שפתח
+  await g.say(a, { t: 'set', cup: 10 });
+  await g.say(a, { t: 'start' });
+  assert.equal(new Set(a.room.order).size, WORLD_IDS.length);
+  assert.equal(a.room.order[0], 'snow');
+  const seen = [];
+  for (let round = 0; round < 10; round++) {
+    assert.equal(a.room.round, round);
+    seen.push(a.room.world);
+    if (round === 2) {
+      // הרשת של 2 נפלה בין המרוצים: המרוץ מתחיל בלעדיו, והוא לא מעכב
+      await raceOnce(g, [a, c], [5, 5]);
+      assert.equal(by(a, 2).wins, 1);
+      b = await g.join(2);
+      assert.equal(by(b, 2).wins, 1);
+      assert.equal((await g.join(4)).got[0].why, 'soon');
+    } else await raceOnce(g, round % 2 ? [b, a, c] : [a, b, c], [10, 3, 1]);
+    assert.equal(a.room.phase, 'result');
+    if (round === 1) {
+      b.close();
+      await g.room.webSocketClose(b);
+    }
+    if (round === 9) break;
+    if (round === 1) await g.wait(NEXT_MS); // לא כולם לחצו: מתחילים לבד
+    else {
+      await g.say(a, { t: 'again' });
+      assert.equal(a.room.phase, 'result');
+      assert.equal(by(c, 1).next, true);
+      await g.say(b, { t: 'again' });
+      await g.say(c, { t: 'again' });
+    }
+    assert.equal(a.room.phase, 'loading');
+  }
+  assert.deepEqual([...seen].sort(), [...WORLD_IDS].sort());
+  assert.equal(a.room.over, true);
+  assert.deepEqual([1, 2, 3].map((n) => by(a, n).wins), [5, 5, 0]);
+  // שוויון בניצחונות: הכוכבים קובעים
+  assert.ok(by(a, 2).stars > by(a, 1).stars - 1);
+  assert.equal(standings(a.room.players)[0].id, by(a, 2).stars > by(a, 1).stars ? 'player-2' : 'player-1');
+  await g.say(b, { t: 'again' });
+  assert.equal(a.room.phase, 'lobby');
+  assert.equal(a.room.cup, 10);
+  await g.say(a, { t: 'start' });
+  assert.equal(by(a, 1).wins, 0);
+});
+
+test('אליפות שנשאר בה רק אחד נגמרת', async () => {
+  const g = await setup();
+  const a = await g.join(1);
+  const b = await g.join(2);
+  await g.say(a, { t: 'set', cup: 4 });
+  await g.say(a, { t: 'start' });
+  await raceOnce(g, [a, b]);
+  await g.say(b, { t: 'bye' });
+  await g.say(a, { t: 'again' });
+  assert.equal(a.room.phase, 'result');
+  await g.wait(NEXT_MS);
+  assert.equal(a.room.over, false); // אולי הרשת שלו נפלה: מחכים עוד קצת
+  await g.wait(BACK_MS);
+  assert.equal(a.room.over, true);
+  assert.equal(by(a, 1).wins, 1);
+});
+
+test('מתנות על יריבים: ברק רק על מי שלפניי, קליפה לכולם, ולא יותר מדי מהר', async () => {
+  const g = await setup();
+  const w = [await g.join(1), await g.join(2), await g.join(3)];
+  await g.say(w[0], { t: 'start' });
+  await toRace(g, w);
+  const at = (i, s) => g.say(w[i], { t: 'p', p: [s, 0, 1, 9, 0, 0, 0] });
+  await at(0, 50);
+  await at(1, 30);
+  await at(2, 20);
+  await g.wait(1000);
+  await g.say(w[1], { t: 'use', k: 'zap', s: 30, d: 0 });
+  assert.deepEqual(w[0].got.at(-1).to, ['player-1']);
+  await g.say(w[1], { t: 'use', k: 'ink', s: 30, d: 0 });
+  assert.equal(w[0].got.at(-1).k, 'zap');
+  await g.say(w[0], { t: 'use', k: 'ink' });
+  assert.deepEqual(w[1].got.at(-1).to, ['player-2', 'player-3']);
+  await g.say(w[2], { t: 'use', k: 'peel', s: 18, d: 9 });
+  assert.deepEqual(w[1].got.at(-1), { t: 'use', id: 'player-3', k: 'peel', to: ['player-1', 'player-2'], s: 18, d: 3 });
+  await g.wait(1000);
+  const n = w[0].got.length;
+  await g.say(w[2], { t: 'use', k: 'donut' });
+  assert.equal(w[0].got.length, n);
 });

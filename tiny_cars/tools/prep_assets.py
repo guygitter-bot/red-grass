@@ -1,5 +1,5 @@
 """הכנת נכסים לאפליקציה: מקטין, ממיר ל-WebP, ומחלץ מכל דף ספרייטים את 8 החפצים לאטלס מסודר.
-שימוש: python3 prep_assets.py <תיקיית מקור> <web/public/assets>
+שימוש: python3 prep_assets.py <תיקיית מקור> <web/public/assets> <עולם> [עולם...]   (רק העולמות שצוינו; השאר נשארים כמו שהם)
 קלט: bg_<עולם>.jpg, sp_<עולם>.png (רשת 4×2 עם שקיפות), g_<עולם>.jpg, wood.jpg
 פלט גם: ../../src/data/sprites.json – לכל חפץ: מיקום באטלס (u,v,w,h) ויחס רוחב/גובה."""
 import json, os, sys
@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 src, out = sys.argv[1], sys.argv[2]
-WORLDS = ['garden', 'kitchen', 'kids', 'beach', 'snow']
+WORLDS = sys.argv[3:]
 CELL = 384  # תא באטלס (הסט הגבוה תופס CELL×2)
 
 
@@ -59,7 +59,8 @@ def bleed(im):
     return Image.fromarray(np.dstack([np.clip(col, 0, 255), a[..., 3]]).astype('uint8'), 'RGBA')
 
 
-sprites = {}
+dst = os.path.join(out, '../../src/data/sprites.json')
+sprites = json.load(open(dst)) if os.path.exists(dst) else {}
 for w in WORLDS:
     Image.open(f'{src}/bg_{w}.jpg').convert('RGB').resize((2048, 878), Image.LANCZOS).save(f'{out}/bg_{w}.webp', quality=80)
     g = seamless(flatten(Image.open(f'{src}/g_{w}.jpg').convert('RGB'))) if w != 'kitchen' else Image.open(f'{src}/g_{w}.jpg').convert('RGB')
@@ -99,7 +100,7 @@ for w in WORLDS:
                           'h': round(cr.height / H_, 5), 'ar': round(cr.width / cr.height, 4)})
     bleed(atlas).save(f'{out}/sp_{w}.webp', quality=84, exact=True, alpha_quality=90)
     sprites[w] = items
-seamless(Image.open(f'{src}/wood.jpg')).resize((768, 768), Image.LANCZOS).save(f'{out}/wood.webp', quality=82)
-dst = os.path.join(out, '../../src/data/sprites.json')
+if os.path.exists(f'{src}/wood.jpg'):
+    seamless(Image.open(f'{src}/wood.jpg')).resize((768, 768), Image.LANCZOS).save(f'{out}/wood.webp', quality=82)
 os.makedirs(os.path.dirname(dst), exist_ok=True)
 json.dump(sprites, open(dst, 'w'), indent=1)

@@ -14,6 +14,25 @@ export const COLORS = [
   { id: 'black', name: 'שחור', hex: '#33363d', need: 40 },
 ];
 
+// שובלים מאחורי המכונית: כל PRESENT_STARS כוכבי זהב שנאספו נותנים מתנה, והמתנות נפתחות לפי הסדר
+export const PRESENT_STARS = 200;
+export const TRAILS_LIST = [
+  { id: 'none', name: 'בלי', look: 'transparent' },
+  { id: 'gold', name: 'שובל זהב', look: '#ffc21f' },
+  { id: 'ice', name: 'שובל קרח', look: '#9be0ff' },
+  { id: 'lava', name: 'שובל לבה', look: 'linear-gradient(90deg, #ff3b1f, #ffb02e)' },
+  { id: 'neon', name: 'שובל ניאון', look: 'linear-gradient(90deg, #39ff8b, #00e5ff)' },
+  { id: 'candy', name: 'שובל ממתק', look: 'linear-gradient(90deg, #ff8ad4, #fff, #c77dff)' },
+  { id: 'rainbow', name: 'שובל קשת', look: 'linear-gradient(90deg, #ff4d4d, #ffe94d, #51cf66, #4dabf7, #b06cff)' },
+];
+/** כמה מתנות עוד לא נפתחו בכלל, וכמה מהן מחכות עכשיו */
+export const presentsLeft = (p) => TRAILS_LIST.length - 1 - p.presents;
+export const waitingPresents = (p) => Math.max(0, Math.min(presentsLeft(p), Math.floor(p.coins / PRESENT_STARS) - p.presents));
+export function withPresent(p) {
+  if (!waitingPresents(p)) return p;
+  return { ...p, presents: p.presents + 1, trail: TRAILS_LIST[p.presents + 1].id };
+}
+
 export function safeProgress(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
   const stars = {};
@@ -24,8 +43,13 @@ export function safeProgress(raw) {
     const times = Array.isArray(p.best?.[w.id]) ? p.best[w.id] : [];
     best[w.id] = Array.from({ length: LEVELS }, (_, i) => Math.max(0, Number(times[i]) || 0));
   }
+  const presents = Math.max(0, Math.min(TRAILS_LIST.length - 1, Math.floor(Number(p.presents) || 0)));
+  const has = TRAILS_LIST.findIndex((t) => t.id === p.trail);
   return {
     stars,
+    presents,
+    trail: has > 0 && has <= presents ? p.trail : 'none',
+    cups: Math.max(0, Math.floor(Number(p.cups) || 0)), // אליפויות שניצחתי בהן
     best,
     coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
     world: WORLDS.some((w) => w.id === p.world) ? p.world : WORLDS[0].id,
