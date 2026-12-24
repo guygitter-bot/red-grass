@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sprites from '../data/sprites.json';
 import { isOpen, nextLevel, safeProgress, totalStars, withResult } from './progress.js';
+import { makeWatch, pickTier, pixelRatio, TIERS } from './quality.js';
 import { autopilot, newRun, starsFor, step } from './sim.js';
 import { buildTrack, sample, STEP } from './track.js';
 import { LEVELS, WORLDS } from './worlds.js';
@@ -82,5 +83,32 @@ describe('התקדמות', () => {
   });
   it('לכל עולם יש 8 חפצים באטלס', () => {
     for (const w of WORLDS) expect(sprites[w.id]).toHaveLength(8);
+  });
+});
+
+describe('איכות לפי המכשיר', () => {
+  it('טלפון מתחיל קל, ואחרי קריסה – הכי קל', () => {
+    expect(pickTier({ touch: true, crashed: false })).toBe(1);
+    expect(pickTier({ touch: false, crashed: false })).toBe(2);
+    expect(pickTier({ touch: false, crashed: true })).toBe(0);
+    expect(TIERS[0].demo || TIERS[1].demo).toBe(false);
+  });
+  it('מסך גדול של טלפון מתקפל לא עובר את תקרת הנקודות', () => {
+    for (const t of TIERS) {
+      for (const [w, h] of [[755, 950], [412, 915], [1920, 1080]]) {
+        const r = pixelRatio(t, w, h, 3);
+        expect(w * h * r * r).toBeLessThanOrEqual(t.px * 1.01);
+      }
+    }
+  });
+  it('מכשיר איטי מאוד מוריד איכות מהר, ואם לא עוזר – עוצר', () => {
+    const m = makeWatch(3);
+    const said = [];
+    for (let i = 0; i < 40; i++) said.push(m.add(0.6));
+    expect(said.filter((x) => x === 'down')).toHaveLength(3);
+    expect(said.indexOf('down')).toBeLessThan(4);
+    expect(said).toContain('stop');
+    const ok = makeWatch(3);
+    for (let i = 0; i < 300; i++) expect(ok.add(1 / 60)).toBe(null);
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COLORS, isOpen, load, nextLevel, save, totalStars, withResult } from './lib/progress.js';
+import { isTouch, lastRun, pickTier, STEPS, TIERS } from './lib/quality.js';
 import { LIVES, starsFor } from './lib/sim.js';
 import { play, setEngine, setSound, suspend, unlock } from './lib/sound.js';
 import { LEVELS, WORLDS, worldById } from './lib/worlds.js';
@@ -13,6 +14,10 @@ export default function App() {
   const bar = useRef(null);
   const [saved, setSaved] = useState(load);
   const [ready, setReady] = useState(false);
+  // null עד שבדקנו אם הפעם הקודמת קרסה
+  const [health, setHealth] = useState(null);
+  const [stepName, setStepName] = useState('start');
+  const making = useRef(null);
   const [failed, setFailed] = useState('');
   const [screen, setScreen] = useState('home'); // home | play | paused | over | done
   const [level, setLevel] = useState(() => nextLevel(saved, saved.world));
@@ -33,10 +38,14 @@ export default function App() {
     });
   }, []);
 
-  // הבמה נטענת בנפרד (Three.js כבד), פעם אחת
   useEffect(() => {
-    let dead = false;
-    let made = null;
+    lastRun().then(setHealth);
+  }, []);
+  const tier = health && TIERS[pickTier({ touch: isTouch(), crashed: health.crashed })];
+
+  // הבמה (Three.js כבד) נטענת פעם אחת: במחשב מיד, ובטלפון רק כשלוחצים "יוצאים לדרך"
+  const makeStage = useCallback(() => {
+    making.current ||= (async () => {
     const onEvent = (e, st, track) => {
       play(e);
       if (['coin', 'hit', 'fall'].includes(e)) {
@@ -62,28 +71,33 @@ export default function App() {
       if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, st.s / track.finish)})`;
       setEngine(live.current.screen === 'play' && st.phase === 'drive' ? stage.current?.speed() ?? 0 : 0);
     };
-    (async () => {
+      const onFail = (why) => {
+        suspend();
+        setFailed(`המשחק היה כבד מדי למכשיר (${STEPS[why]}). בפעם הבאה הוא ייפתח במצב קל יותר`);
+      };
       try {
         const { createStage } = await import('./three/stage.js');
         await document.fonts?.load?.('900 40px Rubik', 'סיום').catch(() => {});
-        made = await createStage(canvas.current, { onEvent, onState });
-        if (dead) {
-          made.dispose();
-          return;
-        }
+        const made = await createStage(canvas.current, { tier, onEvent, onState, onFail, onStep: setStepName });
         stage.current = made;
         window.__stage = made;
         setReady(true);
+        return true;
       } catch (err) {
         console.error(err);
-        if (!dead) setFailed(/webgl/i.test(String(err)) ? 'הדפדפן הזה לא מצליח להציג גרפיקה תלת־ממדית' : 'המשחק לא נטען. בדקו את החיבור לאינטרנט ונסו שוב');
+        setFailed(/webgl/i.test(String(err)) ? 'הדפדפן הזה לא מצליח להציג גרפיקה תלת־ממדית' : 'המשחק לא נטען. בדקו את החיבור לאינטרנט ונסו שוב');
+        return false;
       }
     })();
-    return () => {
-      dead = true;
-      made?.dispose();
-      stage.current = null;
-    };
+    return making.current;
+  }, [tier]);
+  useEffect(() => {
+    if (tier?.demo) makeStage();
+  }, [tier, makeStage]);
+  useEffect(() => () => {
+    making.current = null;
+    stage.current?.dispose();
+    stage.current = null;
   }, []);
 
   useEffect(() => {
@@ -93,9 +107,13 @@ export default function App() {
     setSound(saved.sound);
   }, [saved.sound]);
 
-  // במסך הבית: המכונית נוסעת לבד בעולם שנבחר
+  // במסך הבית במחשב: המכונית נוסעת לבד בעולם שנבחר. בטלפון – תמונה, בלי לצייר כלום
   useEffect(() => {
     if (!ready || screen !== 'home') return undefined;
+    if (!tier.demo) {
+      stage.current.rest();
+      return undefined;
+    }
     let dead = false;
     setBusy(true);
     stage.current.load(saved.world, 1, 'demo')
@@ -119,6 +137,7 @@ export default function App() {
     setBusy(true);
     setScreen('play');
     setCount(null);
+    if (!await makeStage()) return;
     try {
       const ok = await stage.current.load(p.world, l, 'play');
       if (!ok) return;
@@ -128,7 +147,7 @@ export default function App() {
     } catch {
       setFailed('השלב לא נטען. בדקו את החיבור לאינטרנט ונסו שוב');
     }
-  }, []);
+  }, [makeStage]);
 
   useEffect(() => {
     if (count === null || screen !== 'play') return undefined;
@@ -234,13 +253,14 @@ export default function App() {
     setLevel(nextLevel(saved, id));
   };
   const stars = totalStars(saved);
+  const still = screen === 'home' && !tier?.demo;
 
   return (
     <div className="app" style={{ '--accent': world.accent }} data-screen={screen}>
       <canvas ref={canvas} className="stage" aria-label="המשחק" />
-      {(busy || !ready) && !failed && (
-        <div className="cover" style={{ backgroundImage: `url(${base}assets/bg_${world.id}.webp)` }}>
-          <div className="loading" role="status"><i />מכינים את המסלול</div>
+      {(still || busy || !ready) && !failed && (
+        <div className="cover" style={{ backgroundImage: `url(${base}assets/still_${world.id}.webp)` }}>
+          {!still && <div className="loading" role="status"><i />{STEPS[stepName]}</div>}
         </div>
       )}
       {failed && (
@@ -277,6 +297,7 @@ export default function App() {
             </div>
           )}
           <section className="dock">
+            {health?.crashed && <p className="note">מצב קל{health.step && `: בפעם הקודמת המשחק נעצר בשלב „${STEPS[health.step]}”`}</p>}
             <div className="worlds" role="radiogroup" aria-label="בחירת עולם">
               {WORLDS.map((w) => {
                 const got = saved.stars[w.id].reduce((a, b) => a + b, 0);
@@ -287,7 +308,7 @@ export default function App() {
                     ref={on ? (el) => { el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } : undefined}
                     onClick={() => chooseWorld(w.id)}
                   >
-                    <img src={`${base}assets/bg_${w.id}.webp`} alt="" draggable="false" />
+                    <img src={`${base}assets/th_${w.id}.webp`} alt="" draggable="false" />
                     <b>{w.name}</b>
                     <span><Star on />{got}/{LEVELS * 3}</span>
                   </button>
@@ -305,7 +326,7 @@ export default function App() {
                 );
               })}
             </div>
-            <button type="button" className="key go big" disabled={!ready} onClick={() => startLevel(level)}>יוצאים לדרך</button>
+            <button type="button" className="key go big" disabled={!tier || (tier.demo && !ready)} onClick={() => startLevel(level)}>יוצאים לדרך</button>
           </section>
         </main>
       )}
