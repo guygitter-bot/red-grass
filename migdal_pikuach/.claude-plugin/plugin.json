@@ -1,0 +1,7 @@
+{
+  "name": "migdal-pikuach",
+  "version": "1.0.0",
+  "description": "מגדל פיקוח: פאנל צד בעברית שמראה את כל השיחות שלך ב-Claude, מי מחכה לך, מה כל אחת עושה וכמה זה עולה",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

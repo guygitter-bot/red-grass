@@ -410,6 +410,10 @@
 - **ניהול בסיסמה** שנקבעת בכניסה הראשונה, נבדקת בשרת (נעילה אחרי 6 טעויות). המבנה כפול ב-`api/model.js` וב-`web/src/lib/model.js` (זהים, בדיקה מוודאת); שדה חדש – ברירת מחדל ב-`safeDeal` / `safeCoupon`.
 - **רק מה שגלוי** באתרים אחרים – בלי להעתיק קוד, טקסטים, עיצוב, שם או לוגו. בלי דילים / מחירים מומצאים באתר האמיתי. קישור שותפים – של המשתמש בלבד (שדה `affiliate`).
 
+### מגדל פיקוח – פאנל לכל השיחות (`migdal_pikuach/`)
+- תיאור: `migdal_pikuach/README.md`. Mod ל-Claude Code (לא אתר, בלי עלייה לאוויר): פאנל עם כל השיחות, מי מחכה, ועלות. מותקן דרך שמירה לחשבון (`SavePlugin`); אחרי שינוי – לשמור שוב.
+- בדיקה: `claude plugin validate migdal_pikuach` · `claude plugin test migdal_pikuach`. לא להציג נתון מומצא: לא ידוע = "—". לא לעקוף את הסימון "הודעה משיחה אחרת".
+
 ### טוטו (`toto_predictor/`)
 - תיאור: `toto_predictor/README.md`. רץ בהפעלה ידנית (`toto-weekly.yml`), האתר ב-GitHub Pages (`pages-deploy.yml`).
 
