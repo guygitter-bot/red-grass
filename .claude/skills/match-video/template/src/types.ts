@@ -14,7 +14,21 @@ export type MatchEvent = {min: number; side: Side; kind: 'goal' | 'yellow' | 're
 export type StatRow = {label: string; home: number; away: number; unit?: string};
 export type TableRow = {pos: number; team: string; played?: number; pts: number; focus?: boolean; photo?: string | null}; // photo: תמונה עגולה קטנה (מאמן / שחקן)
 
-type Base = {from: number; dur: number; chapter: string; bg: string | null; dim?: number};
+// אפקט על סצנה (parts/fx.tsx). start / end – פריימים בתוך הסצנה; build.py מחשב אותם מ-at / until (מספר הכתובית)
+export type Fx = {
+  kind: 'slam' | 'circle' | 'cross' | 'arrow' | 'rewind';
+  start: number;
+  end?: number | null;
+  text?: string; // slam
+  x?: number; // 0–1 על המסך
+  y?: number;
+  r?: number; // circle / cross: חלק מהצלע הקצרה
+  fromX?: number; // arrow: מאיפה יוצא החץ
+  fromY?: number;
+  color?: string;
+};
+
+type Base = {fx?: Fx[]; from: number; dur: number; chapter: string; bg: string | null; dim?: number};
 
 export type Scene = Base &
   (

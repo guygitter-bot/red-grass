@@ -4,6 +4,7 @@ import {AbsoluteFill, Audio, Sequence, staticFile, delayRender, continueRender} 
 import {DATA} from './theme';
 import type {Scene} from './types';
 import {Pitch, PhotoBg, ChapterRail, ScoreBug, Captions, Brand} from './parts/frame';
+import {FxLayer} from './parts/fx';
 import {Opener, Scoreline, Timeline, Stats} from './scenes/match';
 import {Player, Moment, Quote, Hook} from './scenes/people';
 import {Table, Takeaways, Next} from './scenes/wrap';
@@ -49,6 +50,7 @@ const SceneHost: React.FC<{s: Scene}> = ({s}) => {
       {/* תמונת רקע כללית לסצנה (ברגע מפתח התמונה היא חלק מהסצנה עצמה) */}
       {s.bg && s.type !== 'moment' && s.type !== 'hook' ? <PhotoBg src={s.bg} f={f} dur={s.dur} dim={s.dim ?? 0.62} /> : null}
       <Comp s={s} f={f} dur={s.dur} />
+      <FxLayer list={s.fx} f={f} dur={s.dur} />
     </>
   );
 };
