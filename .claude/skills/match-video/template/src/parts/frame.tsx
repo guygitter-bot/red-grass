@@ -1,8 +1,9 @@
 // מה שנשאר על המסך לאורך כל הסרטון: רקע מגרש, פס פרקים, פס תוצאה, כתוביות וחתימה.
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
-import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, BG, TEAM_COLOR, LINE, iso, rgba} from '../theme';
+import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, BG, TEAM_COLOR, LINE, iso, rgba, SKIN} from '../theme';
 import {enter, leave, progress} from '../anim';
+import {Layer, Scrim, SkinPhoto, wash, panel} from '../skins/skin';
 import {Crest} from './basics';
 
 // רקע: קווי מגרש דהויים שזזים לאט + זוהר בצבע הקבוצה
@@ -11,6 +12,7 @@ export const Pitch: React.FC = () => {
   const drift = Math.sin(f / 240) * 30;
   const pulse = 0.22 + 0.06 * Math.sin(f / 50);
   const s = 'rgba(255,255,255,0.055)';
+  if (SKIN) return <AbsoluteFill style={{background: BG}}><Layer at="back" /><Layer at="over" /></AbsoluteFill>;
   return (
     <AbsoluteFill style={{background: BG}}>
       <AbsoluteFill style={{background: `radial-gradient(ellipse 60% 55% at 50% 45%, ${rgba(ACCENT, pulse)}, transparent 70%)`}} />
@@ -46,17 +48,20 @@ export const Pitch: React.FC = () => {
 
 // תמונת רקע של סצנה: מוחשכת, זום איטי, נכנסת ויוצאת בעדינות
 // instant = מלאה כבר בפריים הראשון (בהוק)
-export const PhotoBg: React.FC<{src: string; f: number; dur: number; dim?: number; instant?: boolean}> = ({src, f, dur, dim = 0.6, instant}) => {
+export const PhotoBg: React.FC<{src: string; f: number; dur: number; dim?: number; instant?: boolean}> = ({src, f, dur, dim: dim0 = 0.6, instant}) => {
+  const dim = wash(dim0);
   const k = Math.min(instant ? 1 : enter(f, 0, 18), leave(f, dur, 12));
   const z = 1.04 + 0.07 * progress(f, dur);
   return (
     <AbsoluteFill style={{opacity: k, overflow: 'hidden'}}>
-      <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`, filter: 'blur(1px) saturate(1.05)'}} />
+      {SKIN ? <SkinPhoto src={src} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`}} /> : <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`, filter: 'blur(1px) saturate(1.05)'}} />}
       <AbsoluteFill
         style={{
-          background: `linear-gradient(180deg, rgba(7,9,13,${dim + 0.15}) 0%, rgba(7,9,13,${dim}) 40%, rgba(7,9,13,${Math.min(0.95, dim + 0.3)}) 100%)`,
+          background: `linear-gradient(180deg, ${rgba(BG, dim + 0.15)} 0%, ${rgba(BG, dim)} 40%, ${rgba(BG, Math.min(0.95, dim + 0.3))} 100%)`,
         }}
       />
+      <Scrim />
+      <Layer at="over" />
     </AbsoluteFill>
   );
 };
@@ -129,7 +134,7 @@ export const ScoreBug: React.FC = () => {
         gap: 16,
         padding: '10px 22px',
         borderRadius: 14,
-        background: 'rgba(10,13,19,0.78)',
+        background: panel('rgba(10,13,19,0.78)'),
         border: `1px solid ${LINE}`,
       }}
     >
@@ -155,7 +160,7 @@ export const Captions: React.FC = () => {
           maxWidth: V ? 980 : 1560,
           padding: '12px 30px',
           borderRadius: 14,
-          background: 'rgba(5,7,10,0.62)',
+          background: panel('rgba(5,7,10,0.62)'),
           fontFamily: FONT,
           fontSize: V ? 54 : 50,
           fontWeight: 700,
@@ -164,7 +169,7 @@ export const Captions: React.FC = () => {
           direction: DIR,
           unicodeBidi: 'plaintext',
           lineHeight: 1.25,
-          textShadow: '0 2px 8px rgba(0,0,0,.8)',
+          textShadow: SKIN ? 'none' : '0 2px 8px rgba(0,0,0,.8)',
         }}
       >
         {iso(s.text)}

@@ -1,8 +1,9 @@
 // אבני בניין ושכבות קבועות: רקע, תמונה עם תנועת מצלמה, גרעין, תגית, חותמת מקום/שעה, פס פרקים, כתוביות, חתימה.
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
-import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, BG, LINE, iso, rgba, sz} from '../theme';
+import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, BG, LINE, iso, rgba, sz, SKIN} from '../theme';
 import {enter, leave, progress} from '../anim';
+import {Layer, Scrim, SkinPhoto, wash, ON_ACCENT, panel, skinText, words} from '../skins/skin';
 import type {Move, Tone} from '../types';
 
 type TxtProps = {size: number; weight?: number; color?: string; children: string; style?: React.CSSProperties};
@@ -19,9 +20,10 @@ export const Txt: React.FC<TxtProps> = ({size, weight = 700, color = INK, childr
       lineHeight: 1.15,
       textShadow: '0 4px 22px rgba(0,0,0,.7)',
       ...style,
+      ...skinText(size, color),
     }}
   >
-    {iso(children)}
+    {words(iso(children), size)}
   </div>
 );
 
@@ -29,6 +31,7 @@ export const Txt: React.FC<TxtProps> = ({size, weight = 700, color = INK, childr
 export const Backdrop: React.FC = () => {
   const f = useCurrentFrame();
   const pulse = 0.14 + 0.05 * Math.sin(f / 70);
+  if (SKIN) return <AbsoluteFill style={{background: BG}}><Layer at="back" /><Layer at="over" /></AbsoluteFill>;
   return (
     <AbsoluteFill style={{background: BG}}>
       <AbsoluteFill style={{background: `radial-gradient(ellipse 70% 60% at 50% 40%, ${rgba(ACCENT, pulse)}, transparent 72%)`}} />
@@ -64,17 +67,20 @@ export const Photo: React.FC<{src: string; f: number; dur: number; move?: Move; 
   dur,
   move = 'in',
   tone,
-  dim = 0.35,
+  dim: dim0 = 0.35,
   fadeIn = 14,
 }) => {
+  const dim = wash(dim0);
   // fadeIn = 0 → מלאה כבר בפריים הראשון (הסצנה הראשונה בסרטון)
   const k = Math.min(fadeIn > 0 ? enter(f, 0, fadeIn) : 1, leave(f, dur, 10));
   return (
     <AbsoluteFill style={{opacity: k, overflow: 'hidden'}}>
-      <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: camera(move, progress(f, dur)), filter: toneFilter(tone)}} />
+      {SKIN ? <SkinPhoto src={src} style={{width: '100%', height: '100%', objectFit: 'cover', transform: camera(move, progress(f, dur))}} /> : <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: camera(move, progress(f, dur)), filter: toneFilter(tone)}} />}
       <AbsoluteFill
-        style={{background: `linear-gradient(180deg, rgba(10,9,8,${dim + 0.2}) 0%, rgba(10,9,8,${dim}) 35%, rgba(10,9,8,${dim}) 60%, rgba(10,9,8,${Math.min(0.92, dim + 0.45)}) 100%)`}}
+        style={{background: `linear-gradient(180deg, ${rgba(BG, dim + 0.2)} 0%, ${rgba(BG, dim)} 35%, ${rgba(BG, dim)} 60%, ${rgba(BG, Math.min(0.92, dim + 0.45))} 100%)`}}
       />
+      <Scrim />
+      <Layer at="over" />
     </AbsoluteFill>
   );
 };
@@ -82,6 +88,7 @@ export const Photo: React.FC<{src: string; f: number; dur: number; move?: Move; 
 // גרעין פילם + וינייטה – מעל הכול, נותן תחושה של סרט תיעודי
 export const Grain: React.FC<{strong?: boolean}> = ({strong}) => {
   const f = useCurrentFrame();
+  if (SKIN) return null; // לכל סגנון טקסטורה משלו
   const seed = f % 7;
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>
@@ -112,7 +119,7 @@ export const Tag: React.FC<{text: string; f: number}> = ({text, f}) => {
       <div
         style={{
           background: ACCENT,
-          color: '#fff',
+          color: ON_ACCENT,
           fontFamily: FONT,
           fontWeight: 900,
           fontSize: sz(58, 66),
@@ -146,7 +153,7 @@ export const Stamp: React.FC<{text: string; f: number}> = ({text, f}) => {
         fontSize: sz(34, 40),
         color: INK,
         letterSpacing: 3,
-        textShadow: '0 2px 10px rgba(0,0,0,.9)',
+        textShadow: SKIN ? `0 0 6px ${BG}, 0 0 6px ${BG}` : '0 2px 10px rgba(0,0,0,.9)',
         direction: DIR,
         unicodeBidi: 'plaintext',
       }}
@@ -195,12 +202,12 @@ export const Captions: React.FC = () => {
   if (!s) return null;
   const k = Math.min(enter(f, s.from, 5), 1 - enter(f, s.to - 4, 4));
   return (
-    <div style={{position: 'absolute', bottom: V ? 520 : 64, left: V ? 60 : 0, right: V ? 60 : 0, display: 'flex', justifyContent: 'center', opacity: k}}>
+    <div style={{position: 'absolute', bottom: V ? (SKIN ? 420 : 520) : 64, left: V ? 60 : 0, right: V ? 60 : 0, display: 'flex', justifyContent: 'center', opacity: k}}>
       <div
         style={{
           maxWidth: V ? 960 : 1500,
           padding: V ? '10px 22px' : '10px 28px',
-          background: V ? 'transparent' : 'rgba(5,5,5,0.55)',
+          background: V && !SKIN ? 'transparent' : panel('rgba(5,5,5,0.55)'),
           borderRadius: 12,
           fontFamily: FONT,
           fontSize: V ? 64 : 46,
@@ -210,8 +217,8 @@ export const Captions: React.FC = () => {
           direction: DIR,
           unicodeBidi: 'plaintext',
           lineHeight: 1.2,
-          textShadow: V ? '0 0 6px #000, 0 0 6px #000, 0 4px 18px rgba(0,0,0,.9)' : '0 2px 8px rgba(0,0,0,.8)',
-          WebkitTextStroke: V ? '2px rgba(0,0,0,.85)' : undefined,
+          textShadow: SKIN ? 'none' : V ? '0 0 6px #000, 0 0 6px #000, 0 4px 18px rgba(0,0,0,.9)' : '0 2px 8px rgba(0,0,0,.8)',
+          WebkitTextStroke: V && !SKIN ? '2px rgba(0,0,0,.85)' : undefined,
           paintOrder: 'stroke fill',
         }}
       >
@@ -255,7 +262,7 @@ export const PartBadge: React.FC = () =>
       <div
         style={{
           background: ACCENT,
-          color: '#fff',
+          color: ON_ACCENT,
           fontFamily: FONT,
           fontWeight: 900,
           fontSize: sz(30, 40),

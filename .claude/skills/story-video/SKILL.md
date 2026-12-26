@@ -113,6 +113,10 @@ $SK/scripts/render.sh en --vertical         # → out/story_en_v.mp4
 
 סוג סצנה חדש: רכיב ב-`template/src/scenes/story.tsx`, שורה ב-`SCENES` ב-`Film.tsx` וטיפוס ב-`types.ts`.
 
+## סגנון מראה (`style`, לא חובה)
+`"style": "comic"` ברמה העליונה של ה-JSON (או בתוך `short`, רק לגרסה לאורך) מחליף צבעים, כותרות, עיבוד תמונות ורקעים בכל הסרטון. בלי `style` – המראה הקבוע.
+בחירה: `python3 .claude/skills/video-studio/skins/pick.py united|haifa`; כל הרשימה: `pick.py list`. הכללים והבדיקה: `.claude/skills/video-studio/skins/README.md`. ב-`summary` בספרייה: `סגנון: <id>` / `סגנון: רגיל`.
+
 ## אפקטים על סצנה (`fx`, לא חובה)
 בכל סצנה אפשר להוסיף `fx`: רשימה של אפקטים שנצמדים למילה הנאמרת. `at` = מספר הכתובית בסצנה (מ-1, לפי ה-`|`), `until` = עד איזו כתובית (בלי – עד סוף הסצנה).
 ```json
