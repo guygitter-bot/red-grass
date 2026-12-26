@@ -92,6 +92,30 @@ def cut_times(chunks, weights_src, length, quiet):
     return cuts
 
 
+FX_KINDS = ('slam', 'circle', 'cross', 'arrow', 'rewind')
+
+
+def fx_times(fx, starts, dur, where):
+    """`at` / `until` (מספר הכתובית בסצנה, מ-1) → פריימים בתוך הסצנה. בלי `at` – מתחילת הסצנה."""
+    out = []
+    for x in fx:
+        x = dict(x)
+        at, until = x.pop('at', None), x.pop('until', None)
+        if x.get('kind') not in FX_KINDS:
+            sys.exit(f'{where}: אפקט לא מוכר: {x.get("kind")} (יש: {", ".join(FX_KINDS)})')
+        if x['kind'] == 'slam' and not x.get('text'):
+            sys.exit(f'{where}: ל-slam חסר text')
+        for n in (at, until):
+            if n is not None and not (isinstance(n, int) and 1 <= n <= len(starts)):
+                sys.exit(f'{where}: at / until = {n}, אבל בסצנה יש {len(starts)} כתוביות')
+        if until is not None and until <= (at or 1):
+            sys.exit(f'{where}: until חייב להיות אחרי at')
+        x['start'] = starts[at - 1] if at else 0
+        x['end'] = starts[until - 1] if until else dur
+        out.append(x)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('story')
@@ -123,6 +147,7 @@ def main():
         if s.get('type') == 'shot' and 'photos' not in s:
             s['photos'] = [s.pop('photo', None)]  # תמונה אחת → רשימה
         hold = float(s.pop('hold', 0) or 0)
+        starts = []  # תחילת כל כתובית, בפריימים מתחילת הסצנה (לאפקטים)
         if say:
             n_say += 1
             chunks = split_chunks(say)
@@ -138,6 +163,7 @@ def main():
             cuts = [0.0] + cut_times(chunks, src, length, quiet) + [length]
             for j, c in enumerate(chunks):
                 a_, b_ = cuts[j], cuts[j + 1]
+                starts.append(round((LEAD + a_) * FPS))
                 subs.append({'from': t + round((LEAD + a_) * FPS), 'to': t + round((LEAD + b_) * FPS), 'text': c})
                 if len(c) > 70:
                     print(f'  ! כתובית ארוכה ({len(c)} תווים) בסצנה {i + 1}: {c[:40]}…')
@@ -148,6 +174,8 @@ def main():
             secs += END_HOLD
         dur = round(secs * FPS)
         s['from'], s['dur'] = t, dur
+        if s.get('fx'):
+            s['fx'] = fx_times(s['fx'], starts, dur, f'סצנה {i + 1}')
         scenes.append(s)
         if chapters and chapters[-1]['label'] == chapter:
             chapters[-1]['to'] = t + dur

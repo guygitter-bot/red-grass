@@ -4,6 +4,7 @@ import {AbsoluteFill, Audio, Sequence, staticFile, delayRender, continueRender, 
 import {DATA} from './theme';
 import type {Scene} from './types';
 import {Backdrop, Photo, Grain, Tag, Stamp, ChapterRail, Captions, Brand, PartBadge} from './parts/frame';
+import {FxLayer} from './parts/fx';
 import {Hook, Shot, DateCard, MapScene, Count, Names, Quote, Years, Question} from './scenes/story';
 
 // טעינת הגופן לפני הפריים הראשון
@@ -46,6 +47,7 @@ const SceneHost: React.FC<{s: Scene}> = ({s}) => {
       <Comp s={s} f={f} dur={s.dur} />
       {s.tag ? <Tag text={s.tag} f={f} /> : null}
       {s.stamp ? <Stamp text={s.stamp} f={f} /> : null}
+      <FxLayer list={s.fx} f={f} dur={s.dur} />
     </>
   );
 };

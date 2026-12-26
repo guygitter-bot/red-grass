@@ -9,7 +9,21 @@ export type Point = {label: string; x: number; y: number}; // x, y בין 0 ל-1
 export type Name = {name: string; role?: string};
 export type Year = {year: string; text: string};
 
-type Base = {from: number; dur: number; chapter: string; bg: string | null; dim?: number; tone?: Tone; tag?: string; stamp?: string};
+// אפקט על סצנה (parts/fx.tsx). start / end – פריימים בתוך הסצנה; build.py מחשב אותם מ-at / until (מספר הכתובית)
+export type Fx = {
+  kind: 'slam' | 'circle' | 'cross' | 'arrow' | 'rewind';
+  start: number;
+  end?: number | null;
+  text?: string; // slam
+  x?: number; // 0–1 על המסך
+  y?: number;
+  r?: number; // circle / cross: חלק מהצלע הקצרה
+  fromX?: number; // arrow: מאיפה יוצא החץ
+  fromY?: number;
+  color?: string;
+};
+
+type Base = {fx?: Fx[]; from: number; dur: number; chapter: string; bg: string | null; dim?: number; tone?: Tone; tag?: string; stamp?: string};
 
 export type Scene = Base &
   (
