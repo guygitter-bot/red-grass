@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- תבנית תנועות: 6 תנועות מוכנות להעתקה, כולן פונקציה של הזמן (window.seek).
+     רינדור: python3 ../motion-graphics/animate.py moves.html --format=9:16 --seconds=10
+     להחליף: טקסטים, הציור ב-#art, הסגנון ב-SKINS (הסבר לכל סגנון: styles.md) וזמנים ב-T. -->
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><style>
+@font-face{font-family:Rubik;src:url(../video-tools/fonts/Rubik.ttf);font-weight:300 900}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1920px;overflow:hidden;position:relative;font-family:Rubik,sans-serif}
+.scene{position:absolute;inset:0;overflow:hidden;background:var(--bg);color:var(--ink)}
+#art{position:absolute;left:190px;top:520px;width:700px;height:700px;overflow:visible}
+#art path,#art circle{fill:none;stroke:var(--ink);stroke-width:var(--w);stroke-linecap:round;stroke-linejoin:round;filter:var(--fx)}
+#burst{position:absolute;left:600px;top:380px;width:380px;height:380px;display:grid;place-items:center}
+#burst svg{position:absolute;inset:0}
+#burst polygon{fill:var(--accent)}
+#burst b{position:relative;font-size:92px;font-weight:900;color:var(--on)}
+#btn{position:absolute;left:240px;top:1300px;width:600px;height:150px;border-radius:var(--r);background:var(--accent);
+  color:var(--on);display:grid;place-items:center;font-size:64px;font-weight:800}
+.ripple{position:absolute;width:200px;height:200px;margin:-100px;border:10px solid var(--accent);border-radius:50%}
+.cursor{position:absolute;width:230px;height:230px}
+#x{position:absolute;left:120px;top:460px;width:840px;height:1040px}
+#x path{stroke:#e23b3b;stroke-width:46;stroke-linecap:round;fill:none}
+#s2{--bg:#1d3f9a;--ink:#fff;--accent:#ffd23f}
+#shot{position:absolute;left:90px;top:460px;width:900px;height:1000px;background:#fff;border-radius:28px;color:#1b2440;padding:60px;transform-origin:0 0}
+#shot h2{font-size:64px} #shot p{font-size:40px;color:#66708c;margin-top:16px}
+.row{display:flex;gap:40px;margin-top:90px}
+.ic{width:165px;height:165px;border-radius:50%;background:#dbe7ff;display:grid;place-items:center;font-size:38px;font-weight:700}
+#ring{position:absolute;border:12px solid #1d3f9a;border-radius:50%;width:215px;height:215px;margin:-107px}
+#tape{position:absolute;inset:0;pointer-events:none}
+#tape i{position:absolute;left:0;width:100%;background:rgba(255,255,255,.75);filter:blur(2px)}
+#tape b{position:absolute;left:70px;top:90px;color:#fff;font-size:90px;direction:ltr;text-shadow:0 0 12px #000}
+#cap{position:absolute;left:80px;right:80px;top:230px;text-align:center;font-size:84px;font-weight:900;line-height:1.15}
+</style></head><body>
+<div class="scene" id="s1">
+  <div id="cap">רעיון שמצייר את עצמו</div>
+  <svg id="art" viewBox="0 0 700 700">
+    <path d="M350 90a190 190 0 0 0-110 345c30 24 40 50 40 85h140c0-35 10-61 40-85A190 190 0 0 0 350 90z"/>
+    <path d="M285 575h130"/><path d="M310 630h80"/><path d="M300 300l50 50 50-50M350 350v165"/>
+    <circle cx="350" cy="280" r="250" stroke-dasharray="1"/>
+  </svg>
+  <div id="burst"><svg viewBox="-100 -100 200 200"><polygon/></svg><b>חדש!</b></div>
+  <div id="btn">רוצה לראות</div>
+  <svg id="x" viewBox="0 0 840 1040"><path d="M60 60L780 980"/><path d="M780 60L60 980"/></svg>
+</div>
+<div class="scene" id="s2">
+  <div id="cap">זום אל הכפתור</div>
+  <div id="shot"><h2>המסך האמיתי שלך</h2><p>כאן שמים צילום מסך (img)</p>
+    <div class="row"><div class="ic" id="target">שמירה</div><div class="ic">שיתוף</div><div class="ic">עוד</div></div>
+    <div id="ring"></div></div>
+</div>
+<svg class="cursor" id="cur" viewBox="0 0 24 24"><path d="M4 2l15 12-7 1 4 7-3 1.5-4-7-5 5z" fill="#fff" stroke="#111" stroke-width="1.3"/></svg>
+<div class="ripple" id="rip"></div>
+<div id="tape"></div>
+<script>
+// מתי כל תנועה קורית (שניות). עם קריינות: לשים כאן את זמני המילים מהתמלול.
+const T={draw:.2,slam:2.4,btn:2.7,press:3.7,x:4.3,skins:4.9,zoom:6.3,rewind:8.6,end:10}
+const SKINS=[
+ {n:'גיר',bg:'#24503f',ink:'#eef3e6',accent:'#e6dc7a',on:'#24503f',w:11,r:'40px',fx:'none'},
+ {n:'ניאון',bg:'#0d0716',ink:'#4df3ff',accent:'#ff3fa4',on:'#fff',w:9,r:'80px',fx:'drop-shadow(0 0 14px #4df3ff)'},
+ {n:'שרטוט',bg:'#1d3f9a',ink:'#fff',accent:'#fff',on:'#1d3f9a',w:5,r:'0px',fx:'none'},
+ {n:'רטרו',bg:'#f2e2bd',ink:'#8c3b24',accent:'#e8792f',on:'#fff6e0',w:16,r:'80px',fx:'none'},
+ {n:'יוקרה',bg:'#0f0d0a',ink:'#c9a13b',accent:'#c9a13b',on:'#0f0d0a',w:4,r:'4px',fx:'none'},
+ {n:'שוויצרי',bg:'#f6f5f1',ink:'#111',accent:'#d9102f',on:'#fff',w:22,r:'0px',fx:'none'},
+ {n:'טרמינל',bg:'#0c0a04',ink:'#ffb71b',accent:'#ffb71b',on:'#0c0a04',w:7,r:'0px',fx:'drop-shadow(0 0 8px #ffb71b)'},
+]
+const $=id=>document.getElementById(id), cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
+const p=(t,at,dur)=>cl((t-at)/dur), out=x=>1-Math.pow(1-x,3), inOut=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2
+const slam=x=>x<=0?0:x<.55?2.2-1.28*(x/.55):.92+.08*((x-.55)/.45)      // גדול -> קטן מדי -> נעצר חזק
+const star=[];for(let i=0;i<32;i++){const r=i%2?78:98,a=i*Math.PI/16;star.push((r*Math.cos(a)).toFixed(1)+','+(r*Math.sin(a)).toFixed(1))}
+document.querySelector('#burst polygon').setAttribute('points',star.join(' '))
+const strokes=[...document.querySelectorAll('#art path,#art circle')]
+strokes.forEach(e=>{e.setAttribute('pathLength',1);e.style.strokeDasharray='1 1'})
+const xs=[...document.querySelectorAll('#x path')];xs.forEach(e=>{e.setAttribute('pathLength',1);e.style.strokeDasharray='1 1'})
+$('tape').innerHTML='<b>◀◀</b>'+Array.from({length:9},(_,i)=>`<i style="height:${4+i*13%22}px"></i>`).join('')
+// מיקום היעד נמדד פעם אחת מהדף עצמו, כדי שהזום יפגע בדיוק בכפתור
+const sr=$('shot').getBoundingClientRect(), tr=$('target').getBoundingClientRect()
+const cx=tr.left-sr.left+tr.width/2, cy=tr.top-sr.top+tr.height/2
+$('ring').style.left=cx+'px';$('ring').style.top=cy+'px'
+function draw(t){
+  // 1. ציור עצמי: קו אחרי קו
+  strokes.forEach((e,i)=>{const k=inOut(p(t,T.draw+i*.35,.7));e.style.strokeDashoffset=1-k;e.style.opacity=k>0?1:0})
+  // 2. נחיתה על המילה
+  const s=slam(p(t,T.slam,.28)); $('burst').style.transform=`scale(${s}) rotate(-8deg)`; $('burst').style.opacity=s?1:0
+  // 3. כפתור + סמן ענק + גל
+  const b=out(p(t,T.btn,.4)), pr=Math.sin(Math.PI*p(t,T.press,.25))
+  $('btn').style.opacity=b;$('btn').style.transform=`translateY(${(1-b)*80}px) scale(${1-.07*pr})`
+  // 4. איקס אדום
+  xs.forEach((e,i)=>{const k=out(p(t,T.x+i*.16,.16));e.style.strokeDashoffset=1-k;e.style.opacity=k>0?1:0})
+  $('x').style.display=t<T.skins?'block':'none'
+  // 5. סגנון חדש בכל פעימה (0.17 שנ')
+  const k=t<T.skins?0:Math.floor((t-T.skins)/.17)%SKINS.length, S=SKINS[k], st=$('s1').style
+  for(const v of ['bg','ink','accent','on','w','r','fx'])st.setProperty('--'+v,S[v])
+  // 6. זום על מסך אמיתי: עיגול, סמן, התקרבות, לחיצה
+  const z=t>=T.zoom;$('s1').style.display=z?'none':'block';$('s2').style.display=z?'block':'none'
+  const zt=T.zoom, zz=1+1.5*inOut(p(t,zt+.9,.6))
+  $('ring').style.opacity=p(t,zt+.2,.2);$('ring').style.transform=`scale(${1.6-.6*out(p(t,zt+.2,.35))})`
+  const ax=sr.left+cx, ay=sr.top+cy, q=(zz-1)/1.5, tx=540+(ax-540)*(1-q), ty=960+(ay-960)*(1-q)
+  $('shot').style.transform=`translate(${tx-ax-cx*(zz-1)}px,${ty-ay-cy*(zz-1)}px) scale(${zz})`
+  document.querySelector('#s2 #cap').style.opacity=1-q
+  // הסמן והגל משרתים את שתי הלחיצות
+  const c1=out(p(t,T.press-.6,.5)), c2=out(p(t,zt+.4,.45)), on=z?t>zt+.4&&t<T.rewind:t>T.press-.6&&t<T.x
+  const px=z?tx:560, py=z?ty:1390, c=z?c2:c1, click=z?zt+1.65:T.press, dn=Math.sin(Math.PI*p(t,click,.25))
+  $('cur').style.display=on?'block':'none'
+  $('cur').style.left=px-20+(1-c)*600+'px';$('cur').style.top=py-15+(1-c)*600+'px';$('cur').style.transform=`scale(${1-.12*dn})`
+  const rr=p(t,click+.08,.45);$('rip').style.left=px+'px';$('rip').style.top=py+'px'
+  $('rip').style.setProperty('--accent',z?'#1d3f9a':S.accent)
+  $('rip').style.opacity=rr>0&&rr<1?1-rr:0;$('rip').style.transform=`scale(${.4+2.2*rr})`
+}
+window.seek=t=>{
+  // קלטת אחורה: אותו ציר זמן רץ הפוך ומהר, עם פסי טראקינג
+  const rw=t>=T.rewind, k=p(t,T.rewind,T.end-T.rewind-.3)
+  draw(rw?T.rewind*(1-k)+1.9*k:t)
+  $('tape').style.display=rw&&k<1?'block':'none'
+  document.querySelectorAll('#tape i').forEach((e,i)=>{e.style.top=((i*223+t*2600*(i%2?1:-1))%1920+1920)%1920+'px'})
+}
+window.seek(0)
+</script></body></html>
