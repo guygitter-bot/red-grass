@@ -1,6 +1,7 @@
 // סצנות של המשחק עצמו: פתיחה, שערים, ציר זמן, סטטיסטיקות.
 import React from 'react';
 import {DATA, DIR, V, FONT, INK, MUTED, LINE, TEAM_COLOR, ACCENT, rgba} from '../theme';
+import {panel} from '../skins/skin';
 import type {Scene, Side} from '../types';
 import {enter, stagger, rise, count} from '../anim';
 import {Txt, Crest, Muted, SceneTitle} from '../parts/basics';
@@ -69,7 +70,7 @@ export const Scoreline: React.FC<SceneProps<Of<'scoreline'>>> = ({s, f, dur}) =>
                 gap: 20,
                 padding: '14px 28px',
                 borderRadius: 14,
-                background: 'rgba(12,16,23,0.8)',
+                background: panel('rgba(12,16,23,0.8)'),
                 borderInlineStart: `6px solid ${TEAM_COLOR[side]}`,
                 minWidth: 520,
                 ...rise(k, 24),

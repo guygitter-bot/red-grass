@@ -5,6 +5,7 @@ import {DATA} from './theme';
 import type {Scene} from './types';
 import {Pitch, PhotoBg, ChapterRail, ScoreBug, Captions, Brand} from './parts/frame';
 import {FxLayer} from './parts/fx';
+import {Layer, useSkinFont, stepped} from './skins/skin';
 import {Opener, Scoreline, Timeline, Stats} from './scenes/match';
 import {Player, Moment, Quote, Hook} from './scenes/people';
 import {Table, Takeaways, Next} from './scenes/wrap';
@@ -43,7 +44,7 @@ const SCENES: {[K in Scene['type']]: React.FC<{s: Extract<Scene, {type: K}>; f: 
 };
 
 const SceneHost: React.FC<{s: Scene}> = ({s}) => {
-  const f = useCurrentFrame();
+  const f = stepped(useCurrentFrame());
   const Comp = SCENES[s.type] as React.FC<{s: Scene; f: number; dur: number}>;
   return (
     <>
@@ -57,6 +58,7 @@ const SceneHost: React.FC<{s: Scene}> = ({s}) => {
 
 export const Film: React.FC = () => {
   useFont();
+  useSkinFont();
   return (
     <AbsoluteFill>
       <Pitch />
@@ -65,6 +67,7 @@ export const Film: React.FC = () => {
           <SceneHost s={s} />
         </Sequence>
       ))}
+      <Layer at="top" />
       <ChapterRail />
       <ScoreBug />
       <Captions />

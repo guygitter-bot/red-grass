@@ -1,7 +1,8 @@
 // סצנות של אנשים ורגעים: שחקן המשחק, רגע מפתח, ציטוט.
 import React from 'react';
 import {Img, staticFile} from 'remotion';
-import {DATA, V, FONT, INK, MUTED, ACCENT, TEAM_COLOR, rgba} from '../theme';
+import {DATA, V, FONT, INK, MUTED, ACCENT, TEAM_COLOR, rgba, SKIN} from '../theme';
+import {skinText, words, ON_ACCENT} from '../skins/skin';
 import type {Scene} from '../types';
 import {enter, stagger, rise, count, progress} from '../anim';
 import {Txt, Crest, Muted, PhotoCard} from '../parts/basics';
@@ -31,7 +32,7 @@ export const Player: React.FC<SceneProps<Of<'player'>>> = ({s, f, dur}) => {
           <div style={rise(enter(f, 12), 20)}><Txt size={84} weight={900}>{s.name}</Txt></div>
           {s.rating ? (
             <div style={{display: 'flex', alignItems: 'center', gap: 18, ...rise(enter(f, 18), 16)}}>
-              <div style={{padding: '6px 22px', borderRadius: 12, background: color, fontFamily: FONT, fontWeight: 900, fontSize: 56, color: '#fff', direction: 'ltr'}}>
+              <div style={{padding: '6px 22px', borderRadius: 12, background: color, fontFamily: FONT, fontWeight: 900, fontSize: 56, color: ON_ACCENT, direction: 'ltr'}}>
                 {rating.toFixed(1)}
               </div>
               <Muted size={30}>{DATA.ui.rating}</Muted>
@@ -56,7 +57,7 @@ export const Moment: React.FC<SceneProps<Of<'moment'>>> = ({s, f, dur}) => (
     <Stage f={f} dur={dur} gap={24}>
       {s.min ? (
         <div style={{...rise(enter(f, 6), 24)}}>
-          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 170, color: ACCENT, textShadow: `0 0 50px ${rgba(ACCENT, 0.6)}`, direction: 'ltr', display: 'inline-block'}}>
+          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: 170, color: ACCENT, textShadow: `0 0 50px ${rgba(ACCENT, 0.6)}`, direction: 'ltr', display: 'inline-block', ...skinText(170, ACCENT)}}>
             {`${s.min}′`}
           </span>
         </div>
@@ -101,6 +102,8 @@ export const Quote: React.FC<SceneProps<Of<'quote'>>> = ({s, f, dur}) => {
 // הפריים הראשון הוא גם מה שרואים כשהסרטון נעצר בפיד. *מילה* בכותרת = מודגשת בצבע ההדגשה.
 export const Hook: React.FC<SceneProps<Of<'hook'>>> = ({s, f, dur}) => {
   const punch = 1 + 0.06 * (1 - enter(f, 0, 8)); // "אגרוף" קטן של זום, בלי שקיפות
+  const {textShadow, color, filter} = skinText(V ? 112 : 108, ACCENT);
+  const skinAccent = SKIN ? {textShadow, filter, ...(color ? {color} : {})} : {};
   const parts = s.title.split(/(\*[^*]+\*)/).filter(Boolean);
   return (
     <>
@@ -112,12 +115,12 @@ export const Hook: React.FC<SceneProps<Of<'hook'>>> = ({s, f, dur}) => {
           </Txt>
         ) : null}
         <div style={{maxWidth: V ? 900 : 1500, transform: `scale(${punch})`, textAlign: 'center'}}>
-          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: V ? 112 : 108, lineHeight: 1.04, color: INK, textShadow: '0 6px 34px rgba(0,0,0,.85)'}}>
+          <span style={{fontFamily: FONT, fontWeight: 900, fontSize: V ? 112 : 108, lineHeight: 1.04, color: INK, textShadow: '0 6px 34px rgba(0,0,0,.85)', ...skinText(V ? 112 : 108, INK)}}>
             {parts.map((x, i) =>
               x.startsWith('*') ? (
-                <span key={i} style={{color: ACCENT}}>{x.slice(1, -1)}</span>
+                <span key={i} style={{color: ACCENT, ...skinAccent}}>{words(x.slice(1, -1), 108, i)}</span>
               ) : (
-                <React.Fragment key={i}>{x}</React.Fragment>
+                <React.Fragment key={i}>{words(x, 108, i)}</React.Fragment>
               ),
             )}
           </span>

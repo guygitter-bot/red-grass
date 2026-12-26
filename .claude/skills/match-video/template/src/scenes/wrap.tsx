@@ -2,6 +2,7 @@
 import React from 'react';
 import {Img, staticFile} from 'remotion';
 import {DATA, DIR, V, FONT, INK, MUTED, ACCENT, LINE, rgba} from '../theme';
+import {panel} from '../skins/skin';
 import type {Scene} from '../types';
 import {enter, stagger, rise} from '../anim';
 import {Txt, Crest, Muted, SceneTitle} from '../parts/basics';
@@ -40,7 +41,7 @@ export const Table: React.FC<SceneProps<Of<'table'>>> = ({s, f, dur}) => {
               padding: '14px 28px',
               gap: 20,
               borderRadius: 14,
-              background: hot ? rgba(ACCENT, 0.28) : 'rgba(12,16,23,0.75)',
+              background: hot ? rgba(ACCENT, 0.28) : panel('rgba(12,16,23,0.75)'),
               border: hot ? `2px solid ${ACCENT}` : `1px solid ${LINE}`,
               transform: `translateX(${(1 - k) * (DIR === 'rtl' ? 60 : -60)}px) scale(${hot ? 1 + 0.03 * enter(f, 40, 12) : 1})`,
               opacity: k,
@@ -68,7 +69,7 @@ export const Takeaways: React.FC<SceneProps<Of<'takeaways'>>> = ({s, f, dur}) =>
       // כל נקודה נכנסת בזמן שווה לאורך הסצנה, כדי ללכת עם הקריינות
       const k = enter(f, 12 + i * Math.max(12, Math.floor((dur - 50) / Math.max(1, s.items.length))), 16);
       return (
-        <div key={i} style={{display: 'flex', alignItems: 'center', gap: 30, width: V ? 940 : 1400, padding: '20px 34px', borderRadius: 18, background: 'rgba(12,16,23,0.8)', border: `1px solid ${LINE}`, ...rise(k, 26)}}>
+        <div key={i} style={{display: 'flex', alignItems: 'center', gap: 30, width: V ? 940 : 1400, padding: '20px 34px', borderRadius: 18, background: panel('rgba(12,16,23,0.8)'), border: `1px solid ${LINE}`, ...rise(k, 26)}}>
           <div style={{width: 76, height: 76, borderRadius: 38, background: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 42, color: '#fff', flexShrink: 0}}>
             {i + 1}
           </div>

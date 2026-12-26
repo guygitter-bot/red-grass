@@ -49,6 +49,7 @@ export type Sub = {from: number; to: number; text: string};
 export type Chapter = {label: string; from: number; to: number};
 
 export type VideoData = {
+  style?: string | null; // סגנון מראה מ-video-studio/skins/skins.ts
   lang: 'he' | 'en';
   fps: number;
   width: number;

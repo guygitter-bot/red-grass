@@ -2,6 +2,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile} from 'remotion';
 import {DIR, V, FONT, INK, MUTED, ACCENT, GOLD, LINE, rgba, sz, iso} from '../theme';
+import {skinText, wordBox, panel} from '../skins/skin';
 import {enter, leave, rise, stagger, count, progress} from '../anim';
 import {Txt, Photo} from '../parts/frame';
 import type {Scene, Move} from '../types';
@@ -42,6 +43,12 @@ const marked = (words: string[]) => {
   });
 };
 
+// משבצת למילה בסגנונות שדורשים (עם תנועת הכניסה)
+const hookBox = (i: number, move: string): React.CSSProperties => {
+  const b = wordBox(sz(110, 104), i);
+  return b ? {...b, transform: `${move} ${b.transform ?? ''}`} : {};
+};
+
 export const Hook: React.FC<P<'hook'>> = ({s, f, dur}) => {
   const out = leave(f, dur, 10);
   const first = s.from === 0;
@@ -58,7 +65,7 @@ export const Hook: React.FC<P<'hook'>> = ({s, f, dur}) => {
         {marked(words).map(({word, accent}, i) => {
           const k = first ? 1 : stagger(f, i, 8, 5, 10);
           return (
-            <span key={i} style={{fontFamily: FONT, fontWeight: 900, fontSize: sz(110, 104), lineHeight: 1.05, color: accent ? ACCENT : INK, opacity: k, transform: `translateY(${(1 - k) * 30}px)`, display: 'inline-block', textShadow: '0 6px 30px rgba(0,0,0,.8)'}}>
+            <span key={i} style={{fontFamily: FONT, fontWeight: 900, fontSize: sz(110, 104), lineHeight: 1.05, color: accent ? ACCENT : INK, opacity: k, transform: `translateY(${(1 - k) * 30}px)`, display: 'inline-block', textShadow: '0 6px 30px rgba(0,0,0,.8)', ...skinText(sz(110, 104), accent ? ACCENT : INK), ...hookBox(i, `translateY(${(1 - k) * 30}px)`)}}>
               {iso(word)}
             </span>
           );
@@ -189,7 +196,7 @@ export const MapScene: React.FC<P<'map'>> = ({s, f, dur}) => {
         const k = stagger(f, i, 10, 10, 12);
         return (
           <div key={i} style={{position: 'absolute', left: p.X + 24, top: p.Y - 60, opacity: k, transform: `translateY(${(1 - k) * 10}px)`}}>
-            <Txt size={sz(40, 44)} weight={800} style={{whiteSpace: 'nowrap', background: 'rgba(0,0,0,.55)', padding: '4px 14px', borderRadius: 8}}>
+            <Txt size={sz(40, 44)} weight={800} style={{whiteSpace: 'nowrap', background: panel('rgba(0,0,0,.55)'), padding: '4px 14px', borderRadius: 8}}>
               {p.label}
             </Txt>
           </div>
@@ -300,7 +307,7 @@ export const Years: React.FC<P<'years'>> = ({s, f, dur}) => {
           const k = stagger(f, i, 10, gap, 14);
           return (
             <div key={i} style={{flex: 1, display: 'flex', flexDirection: V ? 'row' : 'column', alignItems: 'center', gap: V ? 24 : 16, opacity: 0.25 + 0.75 * k}}>
-              <div style={{width: 64, height: 64, borderRadius: 32, background: k > 0.5 ? ACCENT : '#222', border: `3px solid ${INK}`, flexShrink: 0, transform: `scale(${0.7 + 0.3 * k})`}} />
+              <div style={{width: 64, height: 64, borderRadius: 32, background: k > 0.5 ? ACCENT : panel('#222'), border: `3px solid ${INK}`, flexShrink: 0, transform: `scale(${0.7 + 0.3 * k})`}} />
               <div style={{display: 'flex', flexDirection: 'column', alignItems: V ? 'flex-start' : 'center', gap: 6}}>
                 <Txt size={sz(48, 52)} weight={900}>{it.year}</Txt>
                 <Txt size={sz(28, 34)} weight={500} color={MUTED} style={{maxWidth: V ? 700 : 300}}>

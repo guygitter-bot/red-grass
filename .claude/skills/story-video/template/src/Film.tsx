@@ -5,6 +5,7 @@ import {DATA} from './theme';
 import type {Scene} from './types';
 import {Backdrop, Photo, Grain, Tag, Stamp, ChapterRail, Captions, Brand, PartBadge} from './parts/frame';
 import {FxLayer} from './parts/fx';
+import {Layer, useSkinFont, stepped} from './skins/skin';
 import {Hook, Shot, DateCard, MapScene, Count, Names, Quote, Years, Question} from './scenes/story';
 
 // טעינת הגופן לפני הפריים הראשון
@@ -38,7 +39,7 @@ const SCENES: {[K in Scene['type']]: React.FC<{s: Extract<Scene, {type: K}>; f: 
 };
 
 const SceneHost: React.FC<{s: Scene}> = ({s}) => {
-  const f = useCurrentFrame();
+  const f = stepped(useCurrentFrame());
   const Comp = SCENES[s.type] as React.FC<{s: Scene; f: number; dur: number}>;
   return (
     <>
@@ -54,6 +55,7 @@ const SceneHost: React.FC<{s: Scene}> = ({s}) => {
 
 export const Film: React.FC = () => {
   useFont();
+  useSkinFont();
   const archive = DATA.scenes.some((s) => s.tone === 'archive');
   return (
     <AbsoluteFill>
@@ -64,6 +66,7 @@ export const Film: React.FC = () => {
         </Sequence>
       ))}
       <Grain strong={archive} />
+      <Layer at="top" />
       <ChapterRail />
       <Captions />
       <Brand />

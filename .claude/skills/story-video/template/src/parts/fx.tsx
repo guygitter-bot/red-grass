@@ -2,8 +2,9 @@
 // הקובץ זהה ב-match-video וב-story-video – לשנות בשניהם. הכול פונקציה של הפריים, בלי CSS transitions.
 import React from 'react';
 import {AbsoluteFill, interpolate} from 'remotion';
-import {DATA, DIR, V, FONT, ACCENT, iso} from '../theme';
+import {DATA, DIR, V, ACCENT, iso} from '../theme';
 import {enter, leave} from '../anim';
+import {ON_ACCENT, DISPLAY} from '../skins/skin';
 import type {Fx} from '../types';
 
 const W = DATA.width;
@@ -29,8 +30,8 @@ const Slam: React.FC<P> = ({x, f}) => {
         transform: `translate(-50%, -50%) translate(${shake}px, ${-shake / 2}px) rotate(-3deg) scale(${z})`,
         opacity: ease(f, 0, 3, 0, 1),
         background: x.color ?? ACCENT,
-        color: '#fff',
-        fontFamily: FONT,
+        color: x.color ? '#fff' : ON_ACCENT,
+        fontFamily: DISPLAY,
         fontWeight: 900,
         fontSize: size,
         lineHeight: 1.1,

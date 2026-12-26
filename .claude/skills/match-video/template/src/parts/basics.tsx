@@ -3,6 +3,7 @@ import React from 'react';
 import {Img, staticFile} from 'remotion';
 import {DIR, FONT, INK, MUTED, ACCENT, LINE, iso, rgba} from '../theme';
 import {rise} from '../anim';
+import {skinText, words} from '../skins/skin';
 
 type TxtProps = {size: number; weight?: number; color?: string; children: string; style?: React.CSSProperties; glow?: string};
 // כל טקסט עובר כאן: כיוון לפי השפה, ומספרים שלא מתהפכים
@@ -18,9 +19,10 @@ export const Txt: React.FC<TxtProps> = ({size, weight = 700, color = INK, childr
       lineHeight: 1.18,
       textShadow: glow ? `0 0 28px ${glow}, 0 4px 18px rgba(0,0,0,.6)` : '0 4px 18px rgba(0,0,0,.55)',
       ...style,
+      ...skinText(size, color),
     }}
   >
-    {iso(children)}
+    {words(iso(children), size)}
   </div>
 );
 

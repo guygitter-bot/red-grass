@@ -97,6 +97,17 @@ def cut_times(chunks, weights_src, length, quiet):
 FX_KINDS = ('slam', 'circle', 'cross', 'arrow', 'rewind')
 
 
+def style_id(m, project):
+    """סגנון מראה: `style` (או short.style לגרסה לאורך). בודק שהוא קיים ב-src/skins/skins.ts."""
+    sid = m.get('style')
+    if not sid:
+        return None
+    ids = re.findall(r'^  (\w+): S\(', open(os.path.join(project, 'src', 'skins', 'skins.ts'), encoding='utf-8').read(), re.M)
+    if sid not in ids:
+        sys.exit(f'סגנון לא מוכר: {sid}. יש: {", ".join(ids)}')
+    return sid
+
+
 def fx_times(fx, starts, dur, where):
     """`at` / `until` (מספר הכתובית בסצנה, מ-1) → פריימים בתוך הסצנה. בלי `at` – מתחילת הסצנה."""
     out = []
@@ -132,6 +143,7 @@ def main():
         if not (m.get('short') or {}).get('scenes'):
             sys.exit('אין short.scenes ב-match.json (התסריט הקצר לגרסה לאורך)')
         m['scenes'] = m['short']['scenes']
+        m['style'] = m['short'].get('style', m.get('style'))
     sfx = '_v' if a.vertical else ''
     width, height = (VW, VH) if a.vertical else (W, H)
 
@@ -205,6 +217,7 @@ def main():
         subprocess.run(cmd, check=True)
 
     data = {
+        'style': style_id(m, project),
         'lang': lang, 'fps': FPS, 'width': width, 'height': height, 'total': t, 'audio': audio,
         'focus': m.get('focus', 'home'), 'home': team('home'), 'away': team('away'),
         'score': m.get('score'), 'competition': pick(m.get('competition', ''), lang), 'date': pick(m.get('date', ''), lang),
