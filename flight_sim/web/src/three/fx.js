@@ -1,11 +1,12 @@
 // אש מבער אחורי, שובלי אדים מקצות הכנפיים, דיסקת המדחף ואורות. מצויר אחרי האובך, ולכן בודק עומק בעצמו.
 import * as THREE from 'three';
+import { Puffs } from './puffs.js';
 
 const N = 150;
 const HEAD = 'uniform sampler2D uDepth; uniform vec2 uScreen; bool hid(){ return texture2D(uDepth, gl_FragCoord.xy/uScreen).r < gl_FragCoord.z-1e-6; }';
 
 export class Fx {
-  constructor(depth, screen) {
+  constructor(depth, screen, max = 300) {
     this.scene = new THREE.Scene();
     this.scene.matrixWorldAutoUpdate = true;
     this.u = { uDepth: depth, uScreen: screen, uTime: { value: 0 }, uAb: { value: 0 }, uThr: { value: 0 }, uLight: { value: new THREE.Vector3(1, 1, 1) }, uRpm: { value: 0 } };
@@ -47,6 +48,8 @@ export class Fx {
       fragmentShader: `varying vec2 vT; uniform vec3 uLight; ${HEAD} void main(){ if(hid()) discard; float e = 1.0-vT.x*vT.x; gl_FragColor = vec4(uLight, e*e*vT.y); }`,
     });
     this.trails = [];
+    this.puffs = new Puffs(max, this.u.uDepth, this.u.uScreen, this.u.uLight);
+    this.scene.add(this.puffs.mesh);
   }
 
   attach(plane) {
@@ -99,6 +102,7 @@ export class Fx {
   }
 
   reset() {
+    this.puffs.clear();
     this.trails.forEach((t) => {
       t.pts = [];
     });
@@ -167,6 +171,7 @@ export class Fx {
   }
 
   dispose() {
+    this.puffs.dispose();
     this.scene.traverse((o) => {
       o.geometry?.dispose();
     });

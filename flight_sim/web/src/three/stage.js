@@ -15,6 +15,8 @@ import { buildPlane, parkedPlane } from './plane.js';
 import { GroundShadow } from './shadow.js';
 import { buildCockpit } from './cockpit.js';
 import { Fx } from './fx.js';
+import { Action } from './action.js';
+import { missionById, pip, skipMission, startMission, stepMission } from '../lib/missions.js';
 import { layers, leafTexture, gunzip, noise3D, noiseTexture, waveTexture } from './textures.js';
 
 export const WEATHER = [
@@ -51,13 +53,23 @@ async function loadLand(onStep) {
   return cached;
 }
 
+/** יעד באירופה: נטען פעם אחת, ורק כשטסים אליו */
+async function loadRegion(country, id) {
+  const T = country.t;
+  if (T.regions?.has(id)) return;
+  const meta = await (await fetch(`${BASE}world/regions.json`)).json();
+  const list = await Promise.all(meta[id].map(async (m) => decode(await gunzip(`${BASE}world/${m.id}.bin`), m)));
+  if (!T.regions?.has(id)) T.addRegion(list, id);
+}
+
 const V = () => new THREE.Vector3();
 
 export class Stage {
-  constructor(canvas, { tier, onStep, onHud, onEnd, onLost }) {
+  constructor(canvas, { tier, mission, onStep, onHud, onEnd, onLost, onJump, onDone, onSay, onSound }) {
     this.canvas = canvas;
     this.tier = { ...TIERS[tier] };
-    this.on = { step: onStep, hud: onHud, end: onEnd, lost: onLost };
+    this.on = { step: onStep, hud: onHud, end: onEnd, lost: onLost, jump: onJump, done: onDone, say: onSay, sound: onSound };
+    this.def = missionById(mission);
     this.fxOn = Object.fromEntries(EFFECTS.map((e) => [e.id, true]));
     this.ctl = { pitch: 0, roll: 0, yaw: 0, throttle: 0.62, ab: false, brake: false, gear: false, assist: true, solid: true };
     this.input = { pitch: 0, roll: 0, yaw: 0 };
@@ -92,6 +104,7 @@ export class Stage {
     };
     await step('land');
     this.country = await loadLand(() => {});
+    if (this.def?.dest) await loadRegion(this.country, AIRPORTS.find((a) => a.id === this.def.dest).region);
     if (this.dead) return;
     await step('sky');
     const n3 = await noise3D(`${BASE}world/noise.bin`);
@@ -157,7 +170,10 @@ export class Stage {
     this.cam = new THREE.PerspectiveCamera(60, 1, 2, 120000);
     this.inCam = new THREE.PerspectiveCamera(60, 1, 0.02, 30);
     this.mirror = new THREE.PerspectiveCamera();
-    this.fx = new Fx(this.post.u.uDepth, this.U.uScreen);
+    this.fx = new Fx(this.post.u.uDepth, this.U.uScreen, { low: 170, phone: 320, full: 560 }[this.tier.id]);
+    this.action = new Action(this);
+    this.pins = [];
+    this.gloom = 0;
     this.map = {
       places: [...CITIES.filter((c) => c[0]).map(([name, la, lo]) => ({ name, x: toXZ(la, lo)[0], z: toXZ(la, lo)[1] })), ...AIRPORTS.map((p) => ({ name: p.name, air: true, x: toXZ(p.runways[0].lat, p.runways[0].lon)[0], z: toXZ(p.runways[0].lat, p.runways[0].lon)[1] }))],
       x0: this.country.t.base.x0, z0: this.country.t.base.z0, w: (this.country.t.base.nx - 1) * this.country.t.base.step, h: (this.country.t.base.nz - 1) * this.country.t.base.step, img: null,
@@ -167,7 +183,7 @@ export class Stage {
     im.onload = () => {
       this.map.img = im;
     };
-    this.spots = [...this.map.places, ...MARKS.map((m) => ({ name: m.name, mark: true, x: toXZ(m.lat, m.lon)[0], z: toXZ(m.lat, m.lon)[1] }))].map((p) => ({ ...p, y: this.country.t.height(p.x, p.z) + (p.mark ? 150 : 90) }));
+    this.spots = [...this.map.places, ...MARKS.filter((m) => !m.region || this.country.t.regions?.has(m.region)).map((m) => ({ name: m.name, mark: true, x: toXZ(m.lat, m.lon)[0], z: toXZ(m.lat, m.lon)[1] }))].map((p) => ({ ...p, y: this.country.t.height(p.x, p.z) + (p.mark ? 150 : 90) }));
     this.resize();
   }
 
@@ -203,21 +219,9 @@ export class Stage {
         this.cockpit = null;
       }
     }
-    this.setSky(choice.time, choice.weather);
     this.respawn();
     await step('city');
-    // בונים את כל מה שקרוב לפני שמתחילים
-    const dir = V().set(this.s.vx, 0, this.s.vz).normalize();
-    if (dir.length() < 0.5) dir.set(0, 0, -1);
-    const t0 = performance.now();
-    let left = 1;
-    while (left > 0 && performance.now() - t0 < 25000 && !this.dead) {
-      left = this.world.update(this.s, dir, 0, 60, 0);
-      this.on.step?.('city', left);
-      await new Promise((ok) => {
-        setTimeout(ok, 0);
-      });
-    }
+    await this.fill((left) => this.on.step?.('city', left));
     if (this.dead) return;
     await step('first');
     if (!this.cockpit) this.makeCockpit();
@@ -227,6 +231,68 @@ export class Stage {
     this.watch = makeWatch(4);
     this.last = performance.now();
     if (!window.__MH_MANUAL) this.loop();
+  }
+
+  /** בונים את כל מה שקרוב לפני שמתחילים */
+  async fill(tell) {
+    const dir = V().set(this.s.vx, 0, this.s.vz).normalize();
+    if (dir.length() < 0.5) dir.set(0, 0, -1);
+    const t0 = performance.now();
+    let left = 1;
+    while (left > 0 && performance.now() - t0 < 25000 && !this.dead) {
+      left = this.world.update(this.s, dir, 0, 60, 0);
+      tell?.(left);
+      await new Promise((ok) => {
+        setTimeout(ok, 0);
+      });
+    }
+    this.filled = { x: this.s.x, z: this.s.z };
+  }
+
+  /** מתחילים מחדש. אם התרחקנו – בונים קודם את המקום, מאחורי מסך מעבר */
+  async again() {
+    const { s } = this;
+    this.respawn();
+    if (Math.hypot(this.s.x - s.x, this.s.z - s.z) < 6000) return;
+    await this.cross({ text: 'חוזרים להתחלה', sub: '' });
+  }
+
+  /** מעבר בזמן: "כעבור שעתיים". המסך מחשיך, המטוס עובר ליעד, והעולם נבנה סביבו */
+  async cross(j) {
+    this.running = false;
+    this.jumping = true;
+    cancelAnimationFrame(this.raf);
+    this.on.jump?.(j);
+    await new Promise((ok) => {
+      setTimeout(ok, 450);
+    });
+    if (this.dead) return;
+    if (j.land) {
+      this.s = newState(this.spec, { x: j.x, y: j.y, z: j.z, hdg: j.hdg });
+      const h = (j.hdg * Math.PI) / 180;
+      Object.assign(this.s, { vx: Math.sin(h) * j.v, vz: -Math.cos(h) * j.v, vy: -j.v * 0.05, speed: j.v, throttle: j.thr, gear: 1 });
+      Object.assign(this.ctl, { throttle: j.thr, gear: true, ab: false, brake: false });
+      this.autoGear = false; // בנחיתה הגלגלים כבר בחוץ
+      this.camPos = null;
+      this.gloom = 0;
+      this.setSky(j.time, j.weather);
+      this.fx.reset();
+    }
+    await this.fill();
+    if (this.dead) return;
+    this.post.fresh = true;
+    this.jumping = false;
+    this.on.jump?.(null);
+    this.running = true;
+    this.last = performance.now();
+    if (!window.__MH_MANUAL) this.loop();
+  }
+
+  skip() {
+    if (!this.m || this.jumping || this.ended) return;
+    const { x, z } = this.s;
+    skipMission(this.m, this.s);
+    if (Math.hypot(this.s.x - x, this.s.z - z) > 30) this.camPos = null;
   }
 
   makeCockpit() {
@@ -239,7 +305,15 @@ export class Stage {
     const c = this.choice;
     const p = STARTS.find((q) => q.id === c.place) || STARTS[0];
     const T = this.country.t;
-    if (c.ground) {
+    const d = this.def;
+    this.m = d ? startMission(d, { plane: this.spec, air: T.air, ground: (x, z) => T.height(x, z) }) : null;
+    this.setSky(d ? d.time : c.time, d ? d.weather : c.weather);
+    let low = c.ground;
+    if (this.m) {
+      low = Boolean(this.m.spawn.ground);
+      this.s = newState(this.spec, this.m.spawn);
+      this.ctl.throttle = low ? 0 : this.s.throttle;
+    } else if (c.ground) {
       const id = this.spec.short ? p.port : p.portBig;
       const r = T.air.find((q) => q.air.id === id);
       const k = r.len / 2 - 60;
@@ -250,7 +324,7 @@ export class Stage {
       this.s = newState(this.spec, { x, y: p.alt, z, hdg: p.hdg });
       this.ctl.throttle = this.s.throttle;
     }
-    this.ctl.gear = c.ground || Boolean(this.spec.fixed);
+    this.ctl.gear = low || Boolean(this.spec.fixed);
     this.autoGear = true;
     this.ctl.ab = false;
     this.ctl.brake = false;
@@ -260,6 +334,8 @@ export class Stage {
     this.look = { x: 0, y: 0, t: 0 };
     this.fov = null;
     this.fx.reset();
+    this.gloom = 0;
+    this.action.begin(this.m);
     if (this.post) this.post.fresh = true;
   }
 
@@ -289,13 +365,16 @@ export class Stage {
 
   light(alt) {
     const c = sunColor(this.t, alt);
-    const k = this.t.night ? 0.16 : 5.4;
+    const k = (this.t.night ? 0.16 : 5.4) * (1 - 0.86 * (this.gloom || 0));
     this.sun.color.setRGB(c[0], c[1], c[2]);
     this.sun.intensity = k;
     this.pSun.color.copy(this.sun.color);
     this.pSun.intensity = k;
     this.U.uSunRgb.value.set(c[0], c[1], c[2]).multiplyScalar(k / 3.14);
-    this.U.uAmbient.value = this.t.night ? 0.012 : 0.16 + 0.22 * clamp(this.sky.u.uSun.value.y * 2, 0, 1);
+    this.U.uAmbient.value = this.t.night ? 0.012 : (0.16 + 0.22 * clamp(this.sky.u.uSun.value.y * 2, 0, 1)) * (1 - 0.4 * (this.gloom || 0));
+    const e = (this.t.night ? 1.4 : 1) * (1 - 0.55 * (this.gloom || 0));
+    this.scene.environmentIntensity = 0.95 * e;
+    this.pScene.environmentIntensity = 1.05 * e;
     this.U.uNight.value = this.t.night ? 1 : this.t.id === 'sunset' ? 0.32 : 0;
     this.post.u.uSunCol.value.set(c[0], c[1], c[2]).multiplyScalar(this.t.night ? 0.035 : 1.25);
   }
@@ -381,6 +460,7 @@ export class Stage {
   };
 
   frame(dt, draw = true) {
+    if (this.jumping) return;
     this.frames += 1;
     this.time += dt;
     const { s, ctl } = this;
@@ -394,12 +474,71 @@ export class Stage {
       if (!ctl.gear && s.agl < 160 && s.speed < this.spec.vRot * 1.45 && s.vs < 0) ctl.gear = true;
     }
     const pad = this.spec.span * 0.16;
-    advance(s, ctl, dt, { ground: (x, z) => this.world.ground(x, z), hit: (x, y, z) => this.world.hit(x, y, z, pad) });
+    const { m } = this;
+    const was = s.onGround;
+    const vs = s.vy;
+    if (!m?.hold) advance(s, m?.storm ? this.bumps(ctl, m.storm) : ctl, dt, { ground: (x, z) => this.world.ground(x, z), hit: (x, y, z) => this.world.hit(x, y, z, pad) });
+    if (s.onGround && !was && !s.crashed) this.touchdown(vs);
+    if (m) this.mission(m, dt);
     if (s.crashed && !this.ended) {
       this.ended = true;
+      if (s.crashed !== 'water') this.fx.puffs.boom(s, Math.max(1, this.spec.span / 14), true);
       this.on.end?.(s.crashed);
     }
     if (draw) this.draw(dt);
+  }
+
+  /** טלטלות בסערה: דחיפות קטנות ואקראיות על ההגאים */
+  bumps(ctl, storm) {
+    const t = this.s.time;
+    const n = (a, b) => Math.sin(t * a + b) * 0.5 + Math.sin(t * a * 2.3 + b * 3) * 0.3 + Math.sin(t * a * 4.1 + b * 7) * 0.2;
+    const k = this.s.onGround ? 0 : storm * 0.3;
+    return { ...ctl, pitch: clamp(ctl.pitch + n(1.7, 1) * k, -1, 1), roll: clamp(ctl.roll + n(1.1, 4) * k * 1.3, -1, 1) };
+  }
+
+  /** נגיעה בקרקע: עשן קטן מהצמיגים */
+  touchdown(vs) {
+    const { s } = this;
+    if (s.speed < 20 || this.U.uWet.value > 0.5) return;
+    this.on.sound?.('touch', 0);
+    const h = angles(s.q).hdg;
+    this.plane.contacts.forEach(([x, z]) => {
+      if (z < -this.spec.len * 0.1) return;
+      for (let i = 0; i < 6; i += 1) this.fx.puffs.add({ x: s.x + Math.cos(h) * x - Math.sin(h) * z, y: s.y - this.spec.gear + 0.3, z: s.z + Math.sin(h) * x + Math.cos(h) * z, vx: s.vx * 0.35 * Math.random(), vy: 1, vz: s.vz * 0.35 * Math.random(), r: 0.5 + Math.random() * 0.4, grow: 2.2 + Math.min(3, -vs), life: 1.3 + Math.random(), c: [0.75, 0.75, 0.76], a: 0.5, rise: 0.8, drag: 2 });
+    });
+  }
+
+  mission(m, dt) {
+    if (this.ended) return;
+    const { s } = this;
+    m.act.gun = Boolean(this.gun);
+    stepMission(m, s, this.ctl, dt);
+    if (m.jump) {
+      const j = m.jump;
+      m.jump = null;
+      this.cross(j);
+    }
+    while (m.say.length) this.on.say?.(m.say.shift());
+    if (m.fail) {
+      if (m.fail === 'shot') s.crashed = 'shot';
+      else {
+        this.ended = true;
+        this.on.end?.(m.fail);
+      }
+    } else if (m.result) {
+      this.ended = true;
+      this.on.done?.(m.result);
+    }
+    // ענני הסערה: העננים הרגילים מתפוגגים, ומעלינו נסגרת תקרה כהה
+    const over = m.phase === 'climb' || m.phase === 'storm' ? m.storm : 0;
+    const wet = this.w.id === 'heavy' && m.storm > 0.2 ? 1 : 0;
+    this.gloom = lerp(this.gloom, Math.max(over, m.storm * 0.75), 1 - Math.exp(-dt * 0.7));
+    this.U.uWet.value = wet;
+    const g = over > 0 ? this.gloom : 0;
+    const { w } = this;
+    const c = this.post.u.uCloud.value;
+    if (g < 0.3) c.set(w.base, w.top, w.cover * (1 - smooth(0, 0.3, g)), c.w);
+    else c.set(3500, 6200, 0.72 * smooth(0.3, 0.75, g), c.w);
   }
 
   draw(dt) {
@@ -492,7 +631,23 @@ export class Stage {
     const li = V().setFromColor(this.sun.color).multiplyScalar(this.t.night ? 0.03 : 0.75).addScalar(this.t.night ? 0.008 : 0.22);
     this.fx.update(s, obj, world, O, this.time, li, this.t.night);
     this.fx.group.visible = !inside;
-    post.render(cam, world, dt, { pbr: this.fxOn.pbr, blur: this.fxOn.motion ? 0.35 + 0.65 * fast : 0, atm: this.fxOn.atm, clouds: this.fxOn.clouds, exp: this.t.exp * (this.t.night ? 2.3 : 1), cut: this.t.night ? 0.35 : 2.6 }, this.fx.scene);
+    const { m } = this;
+    this.action.update(dt, O, world, this.fx.puffs, this.on.sound);
+    this.fx.puffs.update(dt, O, world);
+    const pu = post.u;
+    pu.uGloom.value = this.gloom;
+    pu.uFlash.value = this.action.flash;
+    // גשם: כיוון הטיפות ביחס למצלמה שטסה
+    const wetness = m ? smooth(0.2, 0.9, m.storm) * (world.y < pu.uCloud.value.x + 300 ? 1 : 0.2) : 0;
+    pu.uRain.value = wetness;
+    if (wetness > 0.01) {
+      const v = V().set(-s.vx, -9 - s.vy, -s.vz);
+      const l = v.length();
+      v.divideScalar(l).applyQuaternion(cam.quaternion.clone().invert());
+      pu.uRainDir.value.set(v.x, v.y, v.z, l);
+      pu.uRainAt.value = (pu.uRainAt.value - l * dt) % 9973;
+    }
+    post.render(cam, world, dt, { pbr: this.fxOn.pbr, blur: this.fxOn.motion ? 0.35 + 0.65 * fast : 0, atm: this.fxOn.atm, clouds: this.fxOn.clouds, exp: this.t.exp * (this.t.night ? 2.3 : 1) * (1 - 0.25 * this.gloom), cut: this.t.night ? 0.35 : 2.6 }, this.fx.scene);
     if (inside) this.drawCockpit(s, dt);
     this.project(cam, O, world);
     this.on.hud?.(this);
@@ -560,7 +715,7 @@ export class Stage {
       this.look.x *= Math.exp(-dt * 2.4);
       this.look.y *= Math.exp(-dt * 2.4);
     }
-    const shake = this.fxOn.motion && !this.ended ? (0.0009 * fast + 0.0016 * s.ab + (s.stall ? 0.004 : 0) + (s.onGround ? 0.0012 * Math.min(1, s.speed / 40) : 0)) : 0;
+    const shake = this.fxOn.motion && !this.ended ? (0.0009 * fast + 0.0016 * s.ab + (s.stall ? 0.004 : 0) + (this.m ? (s.onGround ? 0 : 0.0035 * this.m.storm) + 0.012 * (this.m.arena?.shake || 0) : 0) + (s.onGround ? 0.0012 * Math.min(1, s.speed / 40) : 0)) : 0;
     const sx = shake * Math.sin(this.time * 47) + shake * 0.6 * Math.sin(this.time * 83 + 1);
     const sy = shake * Math.sin(this.time * 53 + 2);
     if (this.view === 'in') {
@@ -636,13 +791,15 @@ export class Stage {
   /** שמות של מקומות על המסך */
   project(cam, O, w) {
     this.labels.length = 0;
+    this.pinDown(cam, O);
     const v = V();
     const near = [];
     for (const p of this.spots) {
       const d = Math.hypot(p.x - w.x, p.z - w.z);
       if (d > (p.mark ? 7000 : p.air ? 16000 : 26000) || d < 350) continue;
       v.set(p.x - O.x, p.y, p.z - O.z).project(cam);
-      if (v.z > 1 || Math.abs(v.x) > 1 - 150 / this.wh[0] || v.y > 0.8 || v.y < -0.7) continue;
+      if (v.z > 1 || Math.abs(v.x) > 1 - 150 / this.wh[0] || v.y > (this.m ? 0.35 : 0.8) || v.y < -0.7) continue;
+      if (this.pins.some((q) => Math.abs(q.x - (v.x * 0.5 + 0.5) * this.wh[0]) < 130 && Math.abs(q.y - (0.5 - v.y * 0.5) * this.wh[1]) < 46)) continue;
       near.push({ name: p.name, d, kind: p.mark ? 'mark' : p.air ? 'air' : 'city', x: (v.x * 0.5 + 0.5) * this.wh[0], y: (0.5 - v.y * 0.5) * this.wh[1] });
     }
     near.sort((a, b) => a.d * (a.kind === 'mark' ? 0.7 : 1) - b.d * (b.kind === 'mark' ? 0.7 : 1));
@@ -653,6 +810,63 @@ export class Stage {
     }
   }
 
+  /** סימוני המשימה על המסך; מה שמחוץ למסך נצמד לשוליים עם חץ */
+  pinDown(cam, O) {
+    const { m, s } = this;
+    const [W, H] = this.wh;
+    this.pins.length = 0;
+    this.nose = null;
+    this.pip = null;
+    if (!m || this.ended) return;
+    const v = V();
+    const at = (x, y, z) => {
+      v.set(x - O.x, y, z - O.z).applyMatrix4(cam.matrixWorldInverse);
+      const back = v.z > 0;
+      v.applyMatrix4(cam.projectionMatrix);
+      return { x: v.x, y: v.y, back };
+    };
+    const px = (p) => [(p.x * 0.5 + 0.5) * W, (0.5 - p.y * 0.5) * H];
+    const tall = W < H;
+    const list = m.marks.map((k) => ({ ...k, d: Math.hypot(k.x - s.x, k.y - s.y, k.z - s.z) }));
+    list.sort((a, b) => (b.id === m.arena?.lock) - (a.id === m.arena?.lock) || a.d - b.d);
+    for (const k of list.slice(0, 6)) {
+      const p = at(k.x, k.y, k.z);
+      let [x, y] = px(p);
+      let turn = null;
+      const mx = 34;
+      const top = H * (tall ? 0.24 : 0.2);
+      const low = H * (tall ? 0.6 : 0.72);
+      if (p.back || x < mx || x > W - mx || y < top || y > low) {
+        // כיוון מהמרכז; מאחור – הפוך
+        let dx = p.x * (p.back ? -1 : 1) * W;
+        let dy = -p.y * (p.back ? -1 : 1) * H;
+        if (p.back && Math.abs(dx) < W * 0.2) dx = (dx < 0 ? -1 : 1) * W * 0.6;
+        const cy = (top + low) / 2;
+        if (!p.back) dy = y - cy;
+        if (!p.back) dx = x - W / 2;
+        const f = Math.min((W / 2 - mx) / Math.max(1, Math.abs(dx)), (low - top) / 2 / Math.max(1, Math.abs(dy)));
+        if (f < 1 || p.back) {
+          x = W / 2 + dx * f;
+          y = cy + dy * f;
+          turn = Math.atan2(dy, dx);
+        }
+      }
+      // סימונים צפופים: רק הראשון מקבל שם
+      const quiet = this.pins.some((o) => Math.abs(o.x - x) < 105 && Math.abs(o.y - y) < 40);
+      this.pins.push({ id: k.id, quiet, name: k.name, kind: k.kind, d: k.d, x, y, turn, lock: k.id === m.arena?.lock });
+    }
+    if (m.arena) {
+      const f = V().set(0, 0, -1).applyQuaternion(this.plane.root.quaternion);
+      const p = at(s.x + f.x * 900, s.y + f.y * 900, s.z + f.z * 900);
+      if (!p.back) this.nose = px(p);
+    }
+    const q = pip(m, s);
+    if (q) {
+      const p = at(q.x, q.y, q.z);
+      if (!p.back && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) this.pip = px(p);
+    }
+  }
+
   dispose() {
     this.dead = true;
     this.running = false;
@@ -660,6 +874,7 @@ export class Stage {
     this.plane?.dispose();
     this.cockpit?.dispose();
     this.shade?.dispose();
+    this.action?.dispose();
     this.fx?.dispose();
     this.world?.dispose();
     this.post?.dispose();

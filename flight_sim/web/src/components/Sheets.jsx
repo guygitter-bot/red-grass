@@ -57,7 +57,7 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
       <button type="button" className="go min-h-13 w-full text-lg" onClick={onResume}>להמשיך לטוס</button>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" className="pick min-h-12 font-semibold" onClick={onAgain}>מהתחלה</button>
-        <button type="button" className="pick min-h-12 font-semibold" onClick={onHome}>מקום או מטוס אחר</button>
+        <button type="button" className="pick min-h-12 font-semibold" onClick={onHome}>למסך הפתיחה</button>
       </div>
       <div className="mt-4">
         <Switch on={set.assist} onChange={(assist) => change({ assist })} name="עזרה בייצוב" note="המטוס מתיישר לבד ולא מתהפך. בלי עזרה אפשר לעשות לולאות וגלגולים" />
@@ -72,12 +72,27 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
           {QUALITY.map(([v, n]) => <button key={n} type="button" role="radio" aria-checked={set.quality === v} className="pick min-h-11 text-sm font-semibold" onClick={() => change({ quality: v })}>{n}</button>)}
         </div>
       </div>
-      <p className="mt-4 hidden text-[13px] leading-relaxed text-muted lg:block">מקלדת: חצים להיגוי, Shift ו-Z לגז, רווח למבער, B לבלם, G לגלגלים, C למבט, Q ו-E להגה הכיוון, X ללפני ואחרי. גרירה בעכבר מסתכלת מסביב.</p>
+      <p className="mt-4 hidden text-[13px] leading-relaxed text-muted lg:block">מקלדת: חצים להיגוי, Shift ו-Z לגז, רווח למבער, B לבלם, G לגלגלים, C למבט, Q ו-E להגה הכיוון, X ללפני ואחרי. במשימות: F תותח, T טיל, H פצצה או ארגז, N נורים, L לדילוג. גרירה בעכבר מסתכלת מסביב.</p>
+    </Sheet>
+  );
+}
+
+export function DoneSheet({ done, onAgain, onHome }) {
+  return (
+    <Sheet title={done.title}>
+      <p className="mb-3 text-4xl leading-none tracking-widest text-accent" role="img" aria-label={`${done.stars} מתוך 3 כוכבים`}>{'★'.repeat(done.stars)}<span className="text-line">{'★'.repeat(3 - done.stars)}</span></p>
+      <dl className="mb-4">
+        {done.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line py-2"><dt className="text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
+      </dl>
+      <button type="button" className="go min-h-13 w-full text-lg" onClick={onHome}>למשימה הבאה</button>
+      <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onAgain}>שוב אותה משימה</button>
     </Sheet>
   );
 }
 
 const END = {
+  shot: ['המטוס הופל', 'כשנשמע צפצוף מהיר – לזרוק נורים ולפנות חזק הצידה. טיסה נמוכה מסתירה מהטילים.'],
+  missed: ['המשימה לא הושלמה', 'לא נורא. אפשר לנסות שוב, לאט יותר ועם יישור מוקדם.'],
   water: ['נגעת בים', 'גובה נמוך מדי מעל המים. כדאי להתחיל למשוך למעלה מוקדם יותר.'],
   ground: ['המטוס פגע בקרקע', 'כדי לנחות צריך מסלול או שטח ישר, גלגלים בחוץ וירידה עדינה.'],
   building: ['המטוס פגע בבניין', 'אפשר לכבות התרסקויות בהפסקה, ואז לעבור בין המגדלים בלי דאגה.'],
@@ -88,7 +103,7 @@ export function EndSheet({ why, onAgain, onHome }) {
     <Sheet title={t}>
       <p className="mb-4 text-muted">{p}</p>
       <button type="button" className="go min-h-13 w-full text-lg" onClick={onAgain}>לטוס שוב</button>
-      <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onHome}>מקום או מטוס אחר</button>
+      <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onHome}>למסך הפתיחה</button>
     </Sheet>
   );
 }

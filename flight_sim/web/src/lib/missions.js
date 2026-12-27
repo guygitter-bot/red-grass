@@ -11,7 +11,7 @@ export const MISSIONS = [
   {
     id: 'radar', kind: 'strike', planes: WAR, name: 'לשתק את המכ״ם', where: 'רכס הררי בדרום לבנון', time: 'morning', weather: 'fair',
     brief: 'תחנת מכ״ם של האויב יושבת על הרכס, ולידה סוללת טילי נ״מ. להגיע נמוך, להשמיד את המכ״ם ואת הסוללה, ולחזור.',
-    at: [33.315, 35.395], from: [33.13, 35.17], alt: 1500,
+    at: [33.415, 35.655], from: [33.255, 35.585], alt: 1900,
     units: [['radar', 0, 0, 1], ['radar', 95, 70, 1], ['bunker', -90, 60, 1], ['sam', 620, -420, 1], ['truck', -40, 120], ['truck', 40, 135]],
     bandits: [],
   },
@@ -23,7 +23,7 @@ export const MISSIONS = [
     strip: true, bandits: [[5200, 1900, -1600]],
   },
   {
-    id: 'dogfight', kind: 'air', planes: WAR, name: 'קרב אוויר', where: 'מעל הים, מול תל אביב', time: 'sunset', weather: 'fair',
+    id: 'dogfight', kind: 'air', planes: WAR, name: 'קרב אוויר', where: 'מעל הים, מול תל אביב', time: 'morning', weather: 'fair',
     brief: 'שלושה מטוסי אויב מתקרבים מהים. להפיל את כולם לפני שהם מגיעים לחוף.',
     at: [32.1, 34.45], from: [32.07, 34.7], alt: 2300,
     units: [], bandits: [[-2200, 300, -700], [-3400, 700, 600], [-9500, 500, 200]],

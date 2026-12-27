@@ -3,7 +3,7 @@ import { clamp } from './geo.js';
 
 export function makeSound(spec) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return { update() {}, crash() {}, mute() {}, stop() {} };
+  if (!Ctx) return { update() {}, crash() {}, mute() {}, stop() {}, play() {} };
   const a = new Ctx();
   // באייפון הקול נפתח רק מתוך נגיעה, והמנוע מוכן רק אחרי הטעינה – לכן פותחים בנגיעה הבאה
   const wake = () => {
@@ -49,10 +49,44 @@ export function makeSound(spec) {
   const t1 = tone('sawtooth', 60, 420);
   const t2 = tone(prop ? 'square' : 'sine', 120, prop ? 300 : 6000);
   const beep = tone('square', 620, 2400);
+  const rain = noise('highpass', 2600, 0.4);
+  const alarm = tone('square', 1150, 3200);
   let muted = false;
+  /** רעש קצר שיורד בתדר: פיצוץ, תותח, שיגור, רעם */
+  const burst = (vol, f0, f1, len, wait = 0, type = 'lowpass') => {
+    const t = a.currentTime + wait;
+    const s = a.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    const b = a.createBiquadFilter();
+    b.type = type;
+    b.frequency.setValueAtTime(f0, t);
+    b.frequency.exponentialRampToValueAtTime(f1, t + len);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, a.currentTime);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + len);
+    s.connect(b).connect(g).connect(out);
+    s.start(t, Math.random());
+    s.stop(t + len + 0.05);
+  };
+  const ping = (f, len, vol, wait = 0) => {
+    const t = a.currentTime + wait;
+    const o = a.createOscillator();
+    o.type = 'square';
+    o.frequency.value = f;
+    const g = a.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + len);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  };
   const to = (p, v, k = 0.08) => p.setTargetAtTime(v, a.currentTime, k);
   return {
-    update(s, inside, paused) {
+    /** storm = כמה גשם, warn = מרחק הטיל שמתקרב (או null) */
+    update(s, inside, paused, storm = 0, warnAt = null) {
       const on = !muted && !paused;
       to(out.gain, on ? 0.5 : 0, 0.12);
       if (!on) return;
@@ -77,7 +111,34 @@ export function makeSound(spec) {
         to(t2.g.gain, 0.012 * (0.4 + th) * dead);
       }
       const warn = s.stall && !s.crashed && Math.floor(a.currentTime * 5) % 2 === 0;
+      to(rain.g.gain, storm * (inside ? 0.12 : 0.05), 0.3);
+      const fast = warnAt === null ? 0 : warnAt < 2200 ? 11 : 5;
+      to(alarm.g.gain, fast && !s.crashed && Math.floor(a.currentTime * fast) % 2 === 0 ? 0.045 : 0, 0.008);
       to(beep.g.gain, warn ? 0.05 : 0, 0.01);
+    },
+    /** קול של אירוע: d = מרחק במטרים. רעם ופיצוץ רחוק מגיעים מאוחר וחלשים */
+    play(name, d = 0) {
+      if (muted || a.state !== 'running') return;
+      const k = 1 / (1 + d / 900);
+      const wait = Math.min(9, d / 340);
+      if (name === 'gun') burst(0.32, 2400, 500, 0.07);
+      else if (name === 'launch') burst(0.55, 3200, 260, 1.1);
+      else if (name === 'sam') burst(0.6 * k, 1500, 200, 1.6, wait * 0.4);
+      else if (name === 'drop') burst(0.2, 500, 120, 0.25);
+      else if (name === 'flare') burst(0.25, 5200, 900, 0.4, 0, 'bandpass');
+      else if (name === 'boom') burst(1.1 * k + 0.05, 900, 45, 2.2, Math.min(3, wait));
+      else if (name === 'hurt') burst(0.8, 1600, 90, 0.7);
+      else if (name === 'thunder') {
+        burst(1 * k + 0.16, d < 1500 ? 4200 : 700, 50, 3.2, wait);
+        burst(0.55 * k + 0.1, 260, 38, 5, wait + 0.35);
+      } else if (name === 'lock') {
+        ping(1500, 0.06, 0.05);
+        ping(1900, 0.08, 0.05, 0.08);
+      } else if (name === 'ring') {
+        ping(880, 0.12, 0.06);
+        ping(1320, 0.22, 0.06, 0.1);
+      } else if (name === 'radio') burst(0.12, 2600, 1500, 0.09, 0, 'bandpass');
+      else if (name === 'touch') burst(0.5, 3000, 700, 0.35, 0, 'bandpass');
     },
     crash() {
       if (muted) return;

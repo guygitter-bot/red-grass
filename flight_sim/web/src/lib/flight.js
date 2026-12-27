@@ -124,8 +124,10 @@ function step(s, c, dt, world) {
     const hdg = Math.atan2(f[0], -f[2]) + clamp(c.yaw + c.roll, -1, 1) * dt * clamp(14 / Math.max(V, 8), 0.02, 0.6) * Math.min(1, V / 4);
     s.q = fromAngles(hdg, np, bank * Math.exp(-dt * 6));
     const nf = [Math.sin(hdg), -Math.cos(hdg)];
-    const load = Math.max(0, p.m * G - L * ly - T * f[1]);
-    const mu = c.brake || c.throttle < 0.03 ? 0.38 : 0.02;
+    // בבלימה נפתחים מעצורי האוויר, והמשקל עובר מהכנפיים לגלגלים
+    const stop = c.brake || c.throttle < 0.03;
+    const load = Math.max(0, p.m * G - L * ly * (stop ? 0.25 : 1) - T * f[1]);
+    const mu = stop ? 0.38 : 0.02;
     let v = s.vx * nf[0] + s.vz * nf[1];
     const push = ax * nf[0] + az * nf[1];
     v += push * dt;

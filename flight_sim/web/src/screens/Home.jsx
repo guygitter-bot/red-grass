@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { PLANES } from '../lib/planes.js';
 import { STARTS } from '../lib/places.js';
+import { MISSIONS, missionById, missionsFor } from '../lib/missions.js';
 import { toXZ } from '../lib/geo.js';
 
 // גבולות המפה (public/world/world.json → base)
@@ -38,7 +39,7 @@ function Places({ set, change }) {
         ))}
       </div>
       <div className="min-w-0 flex-1">
-        <h2 id="where" className="mb-2 text-xl font-bold">לאן טסים?</h2>
+        <h2 id="where" className="mb-2 text-xl font-bold">מאיפה מתחילים?</h2>
         <div role="radiogroup" aria-labelledby="where" className="flex flex-col">
           {STARTS.map((p) => {
             const on = set.place === p.id;
@@ -55,13 +56,40 @@ function Places({ set, change }) {
   );
 }
 
+const GROUPS = [['מטוסי קרב', ['strike', 'air']], ['מטוס נוסעים או תובלה', ['flight', 'drop']], ['מטוס קל', ['tour']]];
+
+/** בחירת משימה מחליפה לבד למטוס שמתאים לה */
+function Missions({ set, change }) {
+  const pick = (m) => change({ mission: m.id, plane: m.planes.includes(set.plane) ? set.plane : m.planes[0] });
+  return (
+    <div role="radiogroup" aria-label="משימות" className="flex flex-col gap-5">
+      {GROUPS.map(([name, kinds]) => (
+        <section key={name}>
+          <h3 className="mb-1 text-sm font-semibold text-muted">{name}</h3>
+          {MISSIONS.filter((m) => kinds.includes(m.kind)).map((m) => {
+            const on = set.mission === m.id;
+            const n = set.stars[m.id] || 0;
+            return (
+              <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => pick(m)} className={`flex min-h-12 w-full flex-col justify-center border-b border-line px-2 py-1.5 text-start ${on ? 'rounded-lg bg-accent text-accent-ink' : ''}`}>
+                <span className="flex w-full items-baseline justify-between gap-2 text-[17px] font-semibold leading-tight">{m.name}{n > 0 && <span role="img" aria-label={`${n} כוכבים`} className="text-[15px]">{'★'.repeat(n)}</span>}</span>
+                <span className={`text-[13px] leading-snug ${on ? '' : 'text-muted'}`}>{m.where}</span>
+                {on && <span className="mt-1.5 text-[15px] leading-snug">{m.brief || `יוצאים מהשרוול בנתב״ג, מסיעים למסלול שהמגדל בוחר, ממריאים, עוברים סופת רעמים מעל הים ונוחתים ב${m.city}. את ההסעה אפשר לדלג.`}</span>}
+              </button>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function Planes({ set, change }) {
   return (
     <section aria-labelledby="which">
       <h2 id="which" className="mb-2 text-xl font-bold">באיזה מטוס?</h2>
       <div role="radiogroup" aria-labelledby="which" className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {PLANES.map((p, i) => (
-          <button key={p.id} type="button" role="radio" aria-checked={set.plane === p.id} onClick={() => change({ plane: p.id })} className={`pick flex flex-col overflow-hidden text-start ${i === 0 ? 'col-span-2' : ''}`}>
+          <button key={p.id} type="button" role="radio" aria-checked={set.plane === p.id} onClick={() => change({ plane: p.id, mission: set.mission && !missionById(set.mission).planes.includes(p.id) ? missionsFor(p.id)[0].id : set.mission })} className={`pick flex flex-col overflow-hidden text-start ${i === 0 ? 'col-span-2' : ''}`}>
             <img src={`img/${p.id}.webp`} alt="" width="480" height="270" className={`w-full object-cover ${i === 0 ? 'aspect-[21/9] md:aspect-auto md:h-0 md:grow md:object-[50%_60%]' : 'aspect-video'}`} />
             <span className="block px-3 pt-2 text-[17px] font-bold leading-tight">{p.kind} <span className="font-normal text-muted">{p.name}</span></span>
             <span className="block px-3 pb-3 pt-0.5 text-[13px] leading-snug text-muted">{p.note}</span>
@@ -75,6 +103,7 @@ function Planes({ set, change }) {
 export default function Home({ set, change, crashed, onFly }) {
   const place = STARTS.find((p) => p.id === set.place);
   const plane = PLANES.find((p) => p.id === set.plane);
+  const mission = missionById(set.mission);
   return (
     <div className="min-h-full bg-page pb-28 lg:pb-32">
       <header className="relative h-[34vh] min-h-[220px] overflow-hidden lg:h-[46vh]">
@@ -87,20 +116,26 @@ export default function Home({ set, change, crashed, onFly }) {
       </header>
       <main className="mx-auto grid max-w-6xl gap-8 px-4 pt-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
         {crashed && <p className="rounded-xl bg-soft p-3 text-[15px] lg:col-span-2">בפעם הקודמת הטעינה נעצרה באמצע, אז הפעם נפתח בגרפיקה קלה יותר.</p>}
-        <Places set={set} change={change} />
+        <div>
+          <div role="radiogroup" aria-label="סוג הטיסה" className="mb-5 grid grid-cols-2 gap-2">
+            <button type="button" role="radio" aria-checked={!mission} className="pick min-h-13 text-[17px] font-bold" onClick={() => change({ mission: null })}>טיסה חופשית</button>
+            <button type="button" role="radio" aria-checked={Boolean(mission)} className="pick min-h-13 text-[17px] font-bold" onClick={() => !mission && change({ mission: missionsFor(set.plane)[0].id })}>משימות</button>
+          </div>
+          {mission ? <Missions set={set} change={change} /> : <Places set={set} change={change} />}
+        </div>
         <div className="flex flex-col gap-7">
           <Planes set={set} change={change} />
-          <section className="grid gap-4 md:grid-cols-2">
+          {!mission && <section className="grid gap-4 md:grid-cols-2">
             <Row label="שעה" items={TIMES} value={set.time} onPick={(time) => change({ time })} />
             <Row label="מזג אוויר" items={WEATHER} value={set.weather} onPick={(weather) => change({ weather })} />
             <Row label="מתחילים" items={FROM} value={set.ground} onPick={(ground) => change({ ground })} />
-          </section>
+          </section>}
         </div>
       </main>
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-page px-4 pb-[max(.8rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
-          <p className="hidden flex-1 text-muted sm:block">{plane.kind} {plane.name}, {place.name}</p>
-          <button type="button" className="go min-h-14 flex-1 text-xl sm:max-w-sm" onClick={onFly}>להמריא</button>
+          <p className="hidden flex-1 text-muted sm:block">{plane.kind} {plane.name}, {mission ? mission.name : place.name}</p>
+          <button type="button" className="go min-h-14 flex-1 text-xl sm:max-w-sm" onClick={onFly}>{mission ? 'לצאת למשימה' : 'להמריא'}</button>
         </div>
       </div>
     </div>

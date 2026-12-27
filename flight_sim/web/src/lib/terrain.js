@@ -53,7 +53,8 @@ export class Terrain {
   }
 
   /** מוסיף יעד מחוץ לארץ (כמה כתמים) ומחשב מחדש את גובה המסלולים שלו */
-  addRegion(patches) {
+  addRegion(patches, id) {
+    (this.regions ||= new Set()).add(id);
     patches.forEach((p) => {
       this.add(p);
     });

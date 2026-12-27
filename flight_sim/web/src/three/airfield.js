@@ -4,10 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAVE, layout, runwayName } from '../lib/airport.js';
 import { pavedMaterial } from './materials.js';
 
-/** כמה קופסאות עם צבע לכל אחת: [x, y, z, רוחב, גובה, עומק, צבע] */
+/** כמה קופסאות עם צבע לכל אחת: [x, y, z, רוחב, גובה, עומק, צבע, סיבוב, הטיה] */
 export function boxes(list) {
-  return mergeGeometries(list.map(([x, y, z, w, h, d, c, ry = 0]) => {
-    const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
+  return mergeGeometries(list.map(([x, y, z, w, h, d, c, ry = 0, rz = 0]) => {
+    const g = new THREE.BoxGeometry(w, h, d).rotateZ(rz).rotateY(ry).translate(x, y, z);
     g.deleteAttribute('uv');
     const k = new THREE.Color(c);
     g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: 24 }, () => [k.r, k.g, k.b]).flat(), 3));

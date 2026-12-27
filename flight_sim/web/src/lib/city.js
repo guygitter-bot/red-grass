@@ -135,6 +135,7 @@ export class Country {
     for (const r of this.roads) {
       for (let i = 0; i < r.pts.length - 1; i += 1) this.roadBins.add(r.pts[i][0], r.pts[i][1], 170, { a: r.pts[i], b: r.pts[i + 1], half: r.half });
     }
+    // ציון דרך של יעד באירופה קיים רק אחרי שהאזור נטען
     this.marks = MARKS.map((m) => {
       const [x, z] = toXZ(m.lat, m.lon);
       return { ...m, x, z };
@@ -161,7 +162,7 @@ export class Country {
       const cx = (i + 0.25 + r() * 0.5) * S;
       const cz = (j + 0.25 + r() * 0.5) * S;
       const h = this.t.height(cx, cz);
-      const ok = r() < lerp(0.62, 0.05, this.arid(cx, cz, h)) && this.t.shore(cx, cz) > 700 && cx > -60000 && cx < 82000;
+      const ok = r() < lerp(0.62, 0.05, this.arid(cx, cz, h)) && this.t.shore(cx, cz) > 700 && ((cx > -60000 && cx < 82000) || cx < -500000);
       this.village.set(k, ok ? { x: cx, z: cz, r: 330 + r() * 330, d: 0.5, k: 2, name: '' } : null);
     }
     return this.village.get(k);

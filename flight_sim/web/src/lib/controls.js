@@ -15,13 +15,14 @@ const AXES = {
   ArrowUp: ['y', 1], KeyW: ['y', 1], ArrowDown: ['y', -1], KeyS: ['y', -1],
   ArrowRight: ['roll', 1], KeyD: ['roll', 1], ArrowLeft: ['roll', -1], KeyA: ['roll', -1],
   KeyE: ['yaw', 1], KeyQ: ['yaw', -1], ShiftLeft: ['thr', 1], ShiftRight: ['thr', 1], ControlLeft: ['thr', -1], KeyZ: ['thr', -1],
+  KeyF: ['gun', 1],
 };
-export const ACTIONS = { Space: 'ab', KeyB: 'brake', KeyG: 'gear', KeyC: 'view', KeyV: 'view', Escape: 'pause', KeyP: 'pause', KeyX: 'fx', Digit0: 'before', KeyR: 'again' };
+export const ACTIONS = { Space: 'ab', KeyB: 'brake', KeyG: 'gear', KeyC: 'view', KeyV: 'view', Escape: 'pause', KeyP: 'pause', KeyX: 'fx', Digit0: 'before', KeyR: 'again', KeyT: 'missile', KeyH: 'bomb', KeyN: 'flare', KeyL: 'skip' };
 
 export function axes(down, invert) {
-  const o = { y: 0, roll: 0, yaw: 0, thr: 0 };
+  const o = { y: 0, roll: 0, yaw: 0, thr: 0, gun: 0 };
   for (const k of down) if (AXES[k]) o[AXES[k][0]] += AXES[k][1];
   const c = (v) => clamp(v, -1, 1);
-  return { pitch: c(invert ? -o.y : o.y) || 0, roll: c(o.roll), yaw: c(o.yaw), thr: c(o.thr) };
+  return { pitch: c(invert ? -o.y : o.y) || 0, roll: c(o.roll), yaw: c(o.yaw), thr: c(o.thr), gun: o.gun > 0 };
 }
 export const isAxis = (code) => code in AXES;
