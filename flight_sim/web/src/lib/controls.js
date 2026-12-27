@@ -17,7 +17,7 @@ const AXES = {
   KeyE: ['yaw', 1], KeyQ: ['yaw', -1], ShiftLeft: ['thr', 1], ShiftRight: ['thr', 1], ControlLeft: ['thr', -1], KeyZ: ['thr', -1],
   KeyF: ['gun', 1],
 };
-export const ACTIONS = { Space: 'ab', KeyB: 'brake', KeyG: 'gear', KeyC: 'view', KeyV: 'view', Escape: 'pause', KeyP: 'pause', KeyX: 'fx', Digit0: 'before', KeyR: 'again', KeyT: 'missile', KeyH: 'bomb', KeyN: 'flare', KeyL: 'skip' };
+export const ACTIONS = { Space: 'ab', KeyB: 'brake', KeyG: 'gear', KeyC: 'view', KeyV: 'view', Escape: 'pause', KeyP: 'pause', KeyX: 'fx', Digit0: 'before', KeyR: 'again', KeyT: 'missile', KeyH: 'bomb', KeyN: 'flare', KeyL: 'skip', KeyJ: 'spin', KeyK: 'land' };
 
 export function axes(down, invert) {
   const o = { y: 0, roll: 0, yaw: 0, thr: 0, gun: 0 };
