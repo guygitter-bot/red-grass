@@ -41,8 +41,22 @@ export function newState(plane, { x, y, z, hdg, ground = false }) {
   return {
     plane, x, y: ground ? y + plane.gear : y, z, q: fromAngles(h, ground ? 0 : 0.02), vx: Math.sin(h) * v, vy: 0, vz: -Math.cos(h) * v,
     throttle: ground ? 0 : 0.62, ab: 0, alpha: 0, beta: 0, g: 1, speed: v, onGround: ground, gear: ground || plane.fixed ? 1 : 0, flaps: ground ? 1 : 0, brake: 0,
-    wp: 0, wr: 0, wy: 0, stall: false, crashed: null, landed: false, flew: !ground, time: 0, acc: 0, agl: 0, vs: 0,
+    wp: 0, wr: 0, wy: 0, spin: null, stall: false, crashed: null, why: null, landed: false, flew: !ground, time: 0, acc: 0, agl: 0, vs: 0,
   };
+}
+
+/** גלגול שלם: כמה מהר, וכמה גובה צריך מתחת. הכבדים מתגלגלים כאן מהר יותר מהמציאות, אחרת הם נופלים באמצע */
+export const spinRate = (p) => clamp(p.roll, 1.5, 3.2);
+export const spinRoom = (p) => (p.nmax > 5 ? 100 : p.fixed ? 130 : 230);
+/** מתחיל גלגול שלם (dir: ‎1 ימינה, ‎-1 שמאלה). מחזיר null, או את הסיבה שאי אפשר: ground / low / slow */
+export function startSpin(s, dir) {
+  if (s.crashed || s.onGround) return 'ground';
+  if (s.spin) return null;
+  if (s.agl < spinRoom(s.plane)) return 'low';
+  if (s.stall || s.speed < s.plane.vRot * 1.6) return 'slow';
+  const d = dir < 0 ? -1 : 1;
+  s.spin = { d, left: Math.PI * 2 - d * angles(s.q).bank, vy: clamp(s.vy, -4, 12) };
+  return null;
 }
 
 /** דחף בניוטון. לבוכנה / טורבו־פרופ ההספק קבוע, לכן הדחף יורד עם המהירות */
@@ -74,7 +88,7 @@ function step(s, c, dt, world) {
   s.time += dt;
   s.throttle += clamp(c.throttle - s.throttle, -dt * 0.9, dt * 0.55);
   s.ab += clamp((c.ab && p.ab && s.throttle > 0.9 ? 1 : 0) - s.ab, -dt * 3, dt * 1.6);
-  s.brake += clamp((c.brake ? 1 : 0) - s.brake, -dt * 2.5, dt * 2.5);
+  s.brake += clamp((c.brake || c.slow ? 1 : 0) - s.brake, -dt * 2.5, dt * 2.5);
   if (!p.fixed) s.gear += clamp((c.gear ? 1 : 0) - s.gear, -dt * 0.35, dt * 0.35);
   const V = Math.max(0.01, Math.hypot(s.vx, s.vy, s.vz));
   const vStall = p.vRot * 0.92;
@@ -127,7 +141,9 @@ function step(s, c, dt, world) {
     // בבלימה נפתחים מעצורי האוויר, והמשקל עובר מהכנפיים לגלגלים
     const stop = c.brake || c.throttle < 0.03;
     const load = Math.max(0, p.m * G - L * ly * (stop ? 0.25 : 1) - T * f[1]);
-    const mu = stop ? 0.38 : 0.02;
+    // מחוץ למסלול האדמה הרכה בולמת. בלי עזרה זו התרסקות כבר במהירות נמוכה
+    const wild = !gr.runway && !gr.flat;
+    const mu = wild ? 0.5 : stop ? 0.38 : 0.02;
     let v = s.vx * nf[0] + s.vz * nf[1];
     const push = ax * nf[0] + az * nf[1];
     v += push * dt;
@@ -138,7 +154,10 @@ function step(s, c, dt, world) {
     s.wr = 0;
     s.wp = 0;
     if (V > p.vRot * 0.9) s.flew = s.flew || ay > 0;
-    if (!gr.runway && !gr.flat && V > 14 && c.solid !== false) s.crashed = 'ground';
+    if (wild && V > (c.assist ? 40 : 14) && c.solid !== false) {
+      s.crashed = 'ground';
+      s.why = 'off';
+    }
   } else {
     // עומס מבוקש ← זווית התקפה מבוקשת ← קצב עלרוד
     const cosG = Math.sqrt(Math.max(0, 1 - vh[1] * vh[1]));
@@ -147,6 +166,15 @@ function step(s, c, dt, world) {
     // עזרת ייצוב: לא מתהפכים ולא צוללים ישר למטה
     if (c.assist && pitch > 0.9 && c.pitch > 0) n = Math.min(n, hold - (pitch - 0.9) * 4);
     if (c.assist && pitch < -0.85 && c.pitch < 0) n = Math.max(n, hold + (-0.85 - pitch) * 4);
+    // ריכוך לפני נגיעה: מעל מסלול או שטח ישר, עם גלגלים בחוץ, הירידה נבלמת לבד ככל שמתקרבים
+    const above = s.y - p.gear - gr.h;
+    const cushion = c.assist && !s.spin && (s.gear > 0.5 || c.gear) && above < 90 && !gr.water && (gr.runway || gr.flat);
+    if (cushion) {
+      const sink = -(1.1 + 0.2 * Math.max(0, above));
+      if (s.vy < sink) n = Math.max(n, hold + (sink - s.vy) * 0.35);
+    }
+    // בזמן גלגול שלם העומס רק שומר על הגובה: למעלה כשהמטוס ישר, ולמטה כשהוא הפוך
+    if (s.spin) n = clamp((1 + (s.spin.vy - s.vy) * 0.25) * u[1] * (p.nmax > 5 ? 1.7 : 2.2), p.nmin, p.nmax);
     n = clamp(n, p.nmin, p.nmax);
     const aCmd = clamp(((n * p.m * G) / Math.max(q * p.S, 1) - p.cl0 - p.flaps * s.flaps) / p.cla, -p.amax * 0.5, p.amax);
     const pathUp = (ax * lx + ay * ly + az * lz) / Math.max(V, 15);
@@ -154,9 +182,17 @@ function step(s, c, dt, world) {
     const maxW = p.nmax > 5 ? 1.1 : 0.45;
     s.wp += (clamp((aCmd - s.alpha) * 3.2 + pathUp, -maxW, maxW) * clamp(auth * 1.6, 0, 1) - 0.35 * (1 - auth) - s.wp) * (1 - Math.exp(-dt * 7));
     let wr;
-    if (c.assist) wr = clamp((c.roll * p.bank * (Math.PI / 180) - bank) * 2.4, -p.roll, p.roll);
+    if (s.spin) wr = s.spin.d * Math.min(spinRate(p), 0.35 + s.spin.left * 2.5);
+    else if (c.assist) wr = clamp((c.roll * (cushion ? clamp(above / 25, 0.12, 1) : 1) * p.bank * (Math.PI / 180) - bank) * 2.4, -p.roll, p.roll);
     else wr = c.roll * p.roll;
-    s.wr += (wr * auth - s.wr) * (1 - Math.exp(-dt * (p.nmax > 5 ? 8 : 4)));
+    s.wr += (wr * (s.spin ? 1 : auth) - s.wr) * (1 - Math.exp(-dt * (p.nmax > 5 ? 8 : 4)));
+    if (s.spin) {
+      s.spin.left -= s.spin.d * s.wr * dt;
+      if (s.spin.left <= 0.02) {
+        s.spin = null;
+        s.wr *= 0.3;
+      }
+    }
     s.wy += (pathR + s.beta * 1.6 + c.yaw * 0.18 * auth - s.wy) * (1 - Math.exp(-dt * 6));
     const h = dt / 2;
     const dq = [s.wp * h, -s.wy * h, -s.wr * h, 1];
@@ -176,9 +212,11 @@ function step(s, c, dt, world) {
   const low = s.y - (s.gear > 0.8 ? p.gear : p.gear * 0.35);
   if (low <= gr.h) {
     if (!s.onGround) {
-      const soft = s.vy > -5.2 && Math.abs(bank) < 0.45 && pitch > -0.12 && s.gear > 0.8 && !gr.water && (gr.runway || gr.flat);
-      if (soft) {
+      const easy = c.assist ? 1.4 : 1;
+      s.why = gr.water ? 'water' : !gr.runway && !gr.flat ? 'rough' : s.gear <= 0.8 ? 'gear' : Math.abs(bank) >= 0.45 ? 'bank' : s.vy <= -5.2 * easy ? 'sink' : pitch <= -0.12 * easy ? 'nose' : null;
+      if (!s.why) {
         s.onGround = true;
+        s.spin = null;
         s.landed = s.flew;
       } else if (c.solid === false) {
         s.vy = Math.abs(s.vy) * 0.3 + 6;

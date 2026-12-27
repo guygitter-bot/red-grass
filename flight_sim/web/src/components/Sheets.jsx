@@ -60,7 +60,7 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
         <button type="button" className="pick min-h-12 font-semibold" onClick={onHome}>למסך הפתיחה</button>
       </div>
       <div className="mt-4">
-        <Switch on={set.assist} onChange={(assist) => change({ assist })} name="עזרה בייצוב" note="המטוס מתיישר לבד ולא מתהפך. בלי עזרה אפשר לעשות לולאות וגלגולים" />
+        <Switch on={set.assist} onChange={(assist) => change({ assist })} name="עזרה בייצוב" note="המטוס מתיישר לבד ולא מתהפך. גלגול שלם עושים בכפתור. בלי עזרה אפשר גם לולאות" />
         <Switch on={set.invert} onChange={(invert) => change({ invert })} name="מקל כמו במטוס אמיתי" note="מושכים למטה והאף עולה" />
         <Switch on={!set.solid} onChange={(v) => change({ solid: !v })} name="בלי התרסקות" />
         <Switch on={set.sound} onChange={(sound) => change({ sound })} name="קול" />
@@ -72,7 +72,7 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
           {QUALITY.map(([v, n]) => <button key={n} type="button" role="radio" aria-checked={set.quality === v} className="pick min-h-11 text-sm font-semibold" onClick={() => change({ quality: v })}>{n}</button>)}
         </div>
       </div>
-      <p className="mt-4 hidden text-[13px] leading-relaxed text-muted lg:block">מקלדת: חצים להיגוי, Shift ו-Z לגז, רווח למבער, B לבלם, G לגלגלים, C למבט, Q ו-E להגה הכיוון, X ללפני ואחרי. במשימות: F תותח, T טיל, H פצצה או ארגז, N נורים, L לדילוג. גרירה בעכבר מסתכלת מסביב.</p>
+      <p className="mt-4 hidden text-[13px] leading-relaxed text-muted lg:block">מקלדת: חצים להיגוי, Shift ו-Z לגז, רווח למבער, B לבלם, G לגלגלים, J לגלגול שלם, K לנחיתה, C למבט, Q ו-E להגה הכיוון, X ללפני ואחרי. במשימות: F תותח, T טיל, H פצצה או ארגז, N נורים, L לדילוג. גרירה בעכבר מסתכלת מסביב.</p>
     </Sheet>
   );
 }
@@ -94,7 +94,13 @@ const END = {
   shot: ['המטוס הופל', 'כשנשמע צפצוף מהיר – לזרוק נורים ולפנות חזק הצידה. טיסה נמוכה מסתירה מהטילים.'],
   missed: ['המשימה לא הושלמה', 'לא נורא. אפשר לנסות שוב, לאט יותר ועם יישור מוקדם.'],
   water: ['נגעת בים', 'גובה נמוך מדי מעל המים. כדאי להתחיל למשוך למעלה מוקדם יותר.'],
-  ground: ['המטוס פגע בקרקע', 'כדי לנחות צריך מסלול או שטח ישר, גלגלים בחוץ וירידה עדינה.'],
+  ground: ['המטוס פגע בקרקע', 'כדי לנחות צריך מסלול או שטח ישר, גלגלים בחוץ וירידה עדינה. אפשר גם ללחוץ על "נחיתה".'],
+  gear: ['נחיתה בלי גלגלים', 'הגלגלים לא היו בחוץ בזמן הנגיעה. אפשר ללחוץ על "נחיתה", והמטוס ינחת לבד.'],
+  sink: ['נגיעה חזקה מדי', 'המטוס ירד מהר מדי. להתיישר מעל המסלול, להוריד גז ולתת לו להתיישב לבד. אפשר גם ללחוץ על "נחיתה".'],
+  bank: ['הכנף נגעה בקרקע', 'המטוס היה מוטה הצידה בזמן הנגיעה. כדאי להתיישר קודם.'],
+  nose: ['המטוס פגע עם האף', 'לפני הנגיעה צריך ליישר את האף, ואז לתת למטוס לשקוע לאט.'],
+  rough: ['אין כאן איפה לנחות', 'נוחתים על מסלול או בשדה ישר. הכפתור "נחיתה" לוקח למסלול הקרוב.'],
+  off: ['ירדת מהמסלול', 'המטוס התגלגל לשטח לא ישר. לבלום מוקדם יותר, ולהישאר באמצע המסלול.'],
   building: ['המטוס פגע בבניין', 'אפשר לכבות התרסקויות בהפסקה, ואז לעבור בין המגדלים בלי דאגה.'],
 };
 export function EndSheet({ why, onAgain, onHome }) {

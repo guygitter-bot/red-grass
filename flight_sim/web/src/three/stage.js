@@ -1,6 +1,8 @@
 // הבמה: טוען את הארץ, מחזיק את הסצנות (עולם, מטוס, תא טייס), המצלמות ולולאת הציור
 import * as THREE from 'three';
-import { advance, angles, newState } from '../lib/flight.js';
+import { advance, angles, newState, startSpin } from '../lib/flight.js';
+import { runwayName } from '../lib/airport.js';
+import { FULL, canLandFromHere, finalSpot, helpLanding, leftLanding, lineUp, newLanding, pickRunway, stepLanding } from '../lib/landing.js';
 import { clamp, lerp, smooth, toXZ } from '../lib/geo.js';
 import { AIRPORTS, CITIES, STARTS } from '../lib/places.js';
 import { MARKS } from '../lib/landmarks.js';
@@ -65,11 +67,12 @@ async function loadRegion(country, id) {
 const V = () => new THREE.Vector3();
 
 export class Stage {
-  constructor(canvas, { tier, mission, onStep, onHud, onEnd, onLost, onJump, onDone, onSay, onSound }) {
+  constructor(canvas, { tier, mission, onStep, onHud, onEnd, onLost, onJump, onDone, onSay, onSound, onLand }) {
     this.canvas = canvas;
     this.tier = { ...TIERS[tier] };
-    this.on = { step: onStep, hud: onHud, end: onEnd, lost: onLost, jump: onJump, done: onDone, say: onSay, sound: onSound };
+    this.on = { step: onStep, hud: onHud, end: onEnd, lost: onLost, jump: onJump, done: onDone, say: onSay, sound: onSound, land: onLand };
     this.def = missionById(mission);
+    this.land = null; // נחיתה עם עזרה: lib/landing.js
     this.fxOn = Object.fromEntries(EFFECTS.map((e) => [e.id, true]));
     this.ctl = { pitch: 0, roll: 0, yaw: 0, throttle: 0.62, ab: false, brake: false, gear: false, assist: true, solid: true };
     this.input = { pitch: 0, roll: 0, yaw: 0 };
@@ -267,11 +270,18 @@ export class Stage {
       setTimeout(ok, 450);
     });
     if (this.dead) return;
-    if (j.land) {
+    if (j.ground) {
+      this.s = newState(this.spec, j);
+      Object.assign(this.ctl, { throttle: 0, gear: true, ab: false, brake: false, pitch: 0, roll: 0 });
+      this.autoGear = true;
+      this.camPos = null;
+      this.low = null;
+      this.fx.reset();
+    } else if (j.land) {
       this.s = newState(this.spec, { x: j.x, y: j.y, z: j.z, hdg: j.hdg });
       const h = (j.hdg * Math.PI) / 180;
       Object.assign(this.s, { vx: Math.sin(h) * j.v, vz: -Math.cos(h) * j.v, vy: -j.v * 0.05, speed: j.v, throttle: j.thr, gear: 1 });
-      Object.assign(this.ctl, { throttle: j.thr, gear: true, ab: false, brake: false });
+      Object.assign(this.ctl, { throttle: j.thr, gear: true, ab: false, brake: false, pitch: 0, roll: 0 });
       this.autoGear = false; // בנחיתה הגלגלים כבר בחוץ
       this.camPos = null;
       this.gloom = 0;
@@ -286,6 +296,51 @@ export class Stage {
     this.running = true;
     this.last = performance.now();
     if (!window.__MH_MANUAL) this.loop();
+  }
+
+  /** גלגול שלם, לכיוון שאליו מטים את המקל. מחזיר סיבה אם אי אפשר */
+  spin() {
+    const { s } = this;
+    if (this.jumping || this.ended || this.m?.hold) return 'ground';
+    if (this.land?.auto) return 'landing';
+    const b = angles(s.q).bank;
+    const way = this.input.roll || (Math.abs(b) > 0.25 ? b : 1);
+    return startSpin(s, way);
+  }
+
+  /** אפשר לבקש נחיתה: בטיסה חופשית תמיד, ובטיסה לאירופה כשמתקרבים ליעד */
+  get canLand() {
+    return !this.m || (this.m.phase === 'approach' && !this.m.jump);
+  }
+
+  /** הכפתור "נחיתה": הטייס האוטומטי נוחת במסלול הקרוב. על הקרקע אחרי עצירה – חזרה לתחילת המסלול */
+  goLand() {
+    const { s, m } = this;
+    if (this.jumping || this.ended || !this.canLand) return null;
+    const T = this.country.t;
+    if (s.onGround) {
+      if (m || s.speed > 3) return null;
+      this.land = null;
+      const j = lineUp(T.air, s);
+      if (j.far < 150) return 'ready';
+      this.cross({ ...j, text: 'חוזרים לתחילת המסלול', sub: '' });
+      return null;
+    }
+    if (this.land?.auto) {
+      this.noLand();
+      return 'off';
+    }
+    const keep = this.land && canLandFromHere(this.land.r, s) ? this.land.r : null;
+    const r = m ? m.dest : keep || pickRunway(T.air, s, (x, z) => T.height(x, z));
+    s.spin = null;
+    this.land = newLanding(r);
+    if (canLandFromHere(r, s)) {
+      this.ctl.gear = true;
+      this.autoGear = false;
+      return 'auto';
+    }
+    this.cross({ ...finalSpot(r, this.spec), land: true, time: this.t.id, weather: this.w.id, text: `נוחתים ב${r.air.name}`, sub: `מסלול ${runwayName(r.hdg)}` });
+    return 'auto';
   }
 
   skip() {
@@ -307,6 +362,7 @@ export class Stage {
     const p = STARTS.find((q) => q.id === c.place) || STARTS[0];
     const T = this.country.t;
     const d = this.def;
+    this.land = null;
     this.m = d ? startMission(d, { plane: this.spec, air: T.air, ground: (x, z) => T.height(x, z) }) : null;
     this.setSky(d ? d.time : c.time, d ? d.weather : c.weather);
     let low = c.ground;
@@ -470,23 +526,66 @@ export class Stage {
     ctl.pitch += (this.input.pitch - ctl.pitch) * k;
     ctl.roll += (this.input.roll - ctl.roll) * k;
     ctl.yaw += (this.input.yaw - ctl.yaw) * k;
+    const { m } = this;
     if (this.autoGear && !this.spec.fixed) {
       if (ctl.gear && !s.onGround && s.agl > 45 && s.vs > 0) ctl.gear = false;
       if (!ctl.gear && s.agl < 160 && s.speed < this.spec.vRot * 1.45 && s.vs < 0) ctl.gear = true;
     }
+    if (!m?.hold) {
+      const low = s.agl < 150 && !m?.arena ? this.world.ground(s.x, s.z) : null;
+      helpLanding(this.country.t.air, s, ctl, this.autoGear, Boolean(low && !low.water && (low.flat || low.runway)));
+      if (this.land) this.landing(ctl);
+    }
     const pad = this.spec.span * 0.16;
-    const { m } = this;
     const was = s.onGround;
     const vs = s.vy;
     if (!m?.hold) advance(s, m?.storm ? this.bumps(ctl, m.storm) : ctl, dt, { ground: (x, z) => this.world.ground(x, z), hit: (x, y, z) => this.world.hit(x, y, z, pad) });
-    if (s.onGround && !was && !s.crashed) this.touchdown(vs);
+    if (s.onGround && !was && !s.crashed) {
+      this.touchdown(vs);
+      // נגענו עם גז נמוך: בלימה לבד. גז משחרר את הבלם
+      if (ctl.assist && ctl.throttle < FULL) Object.assign(ctl, { throttle: 0, ab: false, brake: true });
+    } else if (s.onGround && ctl.brake && this.held !== ctl.throttle && ctl.throttle > 0.3) ctl.brake = false;
+    this.held = ctl.throttle;
     if (m) this.mission(m, dt);
     if (s.crashed && !this.ended) {
       this.ended = true;
       if (s.crashed !== 'water') this.fx.puffs.boom(s, Math.max(1, this.spec.span / 14), true);
-      this.on.end?.(s.crashed);
+      this.on.end?.(s.crashed === 'ground' && s.why && s.vy > -20 ? s.why : s.crashed); // צלילה לקרקע היא לא ניסיון נחיתה
     }
     if (draw) this.draw(dt);
+  }
+
+  /** ביטול הנחיתה: חוזרים לטיסה רגילה */
+  noLand() {
+    const { s, ctl } = this;
+    this.land = null;
+    this.autoGear = true;
+    ctl.brake = false;
+    if (s.agl > 45 && !this.spec.fixed) ctl.gear = false;
+    if (ctl.throttle < 0.5) ctl.throttle = 0.62;
+  }
+
+  /** נחיתה עם עזרה: נגיעה במקל לוקחת את ההגה מהטייס האוטומטי */
+  landing(ctl) {
+    const L = this.land;
+    const { s, input } = this;
+    if (L.auto && !s.onGround && Math.abs(input.pitch) + Math.abs(input.roll) > 0.25) {
+      L.auto = false;
+      ctl.brake = false;
+      this.on.land?.('manual');
+    }
+    if (leftLanding(L, s)) {
+      this.noLand();
+      return;
+    }
+    stepLanding(L, s, ctl);
+    if (L.phase === 'stop') {
+      this.land = null;
+      this.autoGear = true;
+      ctl.brake = false;
+      s.landed = false;
+      if (!this.m) this.on.land?.('stop');
+    }
   }
 
   /** טלטלות בסערה: דחיפות קטנות ואקראיות על ההגאים */
@@ -746,9 +845,10 @@ export class Stage {
       const d = spec.cam * (1 + 0.1 * s.ab) * (tall ? 1.4 : 1);
       const e = angles(s.q);
       const target = new THREE.Quaternion().copy(q);
-      const level = new THREE.Quaternion().setFromEuler(new THREE.Euler(e.pitch, -e.hdg, -e.bank * 0.32, 'YXZ'));
+      const level = new THREE.Quaternion().setFromEuler(new THREE.Euler(e.pitch, -e.hdg, s.spin ? 0 : -e.bank * 0.32, 'YXZ'));
       const steep = smooth(1.1, 1.45, Math.abs(e.pitch));
-      target.copy(level).slerp(q, spec.nmax > 5 && !this.ctl.assist ? Math.max(steep, 0.55) : steep);
+      // בגלגול שלם המצלמה נשארת ישרה, ורואים את המטוס מסתובב
+      target.copy(level).slerp(q, s.spin ? 0 : spec.nmax > 5 && !this.ctl.assist ? Math.max(steep, 0.55) : steep);
       if (!this.camPos) this.camPos = target.clone();
       else this.camPos.slerp(target, 1 - Math.exp(-dt * (spec.nmax > 5 ? 4.6 : 3)));
       // על הקרקע המצלמה יורדת וזזה הצידה, כדי שיראו את הגלגלים והמסלול
@@ -822,7 +922,8 @@ export class Stage {
     this.pins.length = 0;
     this.nose = null;
     this.pip = null;
-    if (!m || this.ended) return;
+    const marks = m ? m.marks : this.land?.marks;
+    if (!marks || this.ended) return;
     const v = V();
     const at = (x, y, z) => {
       v.set(x - O.x, y, z - O.z).applyMatrix4(cam.matrixWorldInverse);
@@ -832,8 +933,8 @@ export class Stage {
     };
     const px = (p) => [(p.x * 0.5 + 0.5) * W, (0.5 - p.y * 0.5) * H];
     const tall = W < H;
-    const list = m.marks.map((k) => ({ ...k, d: Math.hypot(k.x - s.x, k.y - s.y, k.z - s.z) }));
-    list.sort((a, b) => (b.id === m.arena?.lock) - (a.id === m.arena?.lock) || a.d - b.d);
+    const list = marks.map((k) => ({ ...k, d: Math.hypot(k.x - s.x, k.y - s.y, k.z - s.z) }));
+    list.sort((a, b) => (b.id === m?.arena?.lock) - (a.id === m?.arena?.lock) || a.d - b.d);
     for (const k of list.slice(0, 6)) {
       const p = at(k.x, k.y, k.z);
       let [x, y] = px(p);
@@ -858,8 +959,9 @@ export class Stage {
       }
       // סימונים צפופים: רק הראשון מקבל שם
       const quiet = this.pins.some((o) => Math.abs(o.x - x) < 105 && Math.abs(o.y - y) < 40);
-      this.pins.push({ id: k.id, quiet, name: k.name, kind: k.kind, d: k.d, x, y, turn, lock: k.id === m.arena?.lock });
+      this.pins.push({ id: k.id, quiet, name: k.name, kind: k.kind, d: k.d, x, y, turn, lock: k.id === m?.arena?.lock });
     }
+    if (!m) return;
     if (m.arena) {
       const f = V().set(0, 0, -1).applyQuaternion(this.plane.root.quaternion);
       const p = at(s.x + f.x * 900, s.y + f.y * 900, s.z + f.z * 900);
