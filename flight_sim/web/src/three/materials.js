@@ -19,7 +19,7 @@ export function hook(m, key, U, { vHead = '', vBody = '', vEnd = '', fHead = '',
 }
 
 const COMMON = /* glsl */ `
-uniform sampler2D uNoise, uWave, uSky, uRefl; uniform float uTime, uPbr, uGeo, uSea, uNight, uReflOn, uAmbient; uniform vec3 uSunDir, uSunRgb, uEye; uniform mat4 uReflM; uniform vec2 uScreen;
+uniform sampler2D uNoise, uWave, uSky, uRefl; uniform float uTime, uPbr, uGeo, uSea, uNight, uReflOn, uAmbient, uWet; uniform vec3 uSunDir, uSunRgb, uEye; uniform mat4 uReflM; uniform vec2 uScreen;
 ${HASH}${SKYUV}
 // uDet = צילומי חומרים מחולקים בממוצע (det מחזיר יחס סביב 1). uFacC / uFacH = חזיתות: צבע, ו-גובה / זכוכית / ברק
 uniform highp sampler2DArray uDet, uFacC, uFacH;
@@ -152,7 +152,7 @@ export function groundMaterial(U) {
         if(nearG) lawn *= mix(det2(3.0,w,32.0), det2(11.0,w,16.0), 0.45);
         // שבילים מתפתלים בפארק
         float path = abs(fract((w.x+46.0*sin(w.y*0.021)+0.5*w.y)/96.0)-0.5)*96.0; path = min(path, abs(fract((w.y+38.0*sin(w.x*0.017))/150.0)-0.5)*150.0);
-        lawn = mix(vec3(0.27,0.245,0.20)*det2(1.0,w,8.0), lawn, smoothstep(1.5-px,1.9+px,path));
+        lawn = mix(vec3(0.27,0.245,0.20)*det2(1.0,w,8.0), lawn, max(smoothstep(1.5-px,1.9+px,path), 1.0-smoothstep(0.92,0.99,park)));
         base = mix(base, lawn, park); }
       gBump = (n4.b*0.10+n3.b*0.30)*(1.0-smoothstep(0.08,0.7,px))*(1.0-park*0.7);
       float ro = 0.95, lamp = 0.0;
@@ -361,5 +361,45 @@ export function kitMaterial(U) {
     vBody: 'vK = position+instanceMatrix[3].xyz;',
     fHead: `varying vec3 vK; ${COMMON}`,
     color: 'diffuseColor.rgb *= mix(vec3(1.0), det(7.0, vec2(vK.x+vK.z, vK.y)/5.0)*det(8.0, vK.xz/9.0+vK.yy/13.0), 0.6*uPbr);',
+  });
+}
+
+/** מסלולים, מסלולי הסעה ורחבות: אספלט ובטון עם סימונים אמיתיים. aPave = לרוחב, לאורך, סוג (0 מסלול, 1 הסעה, 2 רחבה) */
+export function pavedMaterial(U) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
+  return hook(m, 'mh-pave', U, {
+    vHead: 'attribute vec3 aPave; attribute vec2 aSize; varying vec3 vP; varying vec2 vS; varying vec3 vW;',
+    vBody: 'vP = aPave; vS = aSize; vW = (modelMatrix*vec4(position,1.0)).xyz;',
+    vEnd: '{ vec4 mv = viewMatrix*vec4(vW,1.0); float k = 0.001+0.007*smoothstep(700.0,7000.0,-mv.z); mv.xyz *= 1.0-k; gl_Position = projectionMatrix*mv; }',
+    fHead: `varying vec3 vP; varying vec2 vS; varying vec3 vW; ${COMMON} float gRo; vec3 gE;
+      float bar(float d, float w, float a){ return (1.0-smoothstep(w-a,w+a,abs(d)))*min(1.0,w/a); }`,
+    color: `float x = vP.x, al = vP.y, k = vP.z; float ax = max(fwidth(x)*0.7,0.02), ay = max(fwidth(al)*0.7,0.03);
+      vec4 n = texture2D(uNoise, vec2(x,al)/70.0), n2 = texture2D(uNoise, vec2(x,al)/9.0); vec3 c; gRo = 0.92; gE = vec3(0.0); float e = vS.y-abs(al);
+      vec3 asp = vec3(0.088,0.088,0.090)*det2(0.0, vec2(x,al), 11.0)*(0.80+0.40*n.r);
+      if(k<0.5){ c = asp;
+        // תפרים לאורך, וגומי שחור באזור הנגיעה
+        c *= 1.0-0.22*bar(fract(x/7.5+0.5)*7.5-3.75, 0.05, ax)-0.16*bar(fract(al/60.0)*60.0-30.0, 0.06, ay);
+        float tz = smoothstep(150.0,330.0,e)*(1.0-smoothstep(620.0,980.0,e)), gx = exp(-pow((abs(x)-3.6)/2.6,2.0));
+        c = mix(c, vec3(0.018), clamp(tz*gx*(0.35+0.85*texture2D(uNoise, vec2(x/5.0, al/260.0)).g),0.0,0.86));
+        c *= 1.0-0.28*exp(-x*x/30.0)*(0.6+0.6*n.g);
+        float w = 0.0; w = max(w, bar(vS.x-1.6-abs(x), 0.45, ax));
+        if(e>90.0) w = max(w, bar(x,0.40,ax)*smoothstep(-ay,ay,15.0-abs(fract(al/50.0)*50.0-25.0)));
+        // פסי הסף, נקודת הכיוון ופסי הנגיעה
+        float key = step(0.5,floor(abs(x)/1.8))*smoothstep(-ax,ax,0.45-abs(fract(abs(x)/1.8)-0.5)*1.8+0.0); w = max(w, step(abs(x),vS.x-3.0)*key*bar(e-23.0,15.0,ay));
+        w = max(w, bar(abs(x)-8.5,2.6,ax)*bar(e-330.0,24.0,ay));
+        for(int i=0;i<3;i++){ float q = 180.0+float(i)*300.0; if(i==1) continue; w = max(w, bar(e-q,11.0,ay)*max(bar(abs(x)-7.0,0.9,ax), bar(abs(x)-10.0,0.9,ax))); }
+        c = mix(c, vec3(0.66)*(0.82+0.3*n2.r), clamp(w,0.0,1.0)*(0.95-0.35*smoothstep(0.45,0.8,n2.g))); gRo = 0.86;
+      } else {
+        // לוחות בטון
+        vec2 s = k>1.5 ? vec2(7.5) : vec2(6.0); vec2 g = vec2(x,al)/s; vec2 id = floor(g); vec2 f = (abs(fract(g)-0.5)-0.5)*s;
+        c = (k>1.5 ? vec3(0.27,0.265,0.25) : vec3(0.155,0.155,0.152))*det2(0.0, vec2(x,al), 13.0)*(0.88+0.16*h12(id))*(0.78+0.44*n.r);
+        c *= 1.0-0.45*max(bar(f.x,0.03,ax),bar(f.y,0.03,ay));
+        c = mix(c, vec3(0.03), 0.35*smoothstep(0.62,0.85,n2.b*0.6+n.g*0.5));
+        if(k<1.5){ float y = max(bar(x,0.16,ax), max(bar(vS.x-1.4-abs(x),0.10,ax), bar(vS.x-1.9-abs(x),0.10,ax))); c = mix(c, vec3(0.62,0.40,0.03), y*0.9); }
+      }
+      c = mix(vec3(0.42,0.43,0.45), c, uPbr); diffuseColor.rgb = c;
+      { float d = k<0.5 ? length(vec2(vS.x-abs(x), fract(al/60.0)*60.0-30.0)) : 99.0; gE = uNight*uPbr*(vec3(1.0,0.92,0.75)*exp(-d*d/9.0)*0.22 + (k>1.5 ? vec3(1.0,0.8,0.5)*0.05 : vec3(0.0))); }`,
+    rough: 'roughnessFactor = mix(1.0, gRo-uWet*0.62, uPbr); diffuseColor.rgb *= 1.0-0.35*uWet;',
+    emissive: 'totalEmissiveRadiance += gE;',
   });
 }

@@ -8,7 +8,10 @@ import { STEPS, allGood, isTouch, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { makeSound } from '../lib/sound.js';
 import { StickPad, ThrottlePad } from '../components/Pads.jsx';
-import { EffectsSheet, EndSheet, LostSheet, PauseSheet } from '../components/Sheets.jsx';
+import { Marks, drawMarks } from '../components/Marks.jsx';
+import { missionById } from '../lib/missions.js';
+import { MissionHud, WeaponKeys } from '../components/MissionHud.jsx';
+import { DoneSheet, EffectsSheet, EndSheet, LostSheet, PauseSheet } from '../components/Sheets.jsx';
 
 const ORDER = ['start', 'land', 'sky', 'plane', 'city', 'first'];
 const ALL = Object.fromEntries(EFFECTS.map((e) => [e.id, true]));
@@ -29,6 +32,14 @@ export default function Flight({ set, change, tier, onHome }) {
   const [flags, setFlags] = useState({ ab: false, brake: false, gear: false, stall: false, low: false, ground: false });
   const [toast, setToast] = useState(null);
   const [touch] = useState(isTouch);
+  const [game, setGame] = useState(null); // מה שמוצג מהמשימה: הטקסט, התחמושת, מצב המטוס
+  const [say, setSay] = useState(null);
+  const [jump, setJump] = useState(null);
+  const [done, setDone] = useState(null);
+  const def = missionById(set.mission);
+  const war = def?.kind === 'strike' || def?.kind === 'air';
+  const gun = useRef(false);
+  const marks = useRef({ pins: [] });
   const canvas = useRef(null);
   const stage = useRef(null);
   const sound = useRef(null);
@@ -49,6 +60,8 @@ export default function Flight({ set, change, tier, onHome }) {
       s.ctl.throttle = clamp(s.ctl.throttle + k.thr * 0.012, 0, 1);
       if (s.frames % 6 === 0) setThr(s.ctl.throttle);
     }
+    s.gun = war && (gun.current || k.gun);
+    drawMarks(marks.current, phase === 'fly' ? s : null);
     tags.current.forEach((el, i) => {
       if (!el) return;
       const l = set.labels && phase === 'fly' ? s.labels[i] : null;
@@ -65,17 +78,41 @@ export default function Flight({ set, change, tier, onHome }) {
     if (n.alt) n.alt.textContent = nf.format(Math.max(0, Math.round(i.agl)));
     if (n.hdg) n.hdg.textContent = `${DIRS[Math.round(i.hdg / 45) % 8]} ${Math.round(i.hdg) % 360}°`;
     if (n.vs) n.vs.textContent = Math.abs(i.vs) < 1.5 ? '' : i.vs > 0 ? '▲' : '▼';
-    sound.current?.update(s.s, s.view === 'in', s.paused);
+    const m = s.m;
+    sound.current?.update(s.s, s.view === 'in', s.paused, m?.storm || 0, m?.arena?.warn && !s.ended ? m.arena.warn.d : null);
+    if (m) {
+      const a = m.arena;
+      const g = { text: m.text, skip: m.canSkip, left: m.left ?? null, hp: a ? Math.ceil(a.hp / 5) * 5 : null, missiles: a?.ammo.missiles, bombs: a?.ammo.bombs, flares: a?.ammo.flares, shells: a ? Math.ceil(a.ammo.shells / 40) * 40 : 0, warn: Boolean(a?.warn), lock: Boolean(a?.lock) };
+      setGame((o) => (o && Object.keys(g).every((q) => o[q] === g[q]) ? o : g));
+    }
     const c = s.ctl;
     const f = { ab: c.ab, brake: c.brake, gear: c.gear, stall: i.stall, low: !i.ground && i.vs < -6 && i.agl < -i.vs * 6 && !s.ended, ground: i.ground };
     setFlags((o) => (Object.keys(f).every((q) => o[q] === f[q]) ? o : f));
     if (s.s.landed) {
       s.s.landed = false;
-      setToast('נחיתה מצוינת');
+      if (!def) setToast('נחיתה מצוינת');
     }
   });
+  const onSay = useEffectEvent((q) => {
+    sound.current?.play(q.ring ? 'ring' : 'radio');
+    if (q.ring) setToast(q.text);
+    else setSay({ ...q });
+  });
+  const onDone = useEffectEvent((r) => {
+    if ((set.stars[set.mission] || 0) < r.stars) change({ stars: { ...set.stars, [set.mission]: r.stars } });
+    setSheet(false);
+    setTimeout(() => {
+      setDone(r);
+      if (stage.current) stage.current.paused = true;
+      sound.current?.update(stage.current?.s, false, true);
+    }, 1500);
+  });
+  const onJump = useEffectEvent((j) => {
+    setJump(j);
+    if (!j && stage.current) setThr(stage.current.ctl.throttle);
+  });
   const onEnd = useEffectEvent((w) => {
-    sound.current?.crash();
+    if (w !== 'missed') sound.current?.crash();
     navigator.vibrate?.(180);
     setWhy(w);
     setSheet(false);
@@ -89,7 +126,8 @@ export default function Flight({ set, change, tier, onHome }) {
       await mark('start');
       try {
         s = new Stage(canvas.current, {
-          tier,
+          tier, mission: set.mission, onSay, onDone, onJump,
+          onSound: (n, d) => sound.current?.play(n, d),
           onStep: (p, n) => {
             if (dead) return;
             setPhase(p);
@@ -117,7 +155,7 @@ export default function Flight({ set, change, tier, onHome }) {
           sound.current = null;
         }
         setPhase('fly');
-        setToast(set.ground ? (touch ? 'גז עד הסוף, ובמהירות הנכונה למשוך את המקל' : 'Shift לגז, ואז חץ למעלה') : null);
+        setToast(!def && set.ground ? (touch ? 'גז עד הסוף, ובמהירות הנכונה למשוך את המקל' : 'Shift לגז, ואז חץ למעלה') : null);
       } catch (e) {
         console.error(e);
         if (!dead) setPhase('fail');
@@ -157,12 +195,23 @@ export default function Flight({ set, change, tier, onHome }) {
     };
   }, [toast]);
 
+  useEffect(() => {
+    if (!say) return undefined;
+    const t = setTimeout(() => setSay(null), 7000);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [say]);
+
   const setFx = (f) => {
     setFxState(f);
     stage.current?.setEffects(f);
   };
   const again = () => {
-    stage.current?.respawn();
+    setDone(null);
+    setSay(null);
+    if (stage.current) stage.current.paused = false;
+    stage.current?.again();
     if (stage.current) setThr(stage.current.ctl.throttle);
     setWhy(null);
     setPaused(false);
@@ -175,7 +224,11 @@ export default function Flight({ set, change, tier, onHome }) {
       if (a === 'again') again();
       return;
     }
-    if (phase !== 'fly') return;
+    if (phase !== 'fly' || jump) return;
+    if (done) {
+      if (a === 'again') again();
+      return;
+    }
     if (a === 'pause') setPaused((p) => !p);
     if (paused) return;
     if (a === 'view') {
@@ -198,6 +251,10 @@ export default function Flight({ set, change, tier, onHome }) {
     } else if (a === 'fx') setSheet((v) => !v);
     else if (a === 'before') setFx(EFFECTS.every((e) => fx[e.id]) ? NONE : ALL);
     else if (a === 'again') again();
+    else if (a === 'skip') {
+      s.skip();
+      setThr(s.ctl.throttle);
+    } else if (s.m && (war || (a === 'bomb' && def.kind === 'drop'))) s.m.act[a] = true;
   });
   useEffect(() => {
     const down = (e) => {
@@ -266,6 +323,7 @@ export default function Flight({ set, change, tier, onHome }) {
     <div className="flight" onContextMenu={(e) => e.preventDefault()}>
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" {...look} />
       <div dir="ltr" aria-hidden="true" className="hud pointer-events-none absolute inset-0">
+        {def && <Marks refs={marks} />}
         {Array.from({ length: 7 }, (_, i) => (
           <div key={i} ref={(el) => { tags.current[i] = el; }} className="absolute left-0 top-0 flex flex-col items-center opacity-0 transition-opacity duration-300">
             <span dir="rtl" className="whitespace-nowrap text-[13px] font-semibold" />
@@ -281,14 +339,16 @@ export default function Flight({ set, change, tier, onHome }) {
             <div dir="rtl" className="pt-1 text-center text-[15px] font-semibold" ref={(e) => { num.current.hdg = e; }} />
             <div className="text-right"><div className="text-3xl font-bold leading-none lg:text-4xl"><span className="me-1 align-middle text-sm text-lime" ref={(e) => { num.current.vs = e; }} /><span ref={(e) => { num.current.alt = e; }}>0</span></div><div dir="rtl" className="text-[13px]">מטר מעל הקרקע</div></div>
           </div>
-          <div className="hud pointer-events-none absolute inset-x-0 top-[17%] flex flex-col items-center gap-2" role="status">
+          <div className="hud pointer-events-none absolute inset-x-0 top-[max(4.6rem,13%)] flex flex-col items-center gap-2 px-3 landscape:max-lg:top-[3.4rem]" role="status">
             {flags.stall && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">הזדקרות: להוריד אף ולתת גז</span>}
-            {!flags.stall && flags.low && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">למשוך למעלה</span>}
+            {!flags.stall && flags.low && !(def?.kind === 'flight') && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">למשוך למעלה</span>}
+            {def && game && <MissionHud game={game} say={say} touch={touch} onSkip={() => act('skip')} />}
             {toast && <span className="rounded-lg bg-glass px-4 py-1.5 text-[17px] font-semibold">{toast}</span>}
           </div>
           {!sheet && (
             <div dir="ltr" className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 portrait:flex-wrap pb-[max(.9rem,env(safe-area-inset-bottom))] portrait:pb-[max(1.6rem,env(safe-area-inset-bottom))] *:pointer-events-auto">
               <ThrottlePad value={thr} onChange={(v) => { setThr(v); if (stage.current) { stage.current.ctl.throttle = v; if (v < 0.9) stage.current.ctl.ab = false; } }} />
+              {(war || def?.kind === 'drop') && game && <WeaponKeys kind={def.kind} game={game} act={act} onGun={(v) => { gun.current = v; }} />}
               <div dir="rtl" className="flex flex-wrap justify-center gap-2 portrait:order-first portrait:mb-1 portrait:basis-full portrait:gap-1.5">
                 {key('view', 'מבט')}
                 {spec.ab && key('ab', 'מבער', flags.ab)}
@@ -304,6 +364,10 @@ export default function Flight({ set, change, tier, onHome }) {
           {paused && <PauseSheet set={set} change={change} onResume={() => setPaused(false)} onAgain={again} onHome={onHome} />}
         </>
       )}
+      {done && fly && <DoneSheet done={done} onAgain={again} onHome={onHome} />}
+      <div className={`pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#0b1620] px-6 text-center transition-opacity duration-400 ${jump ? 'opacity-100' : 'opacity-0'}`} role="status">
+        {jump && <div><p className="text-4xl font-bold">{jump.text}</p><p className="mt-2 text-lg">{jump.sub}</p></div>}
+      </div>
       {phase === 'end' && <EndSheet why={why} onAgain={again} onHome={onHome} />}
       {phase === 'lost' && <LostSheet onHome={onHome} />}
       {phase === 'fail' && (
@@ -320,7 +384,7 @@ export default function Flight({ set, change, tier, onHome }) {
           <img src={`img/${set.plane}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-55" />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b1620] to-transparent px-6 pb-[max(2.4rem,env(safe-area-inset-bottom))] pt-28">
             <div className="mx-auto max-w-md" role="status">
-              <p className="text-3xl font-bold">{place.name}</p>
+              <p className="text-3xl font-bold">{def ? def.name : place.name}</p>
               <p className="mb-4">{STEPS[phase]}{phase === 'city' && left > 0 ? `, נשארו ${left} אזורים` : ''}</p>
               <div className="h-1.5 overflow-hidden rounded bg-white/25"><div className="h-full rounded bg-white transition-[width] duration-300" style={{ width: `${((ORDER.indexOf(phase) + 1) / ORDER.length) * 100}%` }} /></div>
             </div>

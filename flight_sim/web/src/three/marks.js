@@ -260,6 +260,83 @@ export function buildMarks(country, mat, geos) {
       if (Math.abs(T.height(px, pz) - y) < 25) add(new THREE.BoxGeometry(9 + (i % 4) * 5, 5, 8 + (i % 3) * 6), stone, px, T.height(px, pz) + 1, pz, i);
     }
   }
+  const inst = (geo, m, list) => {
+    const q = new THREE.InstancedMesh(geo, m, list.length);
+    const [cx, cy, cz] = list.at;
+    list.forEach(([px, py, pz, ry = 0, sx = 1, sy = 1, sz = 1], i) => {
+      o.position.set(px, py, pz);
+      o.rotation.set(0, ry, 0);
+      o.scale.set(sx, sy, sz);
+      o.updateMatrix();
+      q.setMatrixAt(i, o.matrix);
+    });
+    q.position.set(cx, cy, cz);
+    q.castShadow = q.receiveShadow = true;
+    q.computeBoundingSphere();
+    group.add(q);
+  };
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2118, roughness: 1 });
+  // אתונה: הפרתנון על גבעת האקרופוליס
+  if (T.regions?.has('athens')) {
+    const { x, z } = M.acropolis;
+    const y = T.height(x, z) + 1.5;
+    const marble = new THREE.MeshStandardMaterial({ color: 0xd8c9a4, roughness: 0.75 });
+    add(new THREE.CylinderGeometry(1, 1.06, 26, 28).scale(150, 1, 78), stone, x, y - 13.5, z);
+    for (const [w, h, d, e] of [[74, 1.2, 35, 0.6], [72, 1.2, 33, 1.7]]) add(new THREE.BoxGeometry(w, h, d), marble, x + 10, y + e, z + 14);
+    const cols = [];
+    for (let i = 0; i < 17; i += 1) for (const e of [-1, 1]) cols.push([(i / 16 - 0.5) * 66, 7.3, e * 14.4]);
+    for (let i = 1; i < 7; i += 1) for (const e of [-1, 1]) cols.push([e * 33, 7.3, (i / 7 - 0.5) * 28.8]);
+    cols.at = [x + 10, y, z + 14];
+    inst(new THREE.CylinderGeometry(0.8, 1.05, 10.4, 10), marble, cols);
+    add(new THREE.BoxGeometry(46, 10, 18), marble, x + 14, y + 7.3, z + 14);
+    for (const e of [-1, 1]) {
+      add(new THREE.BoxGeometry(70, 3, 2.6), marble, x + 10, y + 14, z + 14 + e * 14.2);
+      add(new THREE.BoxGeometry(2.6, 3, 31), marble, x + 10 + e * 33.6, y + 14, z + 14);
+      add(new THREE.CylinderGeometry(0.1, 17.5, 4.6, 4, 1).rotateY(Math.PI / 4).scale(0.13, 1, 1.24), marble, x + 10 + e * 33.4, y + 17.8, z + 14);
+    }
+    add(new THREE.BoxGeometry(24, 9, 13), marble, x - 20, y + 4.5, z - 34);
+    add(new THREE.BoxGeometry(26, 9, 22), marble, x - 108, y + 4.5, z + 2);
+    solids.push({ x: x + 10, y, z: z + 14, w: 74, d: 35, h: 19, rot: 0, shape: 0 });
+  }
+  // רומא: הקולוסיאום, עם צד אחד שבור
+  if (T.regions?.has('rome')) {
+    const { x, z } = M.colosseum;
+    const y = Math.min(T.height(x - 80, z), T.height(x + 80, z), T.height(x, z)) - 1;
+    const trav = new THREE.MeshStandardMaterial({ color: 0xc8b08a, roughness: 0.9, side: THREE.DoubleSide });
+    const wall = (r, h, a0, a1) => add(new THREE.CylinderGeometry(r, r, h, 64, 1, true, a0, a1).scale(1, 1, 0.83), trav, x, y + h / 2, z);
+    wall(94, 34, 0, Math.PI * 2);
+    wall(94.2, 49, 0.6, 3.5);
+    wall(86, 47, 0.6, 3.5);
+    add(new THREE.RingGeometry(86, 94.2, 48, 1, 0.6 - Math.PI / 2, 3.5).rotateX(-Math.PI / 2).scale(1, 1, 0.83), trav, x, y + 49, z);
+    add(new THREE.CylinderGeometry(88, 42, 29, 64, 6, true).scale(1, 1, 0.8), trav, x, y + 17, z);
+    add(new THREE.CircleGeometry(43, 40).rotateX(-Math.PI / 2).scale(1, 1, 0.75), dark, x, y + 3.2, z);
+    const arc = [];
+    for (let i = 0; i < 72; i += 1) {
+      const a = (i / 72) * Math.PI * 2;
+      const hi = a > 0.62 && a < 4.08;
+      for (const [h, s] of hi ? [[6, 1], [18, 1], [30, 1], [42.5, 0.45]] : [[6, 1], [18, 1], [28.5, 0.8]]) arc.push([Math.sin(a) * 94.3, h, Math.cos(a) * 94.3 * 0.83, a, 1, s, 1]);
+    }
+    arc.at = [x, y, z];
+    inst(new THREE.BoxGeometry(4.6, 7.6, 1.4), dark, arc);
+    solids.push({ x, y, z, w: 188, d: 156, h: 49, rot: 0, shape: 1 });
+  }
+  // ברצלונה: סגרדה פמיליה, אשכול מגדלים מחודדים
+  if (T.regions?.has('barcelona')) {
+    const { x, z } = M.sagrada;
+    const y = T.height(x, z) - 1;
+    const sand = new THREE.MeshStandardMaterial({ color: 0xb79d78, roughness: 0.9 });
+    add(new THREE.BoxGeometry(86, 42, 44), sand, x, y + 21, z);
+    add(new THREE.BoxGeometry(44, 42, 62), sand, x + 6, y + 21, z);
+    const spire = [[0.02, 1], [0.16, 0.93], [0.42, 0.72], [0.72, 0.42], [0.9, 0.16], [1, 0]].map(([r, h]) => new THREE.Vector2(r, h));
+    const sp = [[6, 0, 0, 0, 15, 172, 15], [24, 0, 2, 0, 11, 138, 11]];
+    for (const [a, b] of [[-6, -13], [18, -13], [-6, 13], [18, 13]]) sp.push([a, 0, b, 0, 9.5, 135, 9.5]);
+    for (const e of [-1, 1]) for (const [q, h] of [[-15, 98], [-5, 112], [5, 112], [15, 98]]) sp.push([6 + q, 0, e * 34, 0, 5.2, h, 5.2]);
+    for (const [q, h] of [[-15, 100], [-5, 118], [5, 118], [15, 100]]) sp.push([-46, 0, q, 0, 5.2, h, 5.2]);
+    sp.at = [x, y, z];
+    inst(new THREE.LatheGeometry(spire.reverse(), 14), sand, sp);
+    add(new THREE.SphereGeometry(2.6, 12, 8), gold, x + 6, y + 173, z);
+    solids.push({ x: x + 6, y, z, w: 86, d: 62, h: 95, rot: 0, shape: 0 }, { x: x + 6, y, z, w: 16, d: 16, h: 172, rot: 0, shape: 1 });
+  }
   // רחוק מהמקום לא מציירים: כל אובייקט נבדק לפי מרחק
   const items = group.children.map((c) => [c, c.position.x, c.position.z]);
   group.traverse((c) => {

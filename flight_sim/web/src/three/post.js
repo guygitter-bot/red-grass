@@ -94,7 +94,7 @@ void main(){ vec2 c = texture2D(uTex,vUv).rg; float s = 0.0, w = 0.0;
 const COMPOSE = /* glsl */ `
 precision highp float; precision highp sampler3D;
 varying vec2 vUv;
-uniform sampler2D uScene, uSky, uClouds, uAoTex; uniform float uAoOn; uniform vec3 uSun, uSunCol; uniform float uNear, uIn, uAtm, uCloudOn, uNight, uShade; uniform vec3 uFogCol;
+uniform sampler2D uScene, uSky, uClouds, uAoTex; uniform float uAoOn; uniform vec3 uSun, uSunCol; uniform float uNear, uIn, uAtm, uCloudOn, uNight, uShade, uGloom, uFlash; uniform vec3 uFogCol;
 ${HASH}${SKYUV}${AIR}${CLOUD}${RAY}
 void main(){
   float z = texture2D(uDepth, vUv).r;
@@ -103,10 +103,13 @@ void main(){
   vec3 rd = normalize(uRot*v);
   vec3 col = texture2D(uScene, vUv).rgb;
   vec3 sky = texture2D(uSky, skyUv(rd)).rgb;
+  // סערה: השמיים והאובך מאפירים ומחשיכים
+  vec3 murk = vec3(0.16,0.19,0.23)*dot(texture2D(uSky, skyUv(vec3(rd.x,0.1,rd.z))).rgb, vec3(0.45));
+  murk *= 1.7*mix(1.0, 0.6, smoothstep(0.0,0.5,abs(rd.y))); sky = mix(sky, murk, uGloom);
   if(z>=1.0){
     if(uAtm>0.5){
       col = sky;
-      float m = dot(rd,uSun);
+      float m = dot(rd,uSun)-uGloom*0.1;
       vec3 T = airT(uCamY, uCamY+max(rd.y,0.0)*60000.0, 60000.0);
       float disc = uNight>0.5 ? smoothstep(0.99994,0.99997,m)*2.2 : smoothstep(0.999955,0.99998,m)*90.0;
       col += disc*T*uSunCol + uSunCol*pow(max(m,0.0),900.0)*(uNight>0.5?0.05:0.6);
@@ -127,11 +130,14 @@ void main(){
       if(uAtm>0.5){
         vec3 T = airT(uCamY, uCamY+rd.y*dist, dist);
         vec3 h = texture2D(uSky, skyUv(normalize(vec3(rd.x, clamp(rd.y,0.012,0.25), rd.z)))).rgb;
+        h = mix(h, murk, uGloom);
         col = col*T + h*(1.0-T);
+        col = mix(col, murk, uGloom*(1.0-exp(-dist*0.00010)));
       }
     } else if(uIn>0.0) { float T = exp(-uIn*dist*0.012); col = mix(uFogCol, col, T); }
   }
-  if(uCloudOn>0.5 && dist>uNear){ vec4 c = texture2D(uClouds, vUv); col = col*c.a + c.rgb; }
+  if(uCloudOn>0.5 && dist>uNear){ vec4 c = texture2D(uClouds, vUv); float w = dot(c.rgb,vec3(0.33)); vec3 k = mix(c.rgb, vec3(w*0.6+w*w*0.5)*vec3(0.26,0.30,0.36), uGloom); float far = uGloom*exp(-abs(rd.y)*11.0); k = mix(k*(1.0+uFlash*3.0), murk*(1.0-c.a), far); col = col*c.a + k; }
+  if(dist>uNear) col += uFlash*vec3(0.30,0.36,0.55)*(z>=1.0 ? 0.5 : mix(0.15, 0.5, smoothstep(4000.0,40000.0,dist)));
   gl_FragColor = vec4(min(col, vec3(120.0)), 1.0);
 }`;
 
@@ -148,8 +154,17 @@ void main(){ vec3 c = texture2D(uTex,vUv).rgb*0.2; float w = 0.2;
 
 const FINAL = /* glsl */ `
 precision highp float; varying vec2 vUv;
-uniform sampler2D uTex, uB1, uB2; uniform mat4 uPrevVP; uniform vec3 uMove; uniform float uShutter, uNear, uExp, uBloom, uTick, uAspect, uSpeed; uniform vec3 uSunScr, uTint;
+uniform sampler2D uTex, uB1, uB2; uniform mat4 uPrevVP; uniform vec3 uMove; uniform float uShutter, uNear, uExp, uBloom, uTick, uAspect, uSpeed, uFlash; uniform vec3 uSunScr, uTint; uniform float uRain, uRainAt; uniform vec4 uRainDir;
 ${HASH}${RAY}
+// גשם: טיפות שזזות כולן באותו כיוון ביחס למצלמה. סביב הציר הזה כל שכבה היא גליל ברדיוס אחר
+float rain(vec3 d){
+  float c = dot(d,uRainDir.xyz); vec3 s = normalize(abs(uRainDir.y)<0.9 ? cross(uRainDir.xyz,vec3(0,1,0)) : cross(uRainDir.xyz,vec3(1,0,0))), t = cross(uRainDir.xyz,s);
+  float a = atan(dot(d,t),dot(d,s))/6.2831853+0.5, k = c/max(sqrt(1.0-c*c),0.02), o = 0.0;
+  for(int i=0;i<RAIN;i++){ float f = float(i), R = 1.3+f*2.1, L = 1.0+uRainDir.w*0.022, n = 110.0+f*90.0;
+    float u = a*n, id = floor(u), h = h12(vec2(id,f*17.0+3.0)); float y = (k*R+uRainAt)/L+h*61.0, j = h12(vec2(id*1.7+f,mod(floor(y),997.0)));
+    float w = abs(fract(u)-0.5-(h-0.5)*0.5); o += step(j,0.34)*smoothstep(0.16,0.0,w)*smoothstep(0.0,0.2,fract(y))*smoothstep(0.45,0.2,fract(y))*(0.75-f*0.13)*smoothstep(26.0,7.0,abs(k)*R); }
+  return o;
+}
 vec3 aces(vec3 x){
   x = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777)*x;
   x = (x*(x+0.0245786)-0.000090537)/(x*(0.983729*x+0.4329510)+0.238081);
@@ -179,7 +194,8 @@ void main(){
   vec3 b = texture2D(uB1,vUv).rgb*0.6+texture2D(uB2,vUv).rgb*0.9;
   c += b*uBloom;
   if(uSunScr.z>0.0){ vec2 d = (vUv-uSunScr.xy)*vec2(uAspect,1.0); c += vec3(1.0,0.86,0.62)*uSunScr.z*(0.16*exp(-dot(d,d)*7.0)+0.10*exp(-abs(d.y)*70.0-abs(d.x)*2.5)); }
-  c *= uExp*uTint;
+  if(uRain>0.01) c += rain(normalize(v))*uRain*(vec3(0.012,0.014,0.017)+b*0.25+c*0.28);
+  c *= uExp*uTint*(1.0+uFlash*0.35);
   c = aces(c*1.35);
   // צבע: מעט ניגוד, צללים קרירים ואורות חמים
   float l = dot(c,vec3(0.2126,0.7152,0.0722));
@@ -206,12 +222,12 @@ export class Post {
       uDepth: v(null), uInvProj: v(new THREE.Matrix4()), uRot: v(new THREE.Matrix3()), uCamY: v(0), uHaze: sky.u.uHaze, uSky: v(sky.rt.texture), uSun: sky.u.uSun, uSunCol: v(new THREE.Vector3()),
       uN3: v(n3), uCloud: v(new THREE.Vector4(1150, 2500, 0.5, 0)), uCamMod: v(new THREE.Vector2()), uTick: v(0), uNear: v(0), uPrevVP: v(new THREE.Matrix4()), uMove: v(new THREE.Vector3()), uNight: sky.u.uNight,
       uHist: v(null), uKeep: v(0.86), uAmb: v(1), uScene: v(null), uClouds: v(null), uIn: v(0), uAtm: v(1), uCloudOn: v(1), uShade: v(0.5), uFogCol: v(new THREE.Vector3(1, 1, 1)),
-      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uCut: v(2.2), uAoTex: v(null), uAoOn: v(0), uDir: v(new THREE.Vector2()),
+      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uGloom: v(0), uFlash: v(0), uRain: v(0), uRainAt: v(0), uRainDir: v(new THREE.Vector4(0, -1, 0, 0)), uCut: v(2.2), uAoTex: v(null), uAoOn: v(0), uDir: v(new THREE.Vector2()),
     };
     const mat = (fs, defines) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, fragmentShader: fs, ...(defines ? { defines } : {}), depthTest: false, depthWrite: false });
     this.m = {
       clouds: mat(CLOUDS, { STEPS: tier.steps, LIGHT: tier.id === 'full' ? 5 : 3 }),
-      shade: mat(SHADE, { TAPS: tier.ao || 1 }), soft: mat(SOFT), compose: mat(COMPOSE), bright: mat(BRIGHT), blur: mat(BLUR), final: mat(FINAL, { TAPS: tier.blur }),
+      shade: mat(SHADE, { TAPS: tier.ao || 1 }), soft: mat(SOFT), compose: mat(COMPOSE), bright: mat(BRIGHT), blur: mat(BLUR), final: mat(FINAL, { TAPS: tier.blur, RAIN: tier.id === 'full' ? 4 : tier.id === 'phone' ? 3 : 2 }),
     };
     const hf = (extra) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
     const depth = new THREE.DepthTexture(4, 4, THREE.FloatType);

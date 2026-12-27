@@ -4,7 +4,14 @@ export const LON0 = 34.8;
 export const MX = 111320 * Math.cos((LAT0 * Math.PI) / 180);
 export const MZ = 110900;
 
-export const toXZ = (lat, lon) => [(lon - LON0) * MX, -(lat - LAT0) * MZ];
+// יעדים באירופה: כל אזור סביב מרכז משלו, בקנה מידה אמיתי (חייב להיות זהה ל-tools/bake_regions.py)
+export const REGIONS = [['athens', 37.95, 23.85], ['rome', 41.86, 12.35], ['barcelona', 41.35, 2.12]].map(([id, lat, lon]) => ({ id, lat, lon, x: (lon - LON0) * MX, z: -(lat - LAT0) * MZ, mx: 111320 * Math.cos((lat * Math.PI) / 180) }));
+const regionOf = (lat, lon) => REGIONS.find((r) => Math.abs(lat - r.lat) < 1 && Math.abs(lon - r.lon) < 1.5);
+
+export const toXZ = (lat, lon) => {
+  const r = lat > 35 ? regionOf(lat, lon) : null;
+  return r ? [r.x + (lon - r.lon) * r.mx, r.z - (lat - r.lat) * MZ] : [(lon - LON0) * MX, -(lat - LAT0) * MZ];
+};
 export const toLatLon = (x, z) => [LAT0 - z / MZ, LON0 + x / MX];
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

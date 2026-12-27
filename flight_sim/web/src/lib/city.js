@@ -116,8 +116,11 @@ export class Country {
       this.parkBins.add((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, r + Math.hypot(p[0] - q[0], p[1] - q[1]) / 2 + 50, { p, q, r });
     }
     this.roads = ROADS.map((rd) => {
-      let pts = rd.pts.map(([la, lo]) => toXZ(la, lo));
-      if (rd.push) pts = pts.map(([x, z]) => terrain.offWater(x, z, rd.push, true));
+      // נקודה עם ערך שלישי נשארת במקומה (לא נדחפת לקו החוף)
+      let pts = rd.pts.map(([la, lo, free]) => {
+        const p = toXZ(la, lo);
+        return rd.push && !free ? terrain.offWater(p[0], p[1], rd.push, true) : p;
+      });
       pts = smoothPath(pts, 60).map(([x, z]) => (rd.push ? terrain.offWater(x, z, rd.push, terrain.shore(x, z) < rd.push * 3) : terrain.offWater(x, z, 60)));
       // החלקה אחרי הדחיפה מהמים
       for (let k = 0; k < 6; k += 1) {
@@ -132,6 +135,7 @@ export class Country {
     for (const r of this.roads) {
       for (let i = 0; i < r.pts.length - 1; i += 1) this.roadBins.add(r.pts[i][0], r.pts[i][1], 170, { a: r.pts[i], b: r.pts[i + 1], half: r.half });
     }
+    // ציון דרך של יעד באירופה קיים רק אחרי שהאזור נטען
     this.marks = MARKS.map((m) => {
       const [x, z] = toXZ(m.lat, m.lon);
       return { ...m, x, z };
@@ -158,7 +162,7 @@ export class Country {
       const cx = (i + 0.25 + r() * 0.5) * S;
       const cz = (j + 0.25 + r() * 0.5) * S;
       const h = this.t.height(cx, cz);
-      const ok = r() < lerp(0.62, 0.05, this.arid(cx, cz, h)) && this.t.shore(cx, cz) > 700 && cx > -60000 && cx < 82000;
+      const ok = r() < lerp(0.62, 0.05, this.arid(cx, cz, h)) && this.t.shore(cx, cz) > 700 && ((cx > -60000 && cx < 82000) || cx < -500000);
       this.village.set(k, ok ? { x: cx, z: cz, r: 330 + r() * 330, d: 0.5, k: 2, name: '' } : null);
     }
     return this.village.get(k);
@@ -243,6 +247,7 @@ export class Country {
         const west = T.shore(cx, cz) < 900;
         // עץ: [x, y, z, גודל, אקראי, דקל]. דקלים ליד הים ובדרום
         const tree = (x, z, s) => {
+          if (this.runwayDist(x, z) < 380) return;
           const q = r();
           trees.push([x, T.height(x, z), z, s, q, (q * 31) % 1 < (west ? 0.34 : 0.08 + 0.3 * dry) ? 1 : 0]);
         };
