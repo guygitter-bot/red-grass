@@ -2,7 +2,7 @@
 
 /* תוכנית העיצוב: flight_sim/DESIGN.md
    page = רקע, card = משטחים, ink = טקסט, muted = משני, line = קווים, accent = בחירה (כחול שמיים),
-   sign = צהוב של שלטי המסלולים (הבחירה במסך הבית, וכפתור ההמראה), deep = כחול שמאחורי התמונות */
+   pick = לבן של הבחירה וכפתור ההמראה במסך הבית, deep = כחול שמאחורי התמונות */
 @theme {
   --color-page: #e6f0f7;
   --color-card: #ffffff;
@@ -13,9 +13,9 @@
   --color-accent: #0b63b4;
   --color-accent-ink: #ffffff;
   --color-link: #0b5cab;
-  --color-star: #c98a00;
-  --color-sign: #ffc928;
-  --color-sign-ink: #0b2f50;
+  --color-star: #0b63b4;
+  --color-pick: #ffffff;
+  --color-pick-ink: #0b2f50;
   --color-deep: #0b4170;
   --color-glass: rgb(9 48 82 / 0.58);
   --color-lime: #b9f56b;
@@ -33,7 +33,7 @@
     --color-accent: #8fd0ff;
     --color-accent-ink: #0b2f50;
     --color-link: #a9dbff;
-    --color-star: #ffc928;
+    --color-star: #8fd0ff;
   }
 }
 @layer base {
@@ -46,11 +46,12 @@
   .flight { position: fixed; inset: 0; overflow: hidden; background: var(--color-deep); color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
   .hud { text-shadow: 0 1px 3px rgb(0 0 0 / .75), 0 0 10px rgb(0 0 0 / .35); font-variant-numeric: tabular-nums; }
   .key { display: grid; place-items: center; min-width: 50px; min-height: 52px; padding: 0 8px; border-radius: 14px; background: var(--color-glass); border: 1px solid rgb(255 255 255 / .28); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.1; }
-  .key[aria-pressed="true"] { background: #fff; color: var(--color-sign-ink); }
+  .key[aria-pressed="true"] { background: #fff; color: var(--color-pick-ink); }
   .key:active { background: rgb(255 255 255 / .35); }
   .pick { border: 2px solid var(--color-line); background: var(--color-card); border-radius: 12px; }
   .pick[aria-checked="true"] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
-  .go { background: var(--color-sign); color: var(--color-sign-ink); font-weight: 700; border-radius: 10px; }
+  .go { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 700; border-radius: 10px; }
+  .home .go { background: var(--color-pick); color: var(--color-pick-ink); }
   .go:active { filter: brightness(.93); }
   .display { font-family: "Noto Sans Hebrew Variable", var(--font-sans); font-stretch: 62.5%; font-weight: 850; line-height: .95; }
 
@@ -68,14 +69,14 @@
   .home-planes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .home-planes button { min-width: 0; text-align: center; font-size: 13px; font-weight: 600; line-height: 1.15; }
   .home-planes img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
-  .home-planes button[aria-checked="true"] img { outline: 3px solid var(--color-sign); }
+  .home-planes button[aria-checked="true"] img { outline: 3px solid var(--color-pick); }
   .home-cards { display: flex; gap: 8px; margin-inline: -16px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
   .home-card { position: relative; flex: 0 0 142px; height: 112px; border-radius: 10px; overflow: hidden; scroll-snap-align: start; text-align: start; }
   .home-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .home-card span { position: absolute; inset-inline: 0; bottom: 0; padding: 22px 9px 7px; font-size: 16px; font-weight: 700; line-height: 1.1; background: linear-gradient(to top, rgb(9 58 102 / .95) 35%, transparent); }
-  .home-card[aria-checked="true"] { outline: 3px solid var(--color-sign); }
-  .home-card[aria-checked="true"] span { padding-top: 6px; background: var(--color-sign); color: var(--color-sign-ink); }
-  .home-stars { position: absolute; top: 5px; inset-inline-start: 6px; padding: 1px 6px; border-radius: 6px; font-size: 13px; background: rgb(9 58 102 / .85); color: var(--color-sign); }
+  .home-card[aria-checked="true"] { outline: 3px solid var(--color-pick); }
+  .home-card[aria-checked="true"] span { padding-top: 6px; background: var(--color-pick); color: var(--color-pick-ink); }
+  .home-stars { position: absolute; top: 5px; inset-inline-start: 6px; padding: 1px 6px; border-radius: 6px; font-size: 13px; background: rgb(9 58 102 / .85); color: var(--color-pick); }
   .home-head { flex-wrap: wrap; }
   .home-head h1 { white-space: nowrap; font-size: 38px; }
   .home-plane h2 { font-size: 44px; }
