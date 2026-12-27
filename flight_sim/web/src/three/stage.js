@@ -292,6 +292,7 @@ export class Stage {
     if (!this.m || this.jumping || this.ended) return;
     const { x, z } = this.s;
     skipMission(this.m, this.s);
+    this.leap();
     if (Math.hypot(this.s.x - x, this.s.z - z) > 30) this.camPos = null;
   }
 
@@ -508,16 +509,20 @@ export class Stage {
     });
   }
 
+  /** המשימה ביקשה לעבור ליעד: עוברים מיד, לפני שהיא נבדקת שוב במקום הישן */
+  leap() {
+    const j = this.m.jump;
+    if (!j) return;
+    this.m.jump = null;
+    this.cross(j);
+  }
+
   mission(m, dt) {
     if (this.ended) return;
     const { s } = this;
     m.act.gun = Boolean(this.gun);
     stepMission(m, s, this.ctl, dt);
-    if (m.jump) {
-      const j = m.jump;
-      m.jump = null;
-      this.cross(j);
-    }
+    this.leap();
     while (m.say.length) this.on.say?.(m.say.shift());
     if (m.fail) {
       if (m.fail === 'shot') s.crashed = 'shot';

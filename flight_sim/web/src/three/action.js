@@ -47,6 +47,7 @@ export class Action {
     this.bolts = [];
     this.flash = 0;
     this.nextBolt = 3;
+    this.calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.emit = 0;
   }
 
@@ -310,11 +311,12 @@ export class Action {
   weather(m, dt, puffs, sound) {
     this.flash = Math.max(0, this.flash - dt * 3.4);
     const { s } = this.st;
+    const calm = this.calm ? 0.15 : 1; // מי שביקש פחות תנועה – כמעט בלי הבזקים
     if (m.strike) {
       m.strike = false;
       this.bolt(s.x + 30, s.y + 900, s.z - 40, s.x + 2, s.y + 1, s.z, 0.5);
       this.bolt(s.x, s.y - 1, s.z, s.x - 160, 0, s.z + 90, 0.5);
-      this.flash = 1;
+      this.flash = calm;
       sound?.('thunder', 0, s);
     }
     if (m.storm > 0.5) {
@@ -328,7 +330,7 @@ export class Action {
         const z = s.z - Math.cos(h) * d;
         const y = this.st.post.u.uCloud.value.x + 150;
         this.bolt(x + (Math.random() - 0.5) * 900, Math.max(y, 900), z + (Math.random() - 0.5) * 900, x, Math.max(0, this.st.country.t.height(x, z)), z, 0.42);
-        this.flash = Math.max(this.flash, 0.75 - d / 20000);
+        this.flash = Math.max(this.flash, (0.75 - d / 20000) * calm);
         sound?.('thunder', d, { x, y: 1000, z });
       }
     }

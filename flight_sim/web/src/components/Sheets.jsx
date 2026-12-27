@@ -84,7 +84,7 @@ export function DoneSheet({ done, onAgain, onHome }) {
       <dl className="mb-4">
         {done.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line py-2"><dt className="text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
       </dl>
-      <button type="button" className="go min-h-13 w-full text-lg" onClick={onHome}>למשימה הבאה</button>
+      <button type="button" className="go min-h-13 w-full text-lg" onClick={onHome}>לבחור משימה</button>
       <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onAgain}>שוב אותה משימה</button>
     </Sheet>
   );
