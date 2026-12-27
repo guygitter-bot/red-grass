@@ -1,0 +1,11 @@
+// המטוסים: מידות, משקל, דחף וגבולות טיסה. השמות והצביעה שלנו (מטוסים כלליים, לא דגם של יצרן)
+// S שטח כנף · cla שיפוע עילוי · cd0 / k גרר · amax זווית התקפה מרבית (רדיאנים) · nmax עומס · roll גלגול ברדיאנים לשנייה
+const D = Math.PI / 180;
+export const PLANES = [
+  { id: 'light', name: 'דרור', kind: 'מטוס קל', note: 'מנוע אחד, כנף עליונה, טיסה רגועה ונמוכה', m: 1100, S: 16.2, cla: 5.1, cl0: 0.3, cd0: 0.031, k: 0.055, prop: 118e3, T: 3300, amax: 16 * D, flaps: 0.6, nmax: 3.4, nmin: -1.2, roll: 1.25, bank: 50, vStart: 55, vRot: 29, vMax: 85, gear: 1.25, fixed: true, span: 11, len: 8.3, cam: 15, eye: [-0.28, 0.62, -0.35], cockpit: 'ga', short: true },
+  { id: 'fighter1', name: 'להב', kind: 'מטוס קרב', note: 'שני מנועים ושני זנבות, חזק ויציב', m: 16500, S: 48, cla: 4.2, cl0: 0.06, cd0: 0.021, k: 0.13, T: 82e3, ab: 158e3, amax: 26 * D, flaps: 0.45, nmax: 8, nmin: -2.5, roll: 3.9, bank: 78, vStart: 250, vRot: 74, vMax: 620, gear: 2.15, span: 12.6, len: 18.2, cam: 25, eye: [0, 1.22, -4.75], cockpit: 'fighter', short: true },
+  { id: 'fighter2', name: 'חנית', kind: 'מטוס קרב', note: 'מנוע אחד, כנף דלתא וכנפוני קנארד, זריז במיוחד', m: 9800, S: 38, cla: 3.7, cl0: 0.05, cd0: 0.0195, k: 0.15, T: 55e3, ab: 104e3, amax: 28 * D, flaps: 0.4, nmax: 9, nmin: -3, roll: 4.7, bank: 80, vStart: 250, vRot: 70, vMax: 640, gear: 1.85, span: 9.2, len: 14.9, cam: 21, eye: [0, 1.12, -3.7], cockpit: 'fighter', short: true },
+  { id: 'cargo', name: 'ענק', kind: 'מטוס תובלה', note: 'ארבעה מדחפים, כבד ואיטי, נוחת כמעט בכל מקום', m: 58000, S: 162, cla: 5.3, cl0: 0.32, cd0: 0.027, k: 0.046, prop: 11.2e6, T: 330e3, amax: 15 * D, flaps: 0.9, nmax: 2.6, nmin: -0.6, roll: 0.62, bank: 42, vStart: 135, vRot: 56, vMax: 190, gear: 2.55, span: 40.4, len: 30, cam: 48, eye: [-0.75, 2.05, -11.55], cockpit: 'cargo', short: true },
+  { id: 'liner', name: 'כחול־לבן', kind: 'מטוס נוסעים', note: 'שני מנועי סילון ו-180 מקומות', m: 63000, S: 125, cla: 5.5, cl0: 0.27, cd0: 0.0195, k: 0.043, T: 232e3, amax: 14 * D, flaps: 1.1, nmax: 2.4, nmin: -0.5, roll: 0.55, bank: 38, vStart: 175, vRot: 71, vMax: 262, gear: 3.55, span: 35.6, len: 38.6, cam: 56, eye: [-0.55, 1.02, -16.75], cockpit: 'liner' },
+];
+export const planeById = (id) => PLANES.find((p) => p.id === id) || PLANES[1];
