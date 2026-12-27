@@ -1,12 +1,15 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import Cockpit from './screens/Cockpit.jsx';
 import Home from './screens/Home.jsx';
 import { load, save } from './lib/store.js';
+import { missionsFor } from './lib/missions.js';
 import { isTouch, lastRun, pickTier } from './lib/quality.js';
 
 const Flight = lazy(() => import('./screens/Flight.jsx'));
 
 export default function App() {
   const [set, setSet] = useState(load);
+  const [menu, setMenu] = useState(false);
   const [flying, setFlying] = useState(false);
   const [crash, setCrash] = useState(null);
   useEffect(() => {
@@ -22,16 +25,45 @@ export default function App() {
       clearTimeout(t);
     };
   }, []);
+  // כפתור "אחורה" של הטלפון מחזיר מהתפריט לתא הטייס
+  useEffect(() => {
+    const back = () => setMenu(false);
+    addEventListener('popstate', back);
+    return () => {
+      removeEventListener('popstate', back);
+    };
+  }, []);
+  const toMenu = () => {
+    if (!history.state?.menu) history.pushState({ menu: true }, '');
+    setMenu(true);
+  };
+  const toCockpit = () => {
+    if (history.state?.menu) history.back();
+    setMenu(false);
+  };
   const change = (p) => setSet((s) => ({ ...s, ...p }));
+  const land = (then) => {
+    setFlying(false);
+    setCrash(null);
+    then();
+  };
+  // המסך שנבחר בלוח המכשירים: המראה מיד, משימות או טיסה חופשית
+  const open = (id) => {
+    if (id === 'go') {
+      setFlying(true);
+      return;
+    }
+    if (id === 'free') change({ mission: null });
+    else if (!set.mission) change({ mission: missionsFor(set.plane)[0].id });
+    toMenu();
+  };
   if (flying) {
     return (
       <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
-        <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: crash?.crashed || flying === 'low', pref: set.quality })} onHome={() => {
-          setFlying(false);
-          setCrash(null);
-        }} />
+        <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: crash?.crashed || flying === 'low', pref: set.quality })} onHome={() => land(toCockpit)} onMenu={() => land(toMenu)} />
       </Suspense>
     );
   }
-  return <Home set={set} change={change} crashed={crash?.crashed} onFly={() => setFlying(true)} />;
+  if (!menu) return <Cockpit set={set} crashed={crash?.crashed} onOpen={open} />;
+  return <Home set={set} change={change} onBack={toCockpit} onFly={() => setFlying(true)} />;
 }

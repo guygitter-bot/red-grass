@@ -12,7 +12,7 @@ function Sheet({ title, onClose, children, side }) {
       <div ref={ref} tabIndex={-1} role="dialog" aria-label={title} className={`pointer-events-auto max-h-full overflow-y-auto bg-card text-ink outline-none ${side ? 'w-full rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:w-[340px] sm:rounded-none' : 'w-full max-w-md rounded-2xl p-5'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-xl font-bold">{title}</h2>
-          {onClose && <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-accent" onClick={onClose}>סגירה</button>}
+          {onClose && <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-link" onClick={onClose}>סגירה</button>}
         </div>
         {children}
       </div>
@@ -77,14 +77,14 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
   );
 }
 
-export function DoneSheet({ done, onAgain, onHome }) {
+export function DoneSheet({ done, onAgain, onMenu }) {
   return (
     <Sheet title={done.title}>
-      <p className="mb-3 text-4xl leading-none tracking-widest text-accent" role="img" aria-label={`${done.stars} מתוך 3 כוכבים`}>{'★'.repeat(done.stars)}<span className="text-line">{'★'.repeat(3 - done.stars)}</span></p>
+      <p className="mb-3 text-4xl leading-none tracking-widest text-star" role="img" aria-label={`${done.stars} מתוך 3 כוכבים`}>{'★'.repeat(done.stars)}<span className="text-line">{'★'.repeat(3 - done.stars)}</span></p>
       <dl className="mb-4">
         {done.lines.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line py-2"><dt className="text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
       </dl>
-      <button type="button" className="go min-h-13 w-full text-lg" onClick={onHome}>לבחור משימה</button>
+      <button type="button" className="go min-h-13 w-full text-lg" onClick={onMenu}>לבחור משימה</button>
       <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onAgain}>שוב אותה משימה</button>
     </Sheet>
   );
@@ -112,7 +112,7 @@ export function LostSheet({ onHome }) {
   return (
     <Sheet title="הגרפיקה נעצרה">
       <p className="mb-4 text-muted">המכשיר התקשה עם הציור. אפשר לחזור ולבחור איכות "קל" בהפסקה.</p>
-      <button type="button" className="go min-h-13 w-full text-lg" onClick={onHome}>חזרה למסך הראשי</button>
+      <button type="button" className="go min-h-13 w-full text-lg" onClick={onHome}>חזרה לתא הטייס</button>
     </Sheet>
   );
 }

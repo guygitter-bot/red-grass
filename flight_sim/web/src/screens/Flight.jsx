@@ -9,6 +9,7 @@ import { clamp } from '../lib/geo.js';
 import { makeSound } from '../lib/sound.js';
 import { StickPad, ThrottlePad } from '../components/Pads.jsx';
 import { Marks, drawMarks } from '../components/Marks.jsx';
+import PlaneArt from '../components/PlaneArt.jsx';
 import { missionById } from '../lib/missions.js';
 import { MissionHud, WeaponKeys } from '../components/MissionHud.jsx';
 import { DoneSheet, EffectsSheet, EndSheet, LostSheet, PauseSheet } from '../components/Sheets.jsx';
@@ -20,7 +21,7 @@ const VIEW_NAME = { out: 'מבחוץ', in: 'מתא הטייס', side: 'מהצד'
 const DIRS = ['צפון', 'צפון־מזרח', 'מזרח', 'דרום־מזרח', 'דרום', 'דרום־מערב', 'מערב', 'צפון־מערב'];
 const nf = new Intl.NumberFormat('he-IL');
 
-export default function Flight({ set, change, tier, onHome }) {
+export default function Flight({ set, change, tier, onHome, onMenu }) {
   const [phase, setPhase] = useState('start'); // שלב טעינה או fly / end / lost / fail
   const [left, setLeft] = useState(0);
   const [why, setWhy] = useState(null);
@@ -364,14 +365,14 @@ export default function Flight({ set, change, tier, onHome }) {
           {paused && <PauseSheet set={set} change={change} onResume={() => setPaused(false)} onAgain={again} onHome={onHome} />}
         </>
       )}
-      {done && fly && <DoneSheet done={done} onAgain={again} onHome={onHome} />}
-      <div className={`pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#0b1620] px-6 text-center transition-opacity duration-400 ${jump ? 'opacity-100' : 'opacity-0'}`} role="status">
+      {done && fly && <DoneSheet done={done} onAgain={again} onMenu={onMenu} />}
+      <div className={`pointer-events-none absolute inset-0 z-20 grid place-items-center bg-deep px-6 text-center transition-opacity duration-400 ${jump ? 'opacity-100' : 'opacity-0'}`} role="status">
         {jump && <div><p className="text-4xl font-bold">{jump.text}</p><p className="mt-2 text-lg">{jump.sub}</p></div>}
       </div>
       {phase === 'end' && <EndSheet why={why} onAgain={again} onHome={onHome} />}
       {phase === 'lost' && <LostSheet onHome={onHome} />}
       {phase === 'fail' && (
-        <div className="absolute inset-0 grid place-items-center bg-[#0b1620] p-6 text-center">
+        <div className="absolute inset-0 grid place-items-center bg-deep p-6 text-center">
           <div>
             <p className="mb-1 text-xl font-bold">הטיסה לא נפתחה</p>
             <p className="mb-4">כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.</p>
@@ -380,11 +381,11 @@ export default function Flight({ set, change, tier, onHome }) {
         </div>
       )}
       {loading && (
-        <div className="absolute inset-0 bg-[#0b1620]">
-          <img src={`img/${set.plane}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-55" />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b1620] to-transparent px-6 pb-[max(2.4rem,env(safe-area-inset-bottom))] pt-28">
+        <div className="absolute inset-0 bg-deep">
+          <PlaneArt id={set.plane} />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-deep to-transparent px-6 pb-[max(2.4rem,env(safe-area-inset-bottom))] pt-28">
             <div className="mx-auto max-w-md" role="status">
-              <p className="text-3xl font-bold">{def ? def.name : place.name}</p>
+              <p className="display text-5xl">{def ? def.name : place.name}</p>
               <p className="mb-4">{STEPS[phase]}{phase === 'city' && left > 0 ? `, נשארו ${left} אזורים` : ''}</p>
               <div className="h-1.5 overflow-hidden rounded bg-white/25"><div className="h-full rounded bg-white transition-[width] duration-300" style={{ width: `${((ORDER.indexOf(phase) + 1) / ORDER.length) * 100}%` }} /></div>
             </div>

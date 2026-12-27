@@ -31,7 +31,7 @@
 
 ## מבנה
 - `web/src/lib/` – בלי ציור, עם בדיקות: `flight.js` (פיזיקה), `terrain.js`, `city.js`, `places.js` (כל המקומות), `planes.js`, `quality.js` (דרגות גרפיקה), `store.js`, `controls.js`, `sound.js`.
-- `web/src/three/` – המנוע. `stage.js` מחבר הכול. `web/src/screens/` – מסך הבית והטיסה.
+- `web/src/three/` – המנוע. `stage.js` מחבר הכול. `web/src/screens/` – תא הטייס (מסך הפתיחה), מסך הבחירה והטיסה. `web/art/` – הדגם שממנו צולם תא הטייס.
 - `web/public/world/` – פני השטח האפויים. נוצרים ב-`python3 flight_sim/tools/bake_terrain.py <תיקיית מטמון> flight_sim/web/public/world` (צריך numpy, pillow, scipy) וב-`bake_noise.py`.
 - `web/public/mat/` – חומרים מצולמים, אפויים מראש: חזיתות של בניינים ישראליים (`tools/bake_facades.py`: צבע + גובה / זכוכית / ברק, 9 שכבות של 8×8 חלונות) וקרקעות, גגות ועלים (`tools/bake_ground.py`). סדר השכבות כתוב בראש כל קובץ ותואם ל-`three/materials.js`.
 - מכונית חונה מוגרלת פעמיים, בשיידר הקרקע וב-`parking()` ב-`three/world.js` (תלת־ממד, רק קרוב). שינוי – בשניהם.
