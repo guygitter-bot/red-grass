@@ -135,3 +135,44 @@ export async function gunzip(url) {
   if (buf[0] !== 0x1f || buf[1] !== 0x8b) return buf;
   return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
+
+/** תמונה אחת עם ריבועי חומרים -> מערך טקסטורות. n = כמה שכבות, cols = כמה בשורה, size = גודל שכבה בזיכרון */
+export async function layers(url, cols, n, size, aniso) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url} ${r.status}`);
+  const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const s = bmp.width / cols;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high';
+  const data = new Uint8Array(size * size * 4 * n);
+  // הופכים את השורות: בטקסטורה השורה הראשונה היא התחתונה
+  x.setTransform(1, 0, 0, -1, 0, size);
+  for (let i = 0; i < n; i += 1) {
+    x.drawImage(bmp, (i % cols) * s, Math.floor(i / cols) * s, s, s, 0, 0, size, size);
+    data.set(x.getImageData(0, 0, size, size).data, size * size * 4 * i);
+  }
+  bmp.close();
+  const t = new THREE.DataArrayTexture(data, size, size, n);
+  t.format = THREE.RGBAFormat;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = aniso;
+  t.needsUpdate = true;
+  // אחרי ההעלאה לכרטיס המסך אין צורך בעותק בזיכרון
+  t.onUpdate = () => {
+    t.image.data = null;
+    t.onUpdate = null;
+  };
+  return t;
+}
+
+export async function leafTexture(url, aniso) {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = aniso;
+  return t;
+}

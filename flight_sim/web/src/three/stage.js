@@ -14,7 +14,7 @@ import { World } from './world.js';
 import { buildPlane } from './plane.js';
 import { buildCockpit } from './cockpit.js';
 import { Fx } from './fx.js';
-import { gunzip, noise3D, noiseTexture, waveTexture } from './textures.js';
+import { layers, leafTexture, gunzip, noise3D, noiseTexture, waveTexture } from './textures.js';
 
 export const WEATHER = [
   { id: 'clear', name: 'בהיר', cover: 0.27, base: 1500, top: 2500 },
@@ -100,15 +100,31 @@ export class Stage {
     this.sky = new Sky(this.r);
     this.post = new Post(this.r, this.tier, this.sky, n3);
     this.n3 = n3;
+    // חומרים מצולמים וחזיתות. בטלפון מפת העומק קטנה יותר
+    const big = this.tier.id === 'low' ? 512 : 1024;
+    const fa = this.tier.id === 'full' ? a : Math.min(a, 2);
+    const [det, facC, facH, leaf] = await Promise.all([
+      layers(`${BASE}mat/det.webp`, 4, 12, this.tier.id === 'low' ? 256 : 512, fa),
+      layers(`${BASE}mat/fac_c.webp`, 3, 9, big, fa),
+      layers(`${BASE}mat/fac_h.webp`, 3, 9, this.tier.id === 'full' ? 1024 : 512, fa),
+      leafTexture(`${BASE}mat/leaf.webp`, a),
+    ]);
+    this.maps = [det, facC, facH, leaf];
+    if (this.dead) {
+      this.maps.forEach((t) => {
+        t.dispose();
+      });
+      return;
+    }
     const small = this.tier.id === 'low' ? 256 : 512;
     this.refl = this.tier.refl ? new THREE.WebGLRenderTarget(this.tier.refl, this.tier.refl, { type: THREE.HalfFloatType }) : null;
     this.U = {
-      uNoise: v(noiseTexture(512, a)), uWave: v(waveTexture(small, a)), uSky: v(this.sky.rt.texture), uRefl: v(this.refl?.texture ?? null), uReflM: v(new THREE.Matrix4()), uReflOn: v(0), uTime: v(0),
+      uDet: v(det), uFacC: v(facC), uFacH: v(facH), uNoise: v(noiseTexture(512, a)), uWave: v(waveTexture(small, a)), uSky: v(this.sky.rt.texture), uRefl: v(this.refl?.texture ?? null), uReflM: v(new THREE.Matrix4()), uReflOn: v(0), uTime: v(0),
       uPbr: v(1), uGeo: v(1), uSea: v(1), uNight: v(0), uAmbient: v(0.3), uSunDir: v(V()), uSunRgb: v(V()), uEye: v(V()), uFrame: v(new THREE.Vector4(1, 0, 0, 0)), uScreen: v(new THREE.Vector2(1, 1)),
     };
     this.post.u.uDepth.value = this.post.main.depthTexture;
     this.scene = new THREE.Scene();
-    this.world = new World(this.country, this.tier, this.U, { anisotropy: a });
+    this.world = new World(this.country, this.tier, this.U, { anisotropy: a, maps: { leaf } });
     this.scene.add(this.world.root);
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
     this.scene.add(this.sun, this.sun.target);
@@ -637,6 +653,9 @@ export class Stage {
     this.refl?.dispose();
     ['uNoise', 'uWave'].forEach((k) => {
       this.U?.[k].value.dispose();
+    });
+    this.maps?.forEach((t) => {
+      t.dispose();
     });
     this.n3?.dispose();
     this.r.dispose();

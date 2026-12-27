@@ -67,10 +67,34 @@ void main(){
   gl_FragColor = o;
 }`;
 
+// הצללת מגע: כמה כל נקודה מוסתרת על ידי מה שסביבה (בין בניינים, מתחת לעצים, לרגלי קירות)
+const SHADE = /* glsl */ `
+precision highp float; varying vec2 vUv; uniform float uNear, uAspect;
+${HASH}${RAY}
+void main(){
+  float z = texture2D(uDepth, vUv).r; vec3 P = viewPos(vUv, z); float D = length(P);
+  gl_FragColor = vec4(1.0, min(D, 60000.0), 0.0, 1.0);
+  if(z>=1.0 || D<uNear || D>4200.0) return;
+  vec3 dx = dFdx(P), dy = dFdy(P); vec3 N = normalize(cross(dx,dy));
+  float R = 9.0 + D*0.006, rs = clamp(R/(-P.z)*0.9, 0.004, 0.16);
+  float a0 = h12(gl_FragCoord.xy)*6.283, occ = 0.0;
+  for(int i=0;i<TAPS;i++){
+    float f = (float(i)+0.5)/float(TAPS), a = a0+float(i)*2.39996; vec2 u = vUv+vec2(cos(a)/uAspect,sin(a))*rs*f;
+    float zz = texture2D(uDepth,u).r; vec3 Q = viewPos(u,zz); if(length(Q)<uNear) continue;
+    vec3 d = Q-P; float l = length(d); occ += max(0.0, dot(d,N)/(l+0.001)-0.08-D*0.00002)*smoothstep(R*1.6,R*0.4,l);
+  }
+  gl_FragColor.r = clamp(1.0-occ/float(TAPS)*2.3, 0.0, 1.0);
+}`;
+const SOFT = /* glsl */ `
+precision highp float; varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uPx;
+void main(){ vec2 c = texture2D(uTex,vUv).rg; float s = 0.0, w = 0.0;
+  for(int i=0;i<4;i++) for(int j=0;j<4;j++){ vec2 q = texture2D(uTex, vUv+(vec2(i,j)-1.5)*uPx).rg; float k = max(0.02, 1.0-abs(q.g-c.g)/(0.03*c.g+1.0)); s += q.r*k; w += k; }
+  gl_FragColor = vec4(s/w, c.g, 0.0, 1.0); }`;
+
 const COMPOSE = /* glsl */ `
 precision highp float; precision highp sampler3D;
 varying vec2 vUv;
-uniform sampler2D uScene, uSky, uClouds; uniform vec3 uSun, uSunCol; uniform float uNear, uIn, uAtm, uCloudOn, uNight, uShade; uniform vec3 uFogCol;
+uniform sampler2D uScene, uSky, uClouds, uAoTex; uniform float uAoOn; uniform vec3 uSun, uSunCol; uniform float uNear, uIn, uAtm, uCloudOn, uNight, uShade; uniform vec3 uFogCol;
 ${HASH}${SKYUV}${AIR}${CLOUD}${RAY}
 void main(){
   float z = texture2D(uDepth, vUv).r;
@@ -94,6 +118,7 @@ void main(){
     } else col = mix(vec3(0.42,0.68,0.95), vec3(0.16,0.42,0.86), clamp(rd.y*1.4,0.0,1.0));
   } else {
     if(dist>uNear){
+      if(uAoOn>0.5){ float ao = mix(1.0, texture2D(uAoTex, vUv).r, 1.0-smoothstep(1800.0,4000.0,dist)); col *= mix(vec3(ao), vec3(1.0), 0.12); }
       if(uCloudOn>0.5 && uShade>0.0){
         // צל העננים על הקרקע
         float y = uCamY+rd.y*dist;
@@ -181,12 +206,12 @@ export class Post {
       uDepth: v(null), uInvProj: v(new THREE.Matrix4()), uRot: v(new THREE.Matrix3()), uCamY: v(0), uHaze: sky.u.uHaze, uSky: v(sky.rt.texture), uSun: sky.u.uSun, uSunCol: v(new THREE.Vector3()),
       uN3: v(n3), uCloud: v(new THREE.Vector4(1150, 2500, 0.5, 0)), uCamMod: v(new THREE.Vector2()), uTick: v(0), uNear: v(0), uPrevVP: v(new THREE.Matrix4()), uMove: v(new THREE.Vector3()), uNight: sky.u.uNight,
       uHist: v(null), uKeep: v(0.86), uAmb: v(1), uScene: v(null), uClouds: v(null), uIn: v(0), uAtm: v(1), uCloudOn: v(1), uShade: v(0.5), uFogCol: v(new THREE.Vector3(1, 1, 1)),
-      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uCut: v(2.2), uDir: v(new THREE.Vector2()),
+      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uCut: v(2.2), uAoTex: v(null), uAoOn: v(0), uDir: v(new THREE.Vector2()),
     };
     const mat = (fs, defines) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, fragmentShader: fs, ...(defines ? { defines } : {}), depthTest: false, depthWrite: false });
     this.m = {
       clouds: mat(CLOUDS, { STEPS: tier.steps, LIGHT: tier.id === 'full' ? 5 : 3 }),
-      compose: mat(COMPOSE), bright: mat(BRIGHT), blur: mat(BLUR), final: mat(FINAL, { TAPS: tier.blur }),
+      shade: mat(SHADE, { TAPS: tier.ao || 1 }), soft: mat(SOFT), compose: mat(COMPOSE), bright: mat(BRIGHT), blur: mat(BLUR), final: mat(FINAL, { TAPS: tier.blur }),
     };
     const hf = (extra) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
     const depth = new THREE.DepthTexture(4, 4, THREE.FloatType);
@@ -194,6 +219,7 @@ export class Post {
     this.main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: tier.msaa, depthTexture: depth });
     this.comp = hf();
     this.c = [hf(), hf()];
+    this.a = [hf(), hf()];
     this.b = [hf(), hf(), hf(), hf()];
     this.prevCam = new THREE.Vector3();
     this.vp = new THREE.Matrix4();
@@ -208,6 +234,9 @@ export class Post {
     const s = (t, k) => t.setSize(Math.max(4, Math.round(this.w * k)), Math.max(4, Math.round(this.h * k)));
     this.c.forEach((t) => {
       s(t, this.tier.cloud);
+    });
+    this.a.forEach((t) => {
+      s(t, 0.5);
     });
     s(this.b[0], 1 / 4);
     s(this.b[1], 1 / 4);
@@ -252,6 +281,15 @@ export class Post {
       u.uClouds.value = this.c[0].texture;
       this.c.reverse();
     }
+    const ao = this.tier.ao && o.pbr !== false;
+    u.uAoOn.value = ao ? 1 : 0;
+    if (ao) {
+      this.pass(this.m.shade, this.a[0]);
+      u.uTex.value = this.a[0].texture;
+      u.uPx.value.set(1 / this.a[0].width, 1 / this.a[0].height);
+      this.pass(this.m.soft, this.a[1]);
+      u.uAoTex.value = this.a[1].texture;
+    }
     u.uScene.value = this.main.texture;
     this.pass(this.m.compose, this.comp);
     if (fx) r.render(fx, camera);
@@ -282,7 +320,7 @@ export class Post {
   }
 
   dispose() {
-    [this.main, this.comp, ...this.c, ...this.b].forEach((t) => {
+    [this.main, this.comp, ...this.c, ...this.a, ...this.b].forEach((t) => {
       t.dispose();
     });
     this.main.depthTexture?.dispose();

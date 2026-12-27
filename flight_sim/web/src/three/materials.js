@@ -21,6 +21,24 @@ export function hook(m, key, U, { vHead = '', vBody = '', vEnd = '', fHead = '',
 const COMMON = /* glsl */ `
 uniform sampler2D uNoise, uWave, uSky, uRefl; uniform float uTime, uPbr, uGeo, uSea, uNight, uReflOn, uAmbient; uniform vec3 uSunDir, uSunRgb, uEye; uniform mat4 uReflM; uniform vec2 uScreen;
 ${HASH}${SKYUV}
+// uDet = צילומי חומרים מחולקים בממוצע (det מחזיר יחס סביב 1). uFacC / uFacH = חזיתות: צבע, ו-גובה / זכוכית / ברק
+uniform highp sampler2DArray uDet, uFacC, uFacH;
+vec3 det(float l, vec2 p){ return pow(texture(uDet, vec3(p, l)).rgb, vec3(2.2))*2.6; }
+// LITE = טלפון / טאבלט: פחות דגימות לכל נקודה
+#ifdef LITE
+#define SH 2
+#define SHD(i) (float(i)*float(i)*0.22+0.08)
+#define FARD 450.0
+#else
+#define SH 4
+#define SHD(i) (float(i)*float(i)*0.055+0.05)
+#define FARD 900.0
+#endif
+vec3 det2(float l, vec2 p, float s){
+#ifdef LITE
+  return det(l, p/s);
+#endif
+  return det(l, p/s)*mix(vec3(1.0), det(l, p.yx/(s*8.0)+0.37), 0.55); }
 `;
 
 export function groundMaterial(U) {
@@ -39,12 +57,19 @@ export function groundMaterial(U) {
         float du = min(q.x-a, BLOCK.x-b-q.x), dv = min(q.y-c, BLOCK.y-d-q.y);
         float inside = min(du,dv);
         float aa = max(px*0.7, 0.12);
-        vec3 asphalt = vec3(0.060,0.062,0.066)*(0.75+0.55*n.b)*(0.85+0.3*n.r);
-        vec3 pave = vec3(0.36,0.34,0.31)*(0.8+0.35*n.b);
+        vec3 asphalt = vec3(0.070,0.070,0.070)*det2(0.0,w,16.0)*(0.8+0.4*n.r);
+        vec3 pave = vec3(0.235,0.225,0.205)*det2(1.0,w,8.0)*(0.75+0.45*n.r);
         float kind = ihash(id, 3);
-        vec3 yard = mix(vec3(0.30,0.28,0.245), vec3(0.10,0.135,0.045), smoothstep(0.42,0.62,n.g))*(0.7+0.5*n.b);
-        if(kind<0.07) yard = mix(vec3(0.085,0.15,0.035), vec3(0.055,0.10,0.03), n.g)*(0.75+0.5*n.b);
-        yard = mix(yard, soil, 0.25);
+        // כל מגרש אחר: גינה, חצר מרוצפת, חניה או אדמה
+        vec2 lot = floor(vec2((q.x-a)/(BLOCK.x-a-b)*4.0, (q.y-c)/(BLOCK.y-c-d)*2.0)); float lk = h12(lot+vec2(id)*7.31);
+        vec3 grass = vec3(0.070,0.092,0.034)*det2(3.0,w,16.0), dirt = vec3(0.185,0.155,0.115)*det2(2.0,w,16.0), slab = vec3(0.20,0.19,0.17)*det2(1.0,w,8.0);
+        vec3 yard = lk<0.34 ? slab : lk<0.52 ? asphalt*1.25 : lk<0.80 ? mix(dirt,grass,smoothstep(0.35,0.6,n.g)) : dirt;
+        yard = mix(yard, grass, smoothstep(0.62,0.74,n.a)*0.9);
+        if(kind<0.07) yard = mix(vec3(0.075,0.115,0.030)*det2(11.0,w,8.0), grass, smoothstep(0.3,0.8,n.g));
+        yard = mix(yard, soil, 0.18);
+        // צמרות עצים בחצרות, גם במקום שהעצים עצמם כבר לא מצוירים
+        float crown = kind<0.07 ? 0.0 : smoothstep(0.47,0.64, texture2D(uNoise, w/38.0+vec2(id)*0.37).b*0.62+n.g*0.42);
+        yard = mix(yard, vec3(0.036,0.054,0.022)*mix(det(10.0,w/40.0),vec3(1.0),smoothstep(4.0,14.0,px)), crown*0.8);
         vec3 col = mix(asphalt, pave, edge(inside, aa));
         col = mix(col, yard, edge(inside-2.6, aa));
         // קווים לבנים ומכוניות
@@ -61,14 +86,20 @@ export function groundMaterial(U) {
           else ln *= dash;
           col = mix(col, vec3(0.62), ln*fade*0.85);
         }
-        if(inside<0.0 && !(du<0.5&&dv<0.5)){
+        if(inside<0.0){
           // מכוניות חונות לאורך המדרכה
-          float off = half_-abs(cr)-1.25; float k = floor(al/5.4); float r = h12(vec2(k, float(alongV?id.x*2+(cr>0.0?1:0):id.y*2+7000+(cr>0.0?1:0))));
-          vec2 e = vec2(abs(fract(al/5.4)-0.5)*5.4-2.15, abs(off)-0.88);
-          float car = (1.0-edge(max(e.x,e.y), aa))*step(r,0.62)*(1.0-smoothstep(0.8,2.6,px));
-          vec3 cc = r<0.25?vec3(0.62):r<0.38?vec3(0.03):r<0.48?vec3(0.24):r<0.53?vec3(0.28,0.02,0.02):r<0.58?vec3(0.03,0.07,0.2):vec3(0.42,0.4,0.36);
-          float glass = step(abs(fract(al/5.4)-0.5)*5.4,1.25)*step(abs(off),0.72);
-          col = mix(col, mix(cc, vec3(0.02,0.03,0.04), glass*step(0.35,abs(fract(al/5.4)-0.5)*5.4)), car);
+          float off = half_-abs(cr)-1.25, k = floor(al/5.4), mid = (k+0.5)*5.4; int line = alongV ? (q.x<BLOCK.x*0.5?id.x:id.x+1) : (q.y<BLOCK.y*0.5?id.y:id.y+1);
+          float r = ihash(ivec2(int(k), line*2+(cr>0.0?1:0)), alongV?31:32);
+          float m0 = alongV ? mid-float(id.y)*BLOCK.y : mid-float(id.x)*BLOCK.x; if(alongV ? (m0<c+3.4||m0>BLOCK.y-d-3.4) : (m0<a+3.4||m0>BLOCK.x-b-3.4)) r = 1.0;
+          float ca = al-mid; vec2 e = vec2(abs(ca)-1.75, abs(off)-0.45); float sd_ = length(max(e,0.0))+min(max(e.x,e.y),0.0)-0.42;
+          float here = step(r,0.62)*(1.0-smoothstep(0.8,2.6,px)); float car = (1.0-edge(sd_, aa))*here;
+          col *= 1.0-0.62*here*(1.0-smoothstep(-0.05,0.6,sd_));
+          vec3 cc = r<0.20?vec3(0.50):r<0.29?vec3(0.025):r<0.40?vec3(0.16):r<0.44?vec3(0.16,0.02,0.02):r<0.48?vec3(0.03,0.05,0.11):vec3(0.30,0.295,0.28);
+          cc *= 0.55+0.45*smoothstep(-0.05,-0.35,sd_);
+          // קרוב יש כאן מכונית אמיתית, ולכן נשאר רק הצל שלה
+          cc *= mix(0.06, 1.0, smoothstep(35.0,90.0,length(uEye-vW)));
+          float glass = max(step(0.55,ca)*step(ca,1.05)*step(abs(off),0.72), max(step(ca,-1.05)*step(-1.45,ca)*step(abs(off),0.68), step(-1.1,ca)*step(ca,0.6)*step(0.66,abs(off))*step(abs(off),0.78)));
+          col = mix(col, mix(cc, vec3(0.02,0.03,0.04), glass), car);
         }
         float lampd = length(vec2(fract(al/32.0)*32.0-16.0, abs(cr)-half_*0.8));
         lamp = inside<3.0 ? exp(-lampd*lampd/70.0) : 0.12*exp(-inside*0.12);
@@ -81,7 +112,7 @@ export function groundMaterial(U) {
       vec2 w = vW.xz; float px = length(fwidth(w))*0.7;
       vec4 n1 = nz(w), n2 = nz(w*8.0), n3 = nz(w*64.0), n4 = nz(w*512.0);
       float urb = vLand.x, arid = vLand.y, wood = vLand.z, park = vLand.w;
-      float slope = 1.0-normalize(vNW).y;
+      float slope = 1.0-normalize(vNW).y; bool nearG = px<14.0;
       gRough = 0.95; gBump = 0.0; gEmit = vec3(0.0); isW = vShore<0.0;
       vec3 base;
       float mixn = n2.r*0.5+n3.g*0.35+n4.b*0.15;
@@ -97,31 +128,38 @@ export function groundMaterial(U) {
       crop *= 0.86+0.26*n4.b+0.10*rows*step(fh,0.8); 
       crop = mix(vec3(0.22,0.18,0.12), crop, smoothstep(1.5,3.5+px,fd));
       green = mix(green, crop, flat_);
+      if(nearG) green *= mix(det2(2.0,w,16.0), det2(3.0,w,16.0), smoothstep(0.35,0.65,n3.g));
       // יער אורנים
       float crown = smoothstep(0.35,0.62, n4.a*0.55+n4.g*0.45);
-      green = mix(green, mix(vec3(0.018,0.030,0.012), vec3(0.055,0.080,0.026), crown)*(0.8+0.5*n3.b), smoothstep(0.25,0.6,wood+ (n3.g-0.5)*0.7));
+      green = mix(green, mix(vec3(0.018,0.030,0.012), vec3(0.055,0.080,0.026), crown)*(0.8+0.5*n3.b)*mix(det(10.0,w/64.0),vec3(1.0),smoothstep(6.0,20.0,px)), smoothstep(0.25,0.6,wood+ (n3.g-0.5)*0.7));
       // מדבר: לס, חצץ ושכבות סלע במצוקים
       float strat = sin(vW.y*0.16+n2.r*7.0)*0.5+0.5, st2 = sin(vW.y*0.9+n3.r*5.0)*0.5+0.5;
       vec3 loess = mix(vec3(0.42,0.325,0.21), vec3(0.32,0.235,0.15), mixn);
       vec3 rock = mix(vec3(0.36,0.255,0.17), vec3(0.23,0.155,0.105), strat*0.7+st2*0.3)*(0.72+0.55*n3.b);
       vec3 des = mix(loess, rock, smoothstep(0.03,0.16,slope+(n3.r-0.5)*0.08));
       des = mix(des, vec3(0.17,0.125,0.09), smoothstep(0.62,0.8,n2.g)*0.55);
+      if(nearG) des *= mix(det2(5.0,w,32.0), det2(6.0,w,32.0), smoothstep(0.05,0.2,slope));
       base = mix(green, des, smoothstep(0.25,0.75,arid+(n2.r-0.5)*0.4));
       base = mix(base, vec3(0.33,0.31,0.27)*(0.7+0.5*n3.b), smoothstep(0.10,0.24,slope)*(1.0-arid)*0.75);
-      base = mix(base, vec3(0.095,0.145,0.045)*(0.65+0.7*n3.b), park);
-      gBump = (n4.b*0.5+n3.b*0.8)*(1.0-smoothstep(0.35,4.0,px))*(1.0-park*0.7);
+      { vec3 lawn = mix(vec3(0.082,0.112,0.036), vec3(0.150,0.140,0.066), smoothstep(0.42,0.72,n2.g*0.6+n3.r*0.4))*(0.72+0.5*n3.b);
+        if(nearG) lawn *= mix(det2(3.0,w,32.0), det2(11.0,w,16.0), 0.45);
+        // שבילים מתפתלים בפארק
+        float path = abs(fract((w.x+46.0*sin(w.y*0.021)+0.5*w.y)/96.0)-0.5)*96.0; path = min(path, abs(fract((w.y+38.0*sin(w.x*0.017))/150.0)-0.5)*150.0);
+        lawn = mix(vec3(0.27,0.245,0.20)*det2(1.0,w,8.0), lawn, smoothstep(1.5-px,1.9+px,path));
+        base = mix(base, lawn, park); }
+      gBump = (n4.b*0.10+n3.b*0.30)*(1.0-smoothstep(0.08,0.7,px))*(1.0-park*0.7);
       float ro = 0.95, lamp = 0.0;
       if(urb>0.12){
         vec3 t = town(w, px, vec4(n2.r,n3.g,n4.b,n3.a), base, ro, lamp);
         float k = smoothstep(0.14,0.26,urb+(n3.r-0.5)*0.1)*(1.0-park);
-        base = mix(base, t, k); gRough = mix(gRough, ro, k); gBump *= 1.0-k*0.8; lamp *= k;
-        gEmit += uNight*vec3(1.0,0.62,0.28)*lamp*0.55;
+        base = mix(base, t, k); gRough = mix(gRough, ro, k); gBump *= 1.0-k; lamp *= k;
+        gEmit += uNight*vec3(1.0,0.62,0.28)*lamp*0.24;
       }
       // חוף: חול, וחול רטוב ליד המים
       if(vShore<150.0 && vShore>0.0){
         float sandW = 62.0+30.0*(n2.g-0.5);
         float s = (1.0-smoothstep(sandW-8.0,sandW+8.0,vShore))*(1.0-smoothstep(0.05,0.14,slope));
-        vec3 sand = mix(vec3(0.58,0.47,0.315), vec3(0.50,0.39,0.25), n3.r)*(0.82+0.34*n4.b);
+        vec3 sand = mix(vec3(0.58,0.47,0.315), vec3(0.50,0.39,0.25), n3.r)*(0.9+0.2*n4.b)*det2(4.0,w,16.0);
         sand *= 0.93+0.10*sin(vShore*1.9+n4.r*5.0)*(1.0-smoothstep(0.2,0.9,px));
         float wet = 1.0-smoothstep(2.0,11.0,vShore+(n3.b-0.5)*9.0+2.5*sin(uTime*0.45+n2.r*20.0));
         sand = mix(sand, sand*0.42, wet);
@@ -177,81 +215,92 @@ export function groundMaterial(U) {
   });
 }
 
-/** בניינים. aInfo = סגנון, אקראי, צורה (1 = עגול), מרחק */
+/** בניינים. aInfo = סגנון, אקראי, צורה (1 = עגול). החזיתות נאפו מראש (tools/bake_facades.py): 8 מפתחים על 8 קומות בכל שכבה */
 export function buildingMaterial(U) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   return hook(m, 'mh-building', U, {
-    vHead: 'attribute vec3 aInfo; varying vec3 vL; varying vec3 vOn; varying vec3 vInfo; varying vec3 vSize; varying vec3 vW;',
+    vHead: 'attribute vec3 aInfo; varying vec3 vL; varying vec3 vOn; varying vec3 vInfo; varying vec3 vSize; varying vec3 vW; varying vec3 vNb;',
     vBody: `vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-      vL = position*vSize; vOn = normal; vInfo = aInfo; vW = (modelMatrix*instanceMatrix*vec4(position,1.0)).xyz;`,
-    fHead: `varying vec3 vL; varying vec3 vOn; varying vec3 vInfo; varying vec3 vSize; varying vec3 vW; ${COMMON}
-      float gR; float gM; vec3 gE; vec2 gN; vec3 gT;
-      float bx(float d, float w){ return 1.0-smoothstep(-w,w,d); }`,
+      vL = position*vSize; vOn = normal; vInfo = aInfo; vW = (modelMatrix*instanceMatrix*vec4(position,1.0)).xyz;
+      vNb = mat3(modelMatrix)*(mat3(instanceMatrix)*(normal/(vSize*vSize)));`,
+    fHead: `varying vec3 vL; varying vec3 vOn; varying vec3 vInfo; varying vec3 vSize; varying vec3 vW; varying vec3 vNb; ${COMMON}
+      float gR; float gM; vec3 gE; vec3 gTilt;
+      float facH(vec2 u, float l, vec2 dx, vec2 dy){ return textureGrad(uFacH, vec3(u,l), dx, dy).r*2.0-0.5; }`,
     color: `
-      float st = floor(vInfo.x+0.5), sd = vInfo.y; gR = 0.9; gM = 0.0; gE = vec3(0.0); gN = vec2(0.0);
-      vec3 on = normalize(vOn); vec3 c;
-      float big = texture2D(uNoise, vW.xz/230.0+vW.y/190.0).r, fine = texture2D(uNoise, (vW.xz+vW.yy)/17.0).b;
-      vec3 wall = sd<0.30?vec3(0.62,0.58,0.51):sd<0.52?vec3(0.55,0.485,0.39):sd<0.70?vec3(0.68,0.665,0.63):sd<0.84?vec3(0.44,0.39,0.33):sd<0.94?vec3(0.52,0.405,0.31):vec3(0.36,0.37,0.38);
-      if(st==2.0) wall = mix(vec3(0.70,0.605,0.455), vec3(0.60,0.50,0.36), sd)*(0.88+0.2*fine);
-      if(st==5.0) wall = vec3(0.70,0.70,0.68);
-      if(on.y>0.5){
-        // גג: זיפות לבן, כתמים, מעקה, או רעפים
-        vec2 e = vSize.xz*0.5-abs(vL.xz); float rim = min(e.x,e.y); float px = length(fwidth(vL.xz));
-        c = st==3.0 ? vec3(0.42,0.44,0.45)*(0.9+0.12*step(0.5,fract(vL.x/1.1))) : mix(vec3(0.50,0.49,0.465), vec3(0.66,0.655,0.63), step(0.45,fract(sd*7.3)));
-        if(st==1.0||st==5.0) c = vec3(0.30,0.31,0.32);
-        c *= 0.70+0.42*big; c *= 0.86+0.2*fine;
-        if(on.y<0.97){ c = mix(vec3(0.42,0.135,0.065), vec3(0.50,0.20,0.10), fract(sd*5.1))*(0.75+0.4*fine)*(0.86+0.16*sin(vL.y*18.0)*(1.0-smoothstep(0.03,0.16,px))); }
-        else if(vInfo.z<0.5) { c = mix(c*1.12, c, smoothstep(0.35,0.5,rim)); c *= 0.72+0.28*smoothstep(0.5,1.5,rim);
-          // מזגנים ומתקני גג מצוירים
-          vec2 k = floor(vL.xz/3.6); vec2 f_ = abs(fract(vL.xz/3.6)-0.5)*3.6; float hh = h12(k+sd*91.0);
-          float ac = bx(max(f_.x-0.55-hh*0.3,f_.y-0.5),max(px,0.05))*step(0.80,hh)*step(1.6,rim)*(1.0-smoothstep(0.8,2.5,px)); c = mix(c, vec3(0.75)*(0.5+hh*0.5), ac); }
+      float st = floor(vInfo.x+0.5), sd = vInfo.y; gR = 0.9; gM = 0.0; gE = vec3(0.0); gTilt = vec3(0.0);
+      vec3 on = normalize(vOn), Nw = normalize(vNb); vec3 c;
+      float big = texture2D(uNoise, vW.xz/256.0+vW.y/190.0).r;
+      // גוון לכל בניין: לבן מלוכלך, שמנת, אפור, חול
+      vec3 tint = sd<0.30?vec3(1.0,0.98,0.94):sd<0.52?vec3(0.98,0.89,0.76):sd<0.70?vec3(1.08,1.07,1.04):sd<0.84?vec3(0.82,0.76,0.68):sd<0.94?vec3(0.94,0.80,0.67):vec3(0.72,0.74,0.75);
+      tint *= 0.86+0.22*fract(sd*37.0);
+      if(on.y>0.97){
+        // גג שטוח: יריעות זיפות מסוידות, כתמים ומעקה
+        vec2 e = vSize.xz*0.5-abs(vL.xz); float rim = min(e.x,e.y); if(vInfo.z>0.5) rim = vSize.x*0.5-length(vL.xz);
+        float a = floor(sd*4.0)*1.5708; vec2 rp = mat2(cos(a),sin(a),-sin(a),cos(a))*vL.xz + sd*97.0;
+        vec3 rc = st==3.0 ? vec3(0.30,0.31,0.31) : (st==1.0||st==5.0) ? vec3(0.20,0.205,0.21) : fract(sd*7.3)<0.62 ? vec3(0.46,0.45,0.425) : fract(sd*7.3)<0.85 ? vec3(0.27,0.255,0.235) : vec3(0.36,0.31,0.26);
+        c = rc*det(8.0, rp/12.0)*(0.68+0.55*big);
+        if(rim<0.28) c = vec3(0.50,0.49,0.455)*det(7.0, vL.xz/6.0); else c *= 0.45+0.55*smoothstep(0.28,1.5,rim);
+        gR = 0.92;
+      } else if(on.y>0.2){
+        // גג רעפים
+        vec2 T2 = normalize(vec2(on.z,-on.x)); vec2 uv = vec2(dot(vL.xz,T2), vL.y/max(0.25,sqrt(1.0-on.y*on.y)));
+        c = mix(vec3(0.255,0.120,0.075), vec3(0.330,0.185,0.125), fract(sd*5.1))*det(9.0, uv/2.6+sd*3.0)*(0.62+0.6*big)*(0.8+0.4*fract(sd*17.0));
+        gR = 0.85;
       } else {
-        float h; float W;
-        if(vInfo.z>0.5){ h = atan(vL.z,vL.x)*vSize.x*0.5; W = 1e4; } else { bool xf = abs(on.x)>abs(on.z)*1.001; h = xf?vL.z:vL.x; W = xf?vSize.z:vSize.x; if(abs(abs(on.x)-abs(on.z))<0.35){ h = dot(vL.xz, vec2(-on.z,on.x)); } }
-        float y = vL.y-1.5; float FL = st==1.0?3.7:st==4.0?3.6:st==5.0?3.55:3.1; float fl = floor(y/FL), fy = fract(y/FL)*FL;
-        float top = vSize.y-vL.y; float py = fwidth(vL.y)+1e-4, ph = fwidth(h); if(ph>40.0) ph = 0.05; float aa = max(py,ph)*0.7;
-        float far = smoothstep(1.2,3.6,max(py,ph));
-        vec3 glass = vec3(0.035,0.055,0.075); float g = 0.0; float cell; float room;
-        if(st==1.0||st==4.0){
-          // מגדל זכוכית / משרדים עם פסי חלונות
-          float mw = st==1.0?1.5:2.7; cell = floor(h/mw); float fx = abs(fract(h/mw)-0.5)*mw;
-          float slab = st==1.0?0.55:1.35; g = bx(slab-fy,aa)*bx(fx-(mw*0.5-(st==1.0?0.055:0.22)),aa); g = mix(g, (1.0-slab/FL)*0.92, far);
-          room = h12(vec2(cell,fl)+sd*57.0);
-          wall = st==1.0 ? mix(vec3(0.30,0.33,0.36), vec3(0.58,0.59,0.59), step(0.5,fract(sd*3.7))) : wall;
-          vec3 tint = sd<0.35?vec3(0.20,0.33,0.44):sd<0.6?vec3(0.16,0.27,0.30):sd<0.8?vec3(0.30,0.36,0.40):vec3(0.24,0.22,0.19);
-          glass = mix(glass, tint, 0.8)*(0.8+0.35*room); gN = (vec2(h12(vec2(cell,fl)),h12(vec2(fl,cell)+3.0))-0.5)*0.018;
-          float core = step(0.86,fract(sd*11.0))*bx(abs(h)-W*0.09,aa); g *= 1.0-core;
-        } else if(st==5.0){
-          // הקיר של עזריאלי: סבכה לבנה וחלונות מרובעים
-          cell = floor(h/3.0); float fx = abs(fract(h/3.0)-0.5)*3.0; g = bx(fx-1.05,aa)*bx(abs(fy-1.9)-1.12,aa); g = mix(g,0.46,far); room = h12(vec2(cell,fl)+sd*57.0);
-          glass = vec3(0.12,0.19,0.25)*(0.8+0.4*room); gN = (vec2(room,h12(vec2(fl,cell)))-0.5)*0.014;
-        } else if(st==3.0){
-          wall = mix(vec3(0.48,0.50,0.50), vec3(0.55,0.51,0.44), step(0.5,sd))*(0.92+0.1*step(0.5,fract(h/0.9))); cell = floor(h/6.0); g = bx(abs(y-vSize.y+4.2)-0.5,aa)*(1.0-far); room = 0.3;
-        } else {
-          // בית מגורים: חלונות, תריסים ומרפסות
-          float mw = st==2.0?2.9:3.3; cell = floor(h/mw+0.5); float cx = (fract(h/mw+0.5)-0.5)*mw; float ch = h12(vec2(cell,sd*131.0)); room = h12(vec2(cell,fl)+sd*57.0);
-          float ed = W*0.5-abs(h); float ww = ch<0.4?0.5:0.78;
-          bool balc = st==0.0 && ch>0.62 && ed>1.6 && fl>0.0;
-          g = balc ? bx(max(abs(cx)-1.45, abs(fy-1.55)-1.12),aa) : bx(max(abs(cx)-ww, abs(fy-1.65)-0.66),aa)*step(0.9,ed);
-          g *= step(0.0,y)*step(1.0,top);
-          float shut = step(room,0.36)*(balc?0.0:1.0); 
-          if(balc){ wall = mix(wall, wall*0.62, bx(abs(cx)-1.6,aa)*(1.0-bx(abs(fy-0.5)-0.55,aa))*(1.0-far)); }
-          glass = mix(glass, wall*0.82, shut*0.85); if(balc) glass *= 0.7;
-          g = mix(g, balc?0.30:0.16, far); if(st==2.0) wall *= 0.93+0.08*step(0.08,fract(y/0.5))*(1.0-far);
-          if(fl<0.5 && st==0.0 && sd<0.6) wall *= 0.72;
+        vec2 T2 = normalize(vec2(on.z,-on.x)); float h, W;
+        if(vInfo.z>0.5){ W = 3.14159*vSize.x; h = -atan(vL.z,vL.x)*vSize.x*0.5; } else { h = dot(vL.xz,T2); W = abs(on.x)>0.9?vSize.z:abs(on.z)>0.9?vSize.x:vSize.x*0.24; }
+        float n = max(1.0, floor(W/3.3+0.5)); float FL = st==1.0?3.7:st==4.0?3.6:st==5.0?3.55:3.1;
+        bool home = vSize.y<9.5; bool res = st==0.0||st==2.0;
+        // הסגנון: מגורים ותיק / שיכון / חדש, אבן, משרדים, זכוכית, עזריאלי, תעשייה
+        float ly = st==1.0 ? (fract(sd*3.7)<0.68?5.0:2.0) : st==2.0 ? 3.0 : st==3.0 ? 7.0 : st==4.0 ? 4.0 : st==5.0 ? 6.0 : vSize.y>34.0 ? (sd<0.6?2.0:0.0) : fract(sd*5.3)<0.44?0.0:fract(sd*5.3)<0.74?1.0:2.0;
+        bool cap = vSize.y<3.2; float y = vL.y-(cap?0.0:1.5), fl = floor(y/FL), top = vSize.y-vL.y;
+        vec2 cu = vec2((h/W+0.5)*n + floor(sd*41.0), y/FL + floor(sd*23.0));
+        vec2 dx = dFdx(vec2(h/W*n, y/FL))/8.0, dy = dFdy(vec2(h/W*n, y/FL))/8.0; if(abs(dx.x)+abs(dy.x)>n*0.05) dx.x = dy.x = 0.0;
+        if(fl==0.0 && !home && st!=5.0 && st!=3.0){ ly = 8.0; cu.y = fract(y/FL)*0.98 + ((st==1.0||st==4.0||fract(sd*13.0)<0.3) ? floor(fract(sd*29.0)*3.0) : 3.0+floor(fract(sd*29.0)*5.0)); }
+        vec2 uv = cu/8.0; vec2 m2u = vec2(n/W, 1.0/FL)/8.0;
+        vec3 Tw = normalize(cross(vec3(0.0,1.0,0.0), Nw)), Vw = normalize(uEye-vW);
+        float D = length(uEye-vW); float close = 1.0-smoothstep(160.0,420.0,D);
+        float ln = dot(uSunDir,Nw);
+        #ifndef LITE
+        if(close>0.0){
+          // עומק: מזיזים את החזית לפי הזווית, כך שמרפסות וחלונות נראים בולטים ושקועים
+          vec2 vt = vec2(dot(Vw,Tw), Vw.y)/max(dot(Vw,Nw),0.35);
+          float h0 = facH(uv,ly,dx,dy); uv += vt*h0*0.55*close*m2u; h0 = facH(uv,ly,dx,dy);
         }
-        wall *= 0.80+0.30*big; wall *= 1.0-0.22*smoothstep(0.45,0.85,texture2D(uNoise,vec2(h/9.0+sd*7.0,y/140.0)).b)*smoothstep(18.0,0.0,top);
-        wall *= 0.62+0.38*smoothstep(0.0,14.0,y);
-        c = mix(wall, glass, g); gR = mix(0.88, 0.09, g*(st==0.0||st==2.0?0.75:1.0)); gM = g*(st==1.0||st==4.0||st==5.0?0.86:0.35);
-        gN *= g*(1.0-far);
-        float on_ = step(st==1.0||st==4.0||st==5.0?0.62:0.58, h12(vec2(cell*3.1+sd*97.0, fl*1.7))); vec3 lc = mix(vec3(1.0,0.62,0.28), vec3(0.75,0.88,1.0), step(0.72,room)*step(0.5,st));
-        gE = uNight*g*mix(on_,0.42,far)*lc*(0.35+0.9*room)*0.85;
+        #endif
+        vec4 fc = textureGrad(uFacC, vec3(uv,ly), dx, dy), fh = textureGrad(uFacH, vec3(uv,ly), dx, dy);
+        c = pow(fc.rgb, vec3(2.2)); float G = fh.g;
+        if(ln>0.02 && D<FARD){
+          // צל אמיתי של מרפסות ואדני חלונות על הקיר, לפי כיוון השמש
+          vec2 lt = vec2(dot(uSunDir,Tw), uSunDir.y)/max(ln,0.22); float H0 = fh.r*2.0-0.5, sh = 0.0;
+          for(int i=1;i<=SH;i++){ float d = SHD(i); sh = max(sh, smoothstep(0.0,0.12, facH(uv+lt*d*m2u,ly,dx,dy)-H0-d)); }
+          c *= 1.0-0.62*sh*(1.0-smoothstep(FARD*0.55,FARD,D));
+        }
+        bool plain = y<0.0 || (top<(cap?0.25:0.95) && st!=1.0 && st!=5.0);
+        vec3 wall = (st==2.0?vec3(0.50,0.42,0.31):st==3.0?vec3(0.38):vec3(0.50,0.485,0.45))*det(7.0, vec2(h,vL.y)/8.0+sd);
+        if(plain){ c = wall*0.95; G = 0.0; fh.b = 0.1; if(top<0.95) c *= 0.8+0.25*step(top,0.2); }
+        c *= mix(st==1.0&&ly==5.0?vec3(1.0):st==5.0?vec3(1.06):tint, vec3(1.0), G);
+        c *= mix(vec3(1.0), det(7.0, vec2(h,vL.y)/5.0+sd*3.0), 0.6*(1.0-G)*close);
+        c *= mix(0.78+0.36*big, 1.0, G); c *= 0.60+0.40*smoothstep(-1.0,11.0,cap?12.0:y);
+        float cell = floor(cu.x*(ly==5.0?2.0:1.0)), room = h12(vec2(cell,fl)+sd*57.0);
+        gR = 1.0-fh.b*0.93; gM = 0.0;
+        if(ly==5.0){ // גוון הזכוכית: אפור־כחול, ירקרק, נייטרלי או ברונזה, והקיר מחזיר את השמיים
+          float gl = dot(c,vec3(0.3,0.5,0.2)); vec3 gt = sd<0.35?vec3(0.90,1.0,1.09):sd<0.6?vec3(0.93,1.0,0.99):sd<0.8?vec3(1.0,1.0,1.02):vec3(1.10,1.0,0.88);
+          c = mix(c, mix(vec3(gl),c,0.35)*gt*(1.9+0.5*fract(sd*19.0)), G); gM = 0.78*G; }
+        else { c *= 1.0+(ly==6.0?1.6:0.7)*G; gM = (ly==6.0?0.62:0.34)*G; }
+        float flat_ = 1.0-smoothstep(500.0,1500.0,D);
+        gTilt = (Tw*(h12(vec2(cell,fl)+sd)-0.5)+vec3(0.0,h12(vec2(fl,cell)+3.0+sd)-0.5,0.0))*0.022*G*flat_;
+        if(close>0.0){ vec2 q = vec2(0.035)*m2u; float hx = facH(uv+vec2(q.x,0.0),ly,dx,dy)-facH(uv-vec2(q.x,0.0),ly,dx,dy), hy = facH(uv+vec2(0.0,q.y),ly,dx,dy)-facH(uv-vec2(0.0,q.y),ly,dx,dy);
+          if(!plain) gTilt -= (Tw*clamp(hx*4.0,-0.8,0.8)+vec3(0.0,clamp(hy*4.0,-0.8,0.8),0.0))*close*(1.0-0.8*G); }
+        float on_ = step(res?0.66:0.74, h12(vec2(cell*3.1+sd*97.0, fl*1.7))); vec3 lc = mix(vec3(1.0,0.62,0.28), vec3(0.75,0.88,1.0), step(0.72,room)*step(0.5,st));
+        // חדר מואר: מנורה בתקרה, חשוך יותר למטה, ורוב החדרים חלשים
+        gE = uNight*G*mix(on_,0.30,smoothstep(900.0,2600.0,D))*lc*(0.10+0.95*room*room*room)*(0.55+0.75*fract(cu.y))*0.62;
       }
       c = mix(mix(vec3(0.86,0.82,0.74), sd<0.33?vec3(0.72,0.80,0.88):sd<0.66?vec3(0.93,0.80,0.66):vec3(0.80,0.84,0.80), 0.65)*0.52, c, uPbr); gE *= uPbr;
       if(uGeo<0.5) c = vec3(0.62,0.62,0.65);
       diffuseColor.rgb = c;`,
-    rough: 'roughnessFactor = mix(1.0, gR, uPbr);',
-    normal: 'if(uPbr>0.5) normal = normalize(normal + mat3(viewMatrix)*vec3(gN.x, gN.y, gN.x*0.7));\n metalnessFactor = gM*uPbr;',
+    rough: 'roughnessFactor = mix(1.0, clamp(gR,0.06,1.0), uPbr);',
+    normal: 'if(uPbr>0.5) normal = normalize(normal + mat3(viewMatrix)*gTilt);\n metalnessFactor = gM*uPbr;',
     emissive: 'totalEmissiveRadiance += gE;',
   });
 }
@@ -265,7 +314,7 @@ export function roadMaterial(U) {
     vEnd: '{ vec4 mv = viewMatrix*vec4(vW,1.0); float k = 0.004+0.004*smoothstep(1500.0,9000.0,-mv.z); mv.xyz *= 1.0-k; gl_Position = projectionMatrix*mv; }',
     fHead: `varying vec3 vR; varying vec3 vW; ${COMMON} vec3 gE;`,
     color: `float x = vR.x, al = vR.y, H = vR.z; float px = fwidth(x); float aa = max(px*0.7,0.05); vec4 n = texture2D(uNoise, vW.xz/64.0);
-      vec3 c = vec3(0.062,0.064,0.068)*(0.8+0.45*n.b); float a = abs(x);
+      vec3 c = vec3(0.072,0.072,0.073)*det2(0.0,vW.xz,16.0)*(0.85+0.3*n.r); float a = abs(x);
       float lane = 3.6; float md = H>12.0?1.6:0.0; float q = (a-md-0.5)/lane; float nl = floor((H-md-2.2)/lane);
       float wear = 0.5+0.5*cos((q-0.5)*6.283*2.0); c *= 0.92+0.12*wear;
       float dash = step(0.62, fract(al/12.0)); dash = mix(dash,0.38,smoothstep(3.0,9.0,fwidth(al)));
@@ -279,13 +328,31 @@ export function roadMaterial(U) {
   });
 }
 
-export function treeMaterial(U) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true });
+export function treeMaterial(U, map) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.42 });
+  m.envMapIntensity = 0.7;
   return hook(m, 'mh-tree', U, {
-    vHead: 'varying vec3 vP; varying float vS;',
-    vBody: 'vP = position; vS = fract(instanceMatrix[3].x*0.137+instanceMatrix[3].z*0.071);',
-    fHead: `varying vec3 vP; varying float vS; ${COMMON}`,
-    color: `float n = texture2D(uNoise, vP.xz*0.21+vP.yy*0.13+vS).b; vec3 leaf = mix(vec3(0.030,0.050,0.018), vec3(0.075,0.088,0.036), vS)*(0.55+0.95*n)*(0.35+0.15*vP.y);
-      diffuseColor.rgb = vColor.g>0.5 ? mix(vec3(0.35,0.62,0.26), leaf, uPbr) : vec3(0.12,0.085,0.055);`,
+    vHead: 'attribute vec2 aLeaf; varying vec2 vLf; varying float vS;',
+    vBody: 'vS = fract(instanceMatrix[3].x*0.137+instanceMatrix[3].z*0.071); vLf = aLeaf;',
+    fHead: `varying vec2 vLf; varying float vS; ${COMMON}`,
+    // aLeaf: x = בהירות (פנים הצמרת כהה), y = עלים / גזע. שקיפות מתחזקת מרחוק כדי שהצמרת לא תתדלדל
+    color: `vec2 tx = vMapUv*1024.0; float mip = max(0.0, 0.5*log2(max(dot(dFdx(tx),dFdx(tx)), dot(dFdy(tx),dFdy(tx)))));
+      if(vLf.y<0.5){ diffuseColor = vec4(vec3(0.115,0.090,0.066)*(0.7+0.6*texture2D(uNoise,vMapUv*3.0).b),1.0); }
+      else { diffuseColor.a *= 1.0+mip*0.28; vec3 leaf = diffuseColor.rgb; float l = dot(leaf,vec3(0.3,0.6,0.1));
+        leaf = mix(vec3(l), leaf, 0.72)*mix(vec3(0.62,0.70,0.62), vec3(1.0,0.92,0.72), vS)*vLf.x;
+        diffuseColor.rgb = mix(vec3(0.35,0.62,0.26), leaf, uPbr); }`,
+    // עלים: אור רך משני הצדדים
+    normal: 'if(vLf.y>0.5) normal = normalize(vNormal);',
+  });
+}
+
+/** מתקני גג: צבע לכל חלק, ומעליו לכלוך ומרקם מצולם */
+export function kitMaterial(U) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+  return hook(m, 'mh-kit', U, {
+    vHead: 'varying vec3 vK;',
+    vBody: 'vK = position+instanceMatrix[3].xyz;',
+    fHead: `varying vec3 vK; ${COMMON}`,
+    color: 'diffuseColor.rgb *= mix(vec3(1.0), det(7.0, vec2(vK.x+vK.z, vK.y)/5.0)*det(8.0, vK.xz/9.0+vK.yy/13.0), 0.6*uPbr);',
   });
 }
