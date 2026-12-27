@@ -1,0 +1,201 @@
+// הפיזיקה של הטיסה, בלי ציור: עילוי, גרר, דחף וכובד, הזדקרות, ריצה על המסלול, נחיתה והתרסקות.
+// המקל מבקש עומס (g) וגלגול כמו במטוס "טוס על חוט": מקל באמצע = המטוס שומר על הכיוון.
+// חרטום = ‎-z, למעלה = ‎+y, ימין = ‎+x
+import { clamp, lerp } from './geo.js';
+
+const G = 9.81;
+const STEP = 1 / 120;
+export const rho = (h) => 1.225 * Math.exp(-Math.max(-450, h) / 9200);
+export const MACH = 340;
+
+export const rot = (q, x, y, z) => {
+  const [a, b, c, w] = q;
+  const tx = 2 * (b * z - c * y);
+  const ty = 2 * (c * x - a * z);
+  const tz = 2 * (a * y - b * x);
+  return [x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx];
+};
+const unrot = (q, x, y, z) => rot([-q[0], -q[1], -q[2], q[3]], x, y, z);
+const mul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+/** כיוון (0 = צפון, עם השעון), עלרוד וגלגול (חיובי = ימינה) ל-quaternion */
+export function fromAngles(hdg, pitch = 0, bank = 0) {
+  const s = (a) => Math.sin(a / 2);
+  const c = (a) => Math.cos(a / 2);
+  return mul(mul([0, s(-hdg), 0, c(-hdg)], [s(pitch), 0, 0, c(pitch)]), [0, 0, s(-bank), c(-bank)]);
+}
+export function angles(q) {
+  const f = rot(q, 0, 0, -1);
+  const r = rot(q, 1, 0, 0);
+  const u = rot(q, 0, 1, 0);
+  return { hdg: (Math.atan2(f[0], -f[2]) + Math.PI * 2) % (Math.PI * 2), pitch: Math.asin(clamp(f[1], -1, 1)), bank: Math.atan2(-r[1], u[1]) };
+}
+
+export function newState(plane, { x, y, z, hdg, ground = false }) {
+  const h = (hdg * Math.PI) / 180;
+  const v = ground ? 0 : plane.vStart;
+  return {
+    plane, x, y: ground ? y + plane.gear : y, z, q: fromAngles(h, ground ? 0 : 0.02), vx: Math.sin(h) * v, vy: 0, vz: -Math.cos(h) * v,
+    throttle: ground ? 0 : 0.62, ab: 0, alpha: 0, beta: 0, g: 1, speed: v, onGround: ground, gear: ground || plane.fixed ? 1 : 0, flaps: ground ? 1 : 0, brake: 0,
+    wp: 0, wr: 0, wy: 0, stall: false, crashed: null, landed: false, flew: !ground, time: 0, acc: 0, agl: 0, vs: 0,
+  };
+}
+
+/** דחף בניוטון. לבוכנה / טורבו־פרופ ההספק קבוע, לכן הדחף יורד עם המהירות */
+export function thrust(p, throttle, ab, v, y) {
+  const d = rho(y) / 1.225;
+  if (p.prop) return Math.min(p.T, p.prop / Math.max(v, 12)) * throttle * d;
+  return (p.T * throttle * (0.92 + 0.08 * Math.min(1, v / 200)) + (p.ab ? (p.ab - p.T) * ab : 0)) * d ** 0.75;
+}
+
+export function drag0(p, v, flaps, gear, brake) {
+  const m = v / MACH;
+  const wave = p.ab ? 1 + 2.1 * clamp((m - 0.88) / 0.22, 0, 1) - 0.9 * clamp((m - 1.15) / 0.6, 0, 1) : 1 + 14 * Math.max(0, m - 0.74);
+  return p.cd0 * wave + flaps * 0.022 + (p.fixed ? 0 : gear * 0.018) + brake * 0.055;
+}
+
+/** ctl: pitch (חיובי = למעלה), roll (חיובי = ימינה), yaw, throttle 0..1, ab, brake, gear, assist, solid=false → בלי התרסקות
+    world: ground(x, z) → { h, water, flat, runway } · hit(x, y, z) → שם המכשול או null */
+export function advance(s, ctl, dt, world) {
+  s.acc = Math.min(s.acc + dt, 0.12);
+  while (s.acc >= STEP && !s.crashed) {
+    s.acc -= STEP;
+    step(s, ctl, STEP, world);
+  }
+  return s;
+}
+
+function step(s, c, dt, world) {
+  const p = s.plane;
+  s.time += dt;
+  s.throttle += clamp(c.throttle - s.throttle, -dt * 0.9, dt * 0.55);
+  s.ab += clamp((c.ab && p.ab && s.throttle > 0.9 ? 1 : 0) - s.ab, -dt * 3, dt * 1.6);
+  s.brake += clamp((c.brake ? 1 : 0) - s.brake, -dt * 2.5, dt * 2.5);
+  if (!p.fixed) s.gear += clamp((c.gear ? 1 : 0) - s.gear, -dt * 0.35, dt * 0.35);
+  const V = Math.max(0.01, Math.hypot(s.vx, s.vy, s.vz));
+  const vStall = p.vRot * 0.92;
+  s.flaps += clamp(clamp((vStall * 1.75 - V) / (vStall * 0.55), 0, 1) - s.flaps, -dt * 0.35, dt * 0.35);
+  const q = 0.5 * rho(s.y) * V * V;
+  const f = rot(s.q, 0, 0, -1);
+  const r = rot(s.q, 1, 0, 0);
+  const u = rot(s.q, 0, 1, 0);
+  const bv = unrot(s.q, s.vx, s.vy, s.vz);
+  const slow = V < 3;
+  s.alpha = slow ? 0 : Math.atan2(-bv[1], -bv[2]);
+  s.beta = slow ? 0 : Math.asin(clamp(bv[0] / V, -1, 1));
+  // עילוי: ישר עד זווית ההזדקרות, ואחריה נופל
+  const clMax = p.cl0 + p.cla * p.amax + p.flaps * s.flaps;
+  let cl = p.cl0 + p.cla * s.alpha + p.flaps * s.flaps;
+  const over = Math.abs(s.alpha) - p.amax;
+  if (over > 0) cl = Math.sign(cl) * Math.max(0.35, Math.min(Math.abs(cl), clMax) - over * 5);
+  s.stall = !s.onGround && s.alpha > p.amax * 0.94 && V < p.vStart;
+  const L = q * p.S * cl;
+  const cd = drag0(p, V, s.flaps, s.gear, s.brake) + p.k * cl * cl + (over > 0 ? over * 1.8 : 0);
+  const Dg = q * p.S * cd;
+  const T = thrust(p, s.throttle, s.ab, V, s.y);
+  const vh = slow ? f : [s.vx / V, s.vy / V, s.vz / V];
+  // כיוון העילוי: מאונך למהירות, במישור המטוס
+  let lx = r[1] * vh[2] - r[2] * vh[1];
+  let ly = r[2] * vh[0] - r[0] * vh[2];
+  let lz = r[0] * vh[1] - r[1] * vh[0];
+  const ln = Math.hypot(lx, ly, lz) || 1;
+  lx /= ln;
+  ly /= ln;
+  lz /= ln;
+  const side = -q * p.S * 1.1 * s.beta;
+  const ax = (L * lx - Dg * vh[0] + T * f[0] + side * r[0]) / p.m;
+  let ay = (L * ly - Dg * vh[1] + T * f[1] + side * r[1]) / p.m - G;
+  const az = (L * lz - Dg * vh[2] + T * f[2] + side * r[2]) / p.m;
+  s.g = (ax * u[0] + (ay + G) * u[1] + az * u[2]) / G;
+
+  const gr = world.ground(s.x, s.z);
+  const auth = clamp((V / (vStall * 1.25)) ** 2, 0.04, 1);
+  const bank = Math.atan2(-r[1], u[1]);
+  const pitch = Math.asin(clamp(f[1], -1, 1));
+
+  if (s.onGround) {
+    // ריצה על הקרקע: היגוי בגלגל האף, והחרטום עולה רק אחרי מהירות ההמראה
+    const want = c.pitch > 0.05 && V > p.vRot * 0.86 ? 0.17 * c.pitch : 0;
+    const np = lerp(pitch, want, 1 - Math.exp(-dt * 1.7));
+    const hdg = Math.atan2(f[0], -f[2]) + clamp(c.yaw + c.roll, -1, 1) * dt * clamp(14 / Math.max(V, 8), 0.02, 0.6) * Math.min(1, V / 4);
+    s.q = fromAngles(hdg, np, bank * Math.exp(-dt * 6));
+    const nf = [Math.sin(hdg), -Math.cos(hdg)];
+    const load = Math.max(0, p.m * G - L * ly - T * f[1]);
+    const mu = c.brake || c.throttle < 0.03 ? 0.38 : 0.02;
+    let v = s.vx * nf[0] + s.vz * nf[1];
+    const push = ax * nf[0] + az * nf[1];
+    v += push * dt;
+    v -= Math.sign(v) * Math.min(Math.abs(v), ((mu * load) / p.m) * dt);
+    s.vx = nf[0] * v;
+    s.vz = nf[1] * v;
+    s.vy = ay > 0 ? s.vy + ay * dt : 0;
+    s.wr = 0;
+    s.wp = 0;
+    if (V > p.vRot * 0.9) s.flew = s.flew || ay > 0;
+    if (!gr.runway && !gr.flat && V > 14 && c.solid !== false) s.crashed = 'ground';
+  } else {
+    // עומס מבוקש ← זווית התקפה מבוקשת ← קצב עלרוד
+    const cosG = Math.sqrt(Math.max(0, 1 - vh[1] * vh[1]));
+    const hold = c.assist && Math.abs(bank) < 1.4 ? cosG / Math.max(0.2, Math.cos(bank)) : u[1] * cosG;
+    let n = clamp(hold, p.nmin, p.nmax) + (c.pitch > 0 ? c.pitch * (p.nmax - 1) : c.pitch * (1 - p.nmin));
+    // עזרת ייצוב: לא מתהפכים ולא צוללים ישר למטה
+    if (c.assist && pitch > 0.9 && c.pitch > 0) n = Math.min(n, hold - (pitch - 0.9) * 4);
+    if (c.assist && pitch < -0.85 && c.pitch < 0) n = Math.max(n, hold + (-0.85 - pitch) * 4);
+    n = clamp(n, p.nmin, p.nmax);
+    const aCmd = clamp(((n * p.m * G) / Math.max(q * p.S, 1) - p.cl0 - p.flaps * s.flaps) / p.cla, -p.amax * 0.5, p.amax);
+    const pathUp = (ax * lx + ay * ly + az * lz) / Math.max(V, 15);
+    const pathR = (ax * r[0] + ay * r[1] + az * r[2]) / Math.max(V, 15);
+    const maxW = p.nmax > 5 ? 1.1 : 0.45;
+    s.wp += (clamp((aCmd - s.alpha) * 3.2 + pathUp, -maxW, maxW) * clamp(auth * 1.6, 0, 1) - 0.35 * (1 - auth) - s.wp) * (1 - Math.exp(-dt * 7));
+    let wr;
+    if (c.assist) wr = clamp((c.roll * p.bank * (Math.PI / 180) - bank) * 2.4, -p.roll, p.roll);
+    else wr = c.roll * p.roll;
+    s.wr += (wr * auth - s.wr) * (1 - Math.exp(-dt * (p.nmax > 5 ? 8 : 4)));
+    s.wy += (pathR + s.beta * 1.6 + c.yaw * 0.18 * auth - s.wy) * (1 - Math.exp(-dt * 6));
+    const h = dt / 2;
+    const dq = [s.wp * h, -s.wy * h, -s.wr * h, 1];
+    const k = Math.hypot(...dq);
+    s.q = mul(s.q, dq.map((e) => e / k));
+    s.vx += ax * dt;
+    s.vy += ay * dt;
+    s.vz += az * dt;
+  }
+  s.x += s.vx * dt;
+  s.y += s.vy * dt;
+  s.z += s.vz * dt;
+  s.speed = Math.hypot(s.vx, s.vy, s.vz);
+  s.vs = s.vy;
+  s.agl = s.y - p.gear - gr.h;
+
+  const low = s.y - (s.gear > 0.8 ? p.gear : p.gear * 0.35);
+  if (low <= gr.h) {
+    if (!s.onGround) {
+      const soft = s.vy > -5.2 && Math.abs(bank) < 0.45 && pitch > -0.12 && s.gear > 0.8 && !gr.water && (gr.runway || gr.flat);
+      if (soft) {
+        s.onGround = true;
+        s.landed = s.flew;
+      } else if (c.solid === false) {
+        s.vy = Math.abs(s.vy) * 0.3 + 6;
+        s.q = fromAngles(Math.atan2(f[0], -f[2]), Math.max(pitch, 0.12), bank * 0.5);
+      } else s.crashed = gr.water ? 'water' : 'ground';
+    }
+    s.y = gr.h + (s.y - low);
+  } else if (s.onGround && low > gr.h + 0.25) {
+    // בור קטן בדרך: ממשיכים להתגלגל; עלייה אמיתית: באוויר
+    if (s.vy > 0.4 || low > gr.h + 2) {
+      s.onGround = false;
+      s.flew = true;
+    } else s.y = gr.h + p.gear;
+  } else if (s.onGround && ay <= 0) s.y = gr.h + p.gear;
+  if (!s.onGround && !s.crashed) {
+    const w = world.hit?.(s.x, s.y, s.z);
+    if (w) {
+      if (c.solid === false) s.y += 60 * dt;
+      else s.crashed = 'building';
+    }
+  }
+}
