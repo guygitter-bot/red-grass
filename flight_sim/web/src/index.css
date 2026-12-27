@@ -55,6 +55,41 @@
   .go:active { filter: brightness(.93); }
   .display { font-family: "Noto Sans Hebrew Variable", var(--font-sans); font-stretch: 62.5%; font-weight: 850; line-height: .95; }
 
+  /* מסך הפתיחה: תמונת תא הטייס ממלאת את המסך, והכפתורים יושבים בדיוק על המסכים שבה (המיקום מ-art/cockpit.js) */
+  .cock { position: fixed; inset: 0; overflow: hidden; background: #22252b; color: #fff; }
+  .cock-zoom { position: absolute; left: 50%; top: 32%; container-type: inline-size; width: max(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; translate: -50% -32%; }
+  .cock[data-into] .cock-zoom { transition: transform .6s cubic-bezier(.6, 0, .35, 1); }
+  .cock[data-into]::after { content: ""; position: absolute; inset: 0; background: var(--color-deep); animation: art-in .24s .38s both; }
+  .cock-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cock h1 span { position: absolute; top: 13.7%; font-size: 5cqw; translate: -50% -50%; text-shadow: 0 1px 14px rgb(8 48 88 / .55); }
+  .cock h1 span:first-child { left: 62%; }
+  .cock h1 span:last-child { left: 38%; }
+  .cock-screen { position: absolute; top: 55.15%; width: 17.12%; height: 19.95%; overflow: hidden; display: flex; flex-direction: column; justify-content: end; padding: 0 1cqw .8cqw; text-align: start; border-radius: 3px; background: #0a3f6c; }
+  .cock-missions { left: 62.1%; }
+  .cock-go { left: 41.44%; }
+  .cock-free { left: 20.77%; }
+  .cock-screen svg, .cock-screen img { position: absolute; inset: 0 0 auto; width: 100%; height: 82%; object-fit: cover; }
+  .cock-screen img { top: -17%; height: 104%; }
+  .cock-screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(6 40 72 / .97) 28%, rgb(6 40 72 / .75) 42%, transparent 64%); }
+  .cock-screen b, .cock-screen small { position: relative; z-index: 1; }
+  .cock-screen b { font-size: max(17px, 2.25cqw); line-height: 1.1; white-space: nowrap; }
+  .cock-screen small { font-size: max(12px, 1.12cqw); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cock-screen:hover, .cock-screen:focus-visible { outline: 3px solid #fff; outline-offset: 0; }
+  .cock-note { position: absolute; inset-inline: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: 460px; margin-inline: auto; padding: 10px 14px; border-radius: 8px; font-size: 15px; background: rgb(9 58 102 / .95); }
+  @media (orientation: portrait) {
+    .cock-zoom { width: max(100vw, calc(100dvh * 1000 / 1890)); aspect-ratio: 1000 / 1890; }
+    .cock h1 span { top: 13.2%; font-size: 13cqw; }
+    .cock h1 span:first-child { left: 74%; }
+    .cock h1 span:last-child { left: 26%; }
+    .cock-screen { top: 45.5%; width: 37.29%; height: 15.44%; padding: 0 2.4cqw 2cqw; }
+    .cock-missions { left: 53.08%; }
+    .cock-free { left: 9.63%; }
+    .cock-go { left: 24.87%; top: 66.73%; width: 50.26%; height: 14.58%; }
+    .cock-screen b { font-size: 5.3cqw; }
+    .cock-go b { font-size: 7.4cqw; }
+    .cock-screen small { font-size: max(12px, 3.1cqw); }
+  }
+
   /* מסך הבית: תמונת המטוס על כל המסך, והבחירות מונחות עליה למטה */
   .home { position: relative; isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; gap: 14px; color: #fff; background: var(--color-deep);
     padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -62,6 +97,8 @@
   .home-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(9 58 102) 0, rgb(9 58 102 / .93) 34%, rgb(9 58 102 / .62) 50%, transparent 68%), linear-gradient(to bottom, rgb(9 74 128 / .62), transparent 17%); }
   .home :focus-visible { outline-color: #fff; }
   .home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .home-back { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; font-size: 16px; }
+  .home { animation: art-in .25s; }
   .home-mode { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgb(9 58 102 / .72); }
   .home-mode button { min-height: 44px; padding: 0 14px; border-radius: 8px; font-weight: 700; font-size: 16px; white-space: nowrap; }
   .home-mode button[aria-checked="true"] { background: #fff; color: #0b2f50; }
@@ -78,8 +115,7 @@
   .home-card[aria-checked="true"] span { padding-top: 6px; background: var(--color-pick); color: var(--color-pick-ink); }
   .home-stars { position: absolute; top: 5px; inset-inline-start: 6px; padding: 1px 6px; border-radius: 6px; font-size: 13px; background: rgb(9 58 102 / .85); color: var(--color-pick); }
   .home-head { flex-wrap: wrap; }
-  .home-head h1 { white-space: nowrap; font-size: 38px; }
-  .home-plane h2 { font-size: 44px; }
+  .home-plane h1 { font-size: 44px; }
   .home-note { margin: 6px 0 12px; font-size: 15px; }
   .home-foot { display: grid; gap: 12px; }
   .home-foot .go { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); }
@@ -90,7 +126,6 @@
   .home-opts option { background: #0b4170; color: #fff; }
   @media (max-width: 399px) {
     .home-head { gap: 8px; }
-    .home-head h1 { font-size: 29px; }
     .home-mode button { padding: 0 7px; font-size: 14px; }
   }
   /* מסך נמוך: הכפתור נשאר תמיד מול העיניים */
@@ -102,9 +137,8 @@
   @media (min-width: 900px) and (min-height: 560px) {
     .home { gap: 20px; padding: 26px max(40px, calc((100vw - 1500px) / 2)) 28px; }
     .home-art::after { background: linear-gradient(to top, rgb(9 58 102) 0, rgb(9 58 102 / .9) 27%, transparent 56%), linear-gradient(to left, rgb(9 74 128 / .8), rgb(9 74 128 / .5) 26%, transparent 52%); }
-    .home-head h1 { font-size: 60px; }
     .home-plane { width: 430px; padding-top: 0; }
-    .home-plane h2 { font-size: 84px; }
+    .home-plane h1 { font-size: 84px; }
     .home-note { margin-bottom: 20px; font-size: 18px; }
     .home-planes img { aspect-ratio: 16 / 10; }
     .home-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-inline: 0; padding-inline: 0; overflow: visible; }
@@ -119,7 +153,7 @@
     .home-art::after { background: linear-gradient(to top, rgb(9 58 102) 0, rgb(9 58 102 / .88) 40%, transparent 78%), linear-gradient(to left, rgb(9 74 128 / .8), transparent 56%); }
     .home-art img { transform: translateY(-13%); }
     .home-plane { width: min(400px, 48%); padding-top: 0; }
-    .home-plane h2 { margin-bottom: 8px; }
+    .home-plane h1 { margin-bottom: 8px; }
     .home-note { display: none; }
     .home-planes img { aspect-ratio: 16 / 8; margin-bottom: 2px; }
     .home-card { height: 74px; flex-basis: 128px; }

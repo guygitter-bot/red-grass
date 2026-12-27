@@ -38,7 +38,7 @@ function Pick({ label, items, value, onPick }) {
   );
 }
 
-export default function Home({ set, change, crashed, onFly }) {
+export default function Home({ set, change, onBack, onFly }) {
   const plane = planeById(set.plane);
   const mission = missionById(set.mission);
   // משימה ומטוס תמיד מתאימים: בחירה באחד מחליפה את השני אם צריך
@@ -48,15 +48,17 @@ export default function Home({ set, change, crashed, onFly }) {
     <main className="home">
       <div className="home-art"><PlaneArt id={plane.id} /></div>
       <header className="home-head">
-        <h1 className="display">מעל הארץ</h1>
+        <button type="button" className="home-back" onClick={onBack}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+          לתא הטייס
+        </button>
         <div role="radiogroup" aria-label="סוג הטיסה" className="home-mode">
           <button type="button" role="radio" aria-checked={!mission} onClick={() => change({ mission: null })}>טיסה חופשית</button>
           <button type="button" role="radio" aria-checked={Boolean(mission)} onClick={() => !mission && change({ mission: missionsFor(set.plane)[0].id })}>משימות</button>
         </div>
       </header>
-      {crashed && <p className="rounded-lg bg-deep/80 p-3 text-[15px]">בפעם הקודמת הטעינה נעצרה באמצע, אז הפעם נפתח בגרפיקה קלה יותר.</p>}
       <section className="home-plane" aria-label="המטוס">
-        <h2 className="display">{plane.kind} {plane.name}</h2>
+        <h1 className="display">{plane.kind} {plane.name}</h1>
         <p className="home-note">{plane.note}</p>
         <div role="radiogroup" aria-label="בחירת מטוס" className="home-planes">
           {PLANES.map((p) => (

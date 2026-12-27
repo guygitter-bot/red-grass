@@ -21,7 +21,7 @@ const VIEW_NAME = { out: 'מבחוץ', in: 'מתא הטייס', side: 'מהצד'
 const DIRS = ['צפון', 'צפון־מזרח', 'מזרח', 'דרום־מזרח', 'דרום', 'דרום־מערב', 'מערב', 'צפון־מערב'];
 const nf = new Intl.NumberFormat('he-IL');
 
-export default function Flight({ set, change, tier, onHome }) {
+export default function Flight({ set, change, tier, onHome, onMenu }) {
   const [phase, setPhase] = useState('start'); // שלב טעינה או fly / end / lost / fail
   const [left, setLeft] = useState(0);
   const [why, setWhy] = useState(null);
@@ -365,7 +365,7 @@ export default function Flight({ set, change, tier, onHome }) {
           {paused && <PauseSheet set={set} change={change} onResume={() => setPaused(false)} onAgain={again} onHome={onHome} />}
         </>
       )}
-      {done && fly && <DoneSheet done={done} onAgain={again} onHome={onHome} />}
+      {done && fly && <DoneSheet done={done} onAgain={again} onMenu={onMenu} />}
       <div className={`pointer-events-none absolute inset-0 z-20 grid place-items-center bg-deep px-6 text-center transition-opacity duration-400 ${jump ? 'opacity-100' : 'opacity-0'}`} role="status">
         {jump && <div><p className="text-4xl font-bold">{jump.text}</p><p className="mt-2 text-lg">{jump.sub}</p></div>}
       </div>
