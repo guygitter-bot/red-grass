@@ -4,5 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   base: './',
+  // גופן קטן שנארז לתוך ה-CSS נחסם ב-CSP (font-src 'self')
+  build: { assetsInlineLimit: 0 },
   plugins: [react(), tailwindcss()],
 });
