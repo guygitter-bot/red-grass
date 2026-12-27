@@ -239,6 +239,13 @@ export class Country {
         const parkish = ihash(i, j, 3) < 0.07 || this.park(cx, cz) > 0.5;
         const r = rng(Math.floor(ihash(i, j, 11) * 1e9) + m.id * 31);
         const rot = this.blockAngle(m, cx, cz);
+        const dry = this.arid(cx, cz);
+        const west = T.shore(cx, cz) < 900;
+        // עץ: [x, y, z, גודל, אקראי, דקל]. דקלים ליד הים ובדרום
+        const tree = (x, z, s) => {
+          const q = r();
+          trees.push([x, T.height(x, z), z, s, q, (q * 31) % 1 < (west ? 0.34 : 0.08 + 0.3 * dry) ? 1 : 0]);
+        };
         const put = (U, V, w, d, h, style, shape, margin = 9) => {
           const [x, z] = fromStreet(m, U, V);
           const R = Math.max(w, d) / 2;
@@ -257,9 +264,9 @@ export class Country {
         };
         if (parkish) {
           if (!coarse) {
-            for (let k = 0; k < 16; k += 1) {
+            for (let k = 0; k < 34; k += 1) {
               const [x, z] = fromStreet(m, lerp(u0, u1, r()), lerp(v0, v1, r()));
-              if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6) trees.push([x, T.height(x, z), z, 0.8 + r() * 0.7, r()]);
+              if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6) tree(x, z, 0.8 + r() * 0.8);
             }
           }
           continue;
@@ -276,6 +283,11 @@ export class Country {
           const oz = (r() - 0.5) * (D - s - 14) * 0.7;
           put((u0 + u1) / 2 + ox, (v0 + v1) / 2 + oz, s, s * (0.8 + r() * 0.5), h, r() < 0.72 ? 1 : 4, shape);
           if (r() < 0.75) put((u0 + u1) / 2, (v0 + v1) / 2, W * 0.86, D * 0.8, 7 + r() * 9, 4, 0);
+          for (let k = 0; !coarse && k < 14; k += 1) {
+            const v = r();
+            const [x, z] = fromStreet(m, k % 4 < 3 ? lerp(u0, u1, v) : v < 0.5 ? u0 + 1.5 : u1 - 1.5, k % 4 < 3 ? (k % 2 ? v0 - 1.2 : v1 + 1.2) : lerp(v0, v1, r()));
+            if (T.shore(x, z) > 60 && this.roadDist(x, z) > 5) tree(x, z, 0.6 + r() * 0.6);
+          }
           continue;
         }
         if (coarse) {
@@ -299,30 +311,69 @@ export class Country {
             if (r() > (house ? 0.86 : 0.97) * smooth(0.12, 0.5, urb)) {
               if (r() < 0.7) {
                 const [x, z] = fromStreet(m, lerp(u0, u1, (a + 0.5) / nu), lerp(v0, v1, (b + 0.5) / nv));
-                if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6) trees.push([x, T.height(x, z), z, 0.7 + r() * 0.6, r()]);
+                if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6) tree(x, z, 0.7 + r() * 0.6);
               }
               continue;
             }
             const lw = W / nu;
             const ld = D / nv;
             const tall = !house && type === 0 && r() < 0.045;
-            const w = lw * (type === 4 ? 0.96 : house ? 0.46 + r() * 0.12 : 0.68 + r() * 0.14);
-            const d = ld * (type === 4 ? 0.95 : house ? 0.36 + r() * 0.1 : 0.62 + r() * 0.16);
+            const w = lw * (type === 4 ? 0.96 : house ? 0.46 + r() * 0.12 : 0.72 + r() * 0.17);
+            const d = ld * (type === 4 ? 0.95 : house ? 0.36 + r() * 0.1 : 0.66 + r() * 0.19);
             const floors = tall ? 11 + Math.floor(r() * 9) : Math.max(1, Math.round((base * (0.72 + r() * 0.62)) / 3.1));
             const U = lerp(u0, u1, (a + 0.5) / nu) + (r() - 0.5) * 2;
             const V = lerp(v0, v1, (b + 0.5) / nv) + (r() - 0.5) * 3;
-            put(U, V, w, d, floors * 3.1 + 0.9, type === 1 || type === 4 ? 2 : tall && r() < 0.4 ? 1 : 0, house && r() < 0.72 ? 2 : 0, 5);
+            const st = type === 1 || type === 4 ? 2 : tall && r() < 0.4 ? 1 : 0;
+            const tiled = house && r() < 0.5;
+            const ok = put(U, V, w, d, floors * 3.1 + 0.9, st, tiled ? 2 : 0, 5);
+            if (ok) this.extras(B, r, { floors, house, tiled, st });
+            else if (!coarse) {
+              // מקום פנוי ליד ציון דרך או כביש: עצים במקום מגרש ריק
+              for (let k = 0; k < 2; k += 1) {
+                const [x, z] = fromStreet(m, U + (r() - 0.5) * lw * 0.8, V + (r() - 0.5) * ld * 0.8);
+                if (T.shore(x, z) > 60 && this.roadDist(x, z) > 5 && this.runwayDist(x, z) > 330 && !this.marks.some((q) => Math.hypot(x - q.x, z - q.z) < Math.min(q.clear, 100))) tree(x, z, 0.7 + r() * 0.7);
+              }
+              continue;
+            }
+            if (!coarse && r() < (house ? 0.9 : 0.6)) {
+              // עץ או שיח בחצר, בין הבניינים
+              const [x, z] = fromStreet(m, U + (r() < 0.5 ? -1 : 1) * (w / 2 + 1.6), V + (r() - 0.5) * ld);
+              if (T.shore(x, z) > 45 && this.roadDist(x, z) > 4) tree(x, z, 0.45 + r() * 0.5);
+            }
           }
         }
         // עצי רחוב
-        const nt = house ? 7 : type === 1 ? 5 : 9;
+        const nt = house ? 9 : type === 1 ? 8 : 15;
         for (let k = 0; k < nt; k += 1) {
           const [x, z] = fromStreet(m, lerp(u0, u1, r()), r() < 0.5 ? v0 - 1.5 : v1 + 1.5);
-          if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6 && this.runwayDist(x, z) > 200) trees.push([x, T.height(x, z), z, 0.55 + r() * 0.45, r()]);
+          if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6 && this.runwayDist(x, z) > 200) tree(x, z, 0.6 + r() * 0.6);
         }
       }
     }
     return any ? { B, trees } : null;
+  }
+
+  /** שוברים את הקופסה: דירת גג, גוש מרפסות בולט ואגף נמוך. part = חלק של בניין, בלי מתקני גג משלו */
+  extras(B, r, { floors, house, tiled, st }) {
+    const b = B[B.length - 1];
+    const c = Math.cos(b.rot);
+    const s = Math.sin(b.rot);
+    const part = (u, v, w, d, h, y = 0) => {
+      B.push({ x: b.x + u * c + v * s, y: b.y + y, z: b.z - u * s + v * c, w, d, h, rot: b.rot, style: st, shape: 0, seed: b.seed, part: 1 });
+    };
+    if (house) {
+      if (!tiled && floors > 1 && r() < 0.6) part((r() - 0.5) * b.w * 0.4, (r() - 0.5) * b.d * 0.4, b.w * 0.55, b.d * 0.6, 2.7, b.h);
+      else if (r() < 0.45) part((r() < 0.5 ? -1 : 1) * b.w * 0.5, (r() - 0.5) * b.d * 0.4, b.w * 0.42, b.d * 0.55, 4.6);
+      return;
+    }
+    if (floors > 2 && r() < 0.42) {
+      b.top = 1;
+      part((r() - 0.5) * b.w * 0.3, (r() - 0.5) * b.d * 0.3, b.w * (0.4 + r() * 0.25), b.d * (0.45 + r() * 0.25), 3, b.h);
+    }
+    if (floors > 2 && st !== 1) {
+      const side = r() < 0.5 ? -1 : 1;
+      for (const e of r() < 0.6 ? [side, -side] : [side]) part((r() - 0.5) * b.w * 0.4, e * (b.d / 2 + 0.55), b.w * (0.3 + r() * 0.22), 1.5, b.h - 0.9 - (r() < 0.4 ? 3.1 : 0));
+    }
   }
 
   blockAngle(m, x, z) {

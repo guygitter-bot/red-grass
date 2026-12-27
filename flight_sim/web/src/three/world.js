@@ -1,9 +1,9 @@
 // העולם סביב המטוס: משבצות קרקע (קטנות קרוב, גדולות רחוק), רובעי עיר, כבישים, מכוניות ועצים. נבנה בהדרגה, מעט בכל תמונה.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BU, BV, CI, CJ, fromStreet, hit, metroAt, metros, toStreet } from '../lib/city.js';
+import { BU, BV, CI, CJ, fromStreet, hit, metroAt, metros, roadU, roadV, toStreet } from '../lib/city.js';
 import { clamp, ihash, rng, smooth } from '../lib/geo.js';
-import { buildingMaterial, groundMaterial, roadMaterial, treeMaterial } from './materials.js';
+import { buildingMaterial, groundMaterial, kitMaterial, roadMaterial, treeMaterial } from './materials.js';
 import { buildMarks } from './marks.js';
 
 const SNAP = 8192;
@@ -74,59 +74,154 @@ function roofKit() {
     g.setAttribute('color', new THREE.BufferAttribute(a, 3));
     parts.push(g);
   };
-  add(new THREE.BoxGeometry(3.4, 2.5, 3), 0, 1.25, 0, [0.6, 0.58, 0.53]);
+  // חדר מדרגות עם גגון ודלת, שורת מנועי מזגן וצינורות
+  add(new THREE.BoxGeometry(3.2, 2.4, 2.8), 0, 1.2, 0, [0.46, 0.45, 0.41]);
+  add(new THREE.BoxGeometry(3.6, 0.18, 3.2), 0, 2.48, 0, [0.4, 0.39, 0.36]);
+  add(new THREE.PlaneGeometry(0.9, 1.9), 0.4, 0.95, 1.42, [0.12, 0.13, 0.14]);
+  for (const [x, z] of [[2.4, -2.6], [3.4, -2.6], [4.4, -2.6], [-1.2, 2.9]]) {
+    add(new THREE.BoxGeometry(0.8, 0.75, 0.5), x, 0.5, z, [0.5, 0.5, 0.48]);
+    add(new THREE.PlaneGeometry(0.55, 0.55), x, 0.5, z + 0.26, [0.08, 0.08, 0.08]);
+  }
+  add(new THREE.BoxGeometry(7.5, 0.1, 0.1), 0.4, 0.15, -2.1, [0.3, 0.3, 0.29]);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 4.2, 4, 1, true), 1.2, 4.4, -0.9, [0.3, 0.3, 0.3]);
   for (const [x, z] of [[-4.6, 1.6], [-4.6, -1.9], [4.2, 0.2]]) {
-    add(new THREE.CylinderGeometry(0.36, 0.36, 1.5, 6, 1, true).rotateZ(Math.PI / 2), x, 1.35, z - 0.7, [0.82, 0.82, 0.82]);
-    add(new THREE.PlaneGeometry(1.7, 1.5).rotateX(-0.95), x, 0.7, z + 0.2, [0.03, 0.05, 0.09]);
+    add(new THREE.CylinderGeometry(0.29, 0.29, 1.25, 8).rotateZ(Math.PI / 2), x, 1.25, z - 0.62, [0.6, 0.6, 0.58]);
+    add(new THREE.PlaneGeometry(1.7, 1.35).rotateX(-0.95), x, 0.62, z + 0.2, [0.03, 0.05, 0.09]);
   }
   return mergeGeometries(parts);
 }
 
-function treeGeo() {
-  const parts = [];
-  const add = (g, c) => {
-    const n = g.attributes.position.count;
-    const a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i += 1) a.set(c, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    parts.push(g);
+/** מרכיב עץ מכרטיסי עלים. aLeaf = בהירות, ועלים (1) / גזע (0) */
+function plant() {
+  const pos = [];
+  const nor = [];
+  const uv = [];
+  const leaf = [];
+  const v = (p, n, u, l) => {
+    pos.push(p.x, p.y, p.z);
+    nor.push(n.x, n.y, n.z);
+    uv.push(u[0], u[1]);
+    leaf.push(l[0], l[1]);
   };
-  const r = rng(5);
-  for (const [x, y, z, s] of [[0, 4.4, 0, 2.1], [1.1, 3.5, 0.5, 1.5], [-0.9, 3.6, -0.8, 1.6]]) {
-    const g = new THREE.IcosahedronGeometry(s, 0);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i += 1) p.setXYZ(i, p.getX(i) * (0.95 + r() * 0.1) + x, p.getY(i) * 0.82 + y, p.getZ(i) * (0.95 + r() * 0.1) + z);
-    // נורמלים עגולים – נראה כמו צמרת ולא כמו יהלום
-    const n = g.attributes.normal;
-    for (let i = 0; i < p.count; i += 1) {
-      const v = new THREE.Vector3(p.getX(i) - x * 0.5, p.getY(i) - y + 0.8, p.getZ(i) - z * 0.5).normalize();
-      n.setXYZ(i, v.x, v.y, v.z);
-    }
-    add(g, [0, 1, 0]);
-  }
-  add(new THREE.CylinderGeometry(0.14, 0.22, 2.8, 5, 1, true).toNonIndexed().translate(0, 1.4, 0), [1, 0, 0]);
-  return mergeGeometries(parts);
+  return {
+    quad(P, N, U, L) {
+      for (const i of [0, 1, 2, 0, 2, 3]) v(P[i], N[i], U[i], L[i]);
+    },
+    trunk(r0, r1, h, lean = 0) {
+      const k = 6;
+      for (let i = 0; i < k; i += 1) {
+        const a = (i / k) * 6.2832;
+        const b = ((i + 1) / k) * 6.2832;
+        const q = (t, r, y) => new THREE.Vector3(Math.cos(t) * r + (y / h) ** 2 * lean, y, Math.sin(t) * r);
+        const m = (t) => new THREE.Vector3(Math.cos(t), 0, Math.sin(t));
+        this.quad([q(a, r0, -0.5), q(b, r0, -0.5), q(b, r1, h), q(a, r1, h)], [m(a), m(b), m(b), m(a)], [[0, 0], [0.1, 0], [0.1, 0.5], [0, 0.5]], [[1, 0], [1, 0], [1, 0], [1, 0]]);
+      }
+    },
+    done() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('aLeaf', new THREE.Float32BufferAttribute(leaf, 2));
+      return g;
+    },
+  };
 }
 
+/** עץ רחב: כרטיסי עלים סביב צמרת לא סימטרית */
+function treeGeo(cards) {
+  const p = plant();
+  const r = rng(5);
+  p.trunk(0.24, 0.13, 3.4);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const C = V(0, 4.6, 0);
+  for (let i = 0; i < cards; i += 1) {
+    // פיזור אחיד על פני כדור, ומעט פנימה
+    const y = 1 - (2 * (i + 0.5)) / cards;
+    const a = i * 2.39996;
+    const q = Math.sqrt(1 - y * y);
+    const d = V(Math.cos(a) * q, y, Math.sin(a) * q);
+    const k = 0.62 + r() * 0.3;
+    const at = V(d.x * 2.25 * k, d.y * 1.65 * k, d.z * 2.25 * k).add(C);
+    const n = d.clone().add(V(r() - 0.5, r() * 0.7, r() - 0.5)).normalize();
+    const t = V(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize();
+    const b = n.clone().cross(t);
+    const s = (1.35 + r() * 0.5) * (cards < 20 ? 1.25 : 1);
+    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => at.clone().addScaledVector(t, x * s).addScaledVector(b, z * s));
+    const c = Math.floor(r() * 3);
+    const u0 = (c % 2) * 0.5;
+    const v0 = c < 2 ? 0.5 : 0;
+    p.quad(
+      P,
+      P.map((w) => w.clone().sub(C).add(V(0, 0.5, 0)).normalize()),
+      [[u0 + 0.01, v0 + 0.01], [u0 + 0.49, v0 + 0.01], [u0 + 0.49, v0 + 0.49], [u0 + 0.01, v0 + 0.49]],
+      P.map((w) => [0.42 + 0.68 * smooth(-1.9, 1.9, w.y - C.y) * smooth(0.4, 2.4, w.distanceTo(C)), 1]),
+    );
+  }
+  return p.done();
+}
+
+/** דקל: גזע דק וכפות שנופלות החוצה */
+function palmGeo() {
+  const p = plant();
+  const r = rng(9);
+  const H = 8.2;
+  p.trunk(0.24, 0.17, H, 0.35);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (let i = 0; i < 15; i += 1) {
+    const a = i * 2.39996;
+    const up = 0.75 - (i / 15) * 1.25;
+    const d = V(Math.cos(a), 0, Math.sin(a));
+    const s = V(-d.z, 0, d.x);
+    const L = 2.9 + r() * 0.7;
+    const pt = (t) => V(0.35, H, 0).addScaledVector(d, L * t * (1 - 0.12 * t)).add(V(0, L * (up * t - 0.75 * t * t), 0));
+    for (let k = 0; k < 3; k += 1) {
+      const A = pt(k / 3);
+      const B = pt((k + 1) / 3);
+      const n = B.clone().sub(A).cross(s).normalize();
+      if (n.y < 0) n.negate();
+      const w = 0.95;
+      const v0 = 0.01 + (k / 3) * 0.48;
+      const v1 = 0.01 + ((k + 1) / 3) * 0.48;
+      const l = 0.95 - 0.35 * (i / 15);
+      p.quad([A.clone().addScaledVector(s, -w), A.clone().addScaledVector(s, w), B.clone().addScaledVector(s, w), B.clone().addScaledVector(s, -w)], [n, n, n, n], [[0.51, v0], [0.99, v0], [0.99, v1], [0.51, v1]], [[l * 0.75, 1], [l * 0.75, 1], [l, 1], [l, 1]]);
+    }
+  }
+  return p.done();
+}
+
+/** מכונית: מרכב לפי צללית מהצד, חלונות כהים, גג וגלגלים */
 function carGeo() {
   const parts = [];
-  const add = (g, x, y, z, c) => {
-    g = g.toNonIndexed().translate(x, y, z);
+  const add = (g, c) => {
+    g = g.index ? g.toNonIndexed() : g;
+    g.deleteAttribute('uv');
     const n = g.attributes.position.count;
     const a = new Float32Array(n * 3);
     for (let i = 0; i < n; i += 1) a.set(c, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(a, 3));
     parts.push(g);
   };
-  add(new THREE.BoxGeometry(1.85, 0.75, 4.4), 0, 0.65, 0, [1, 1, 1]);
-  add(new THREE.BoxGeometry(1.6, 0.6, 2.3), 0, 1.3, 0.2, [0.12, 0.14, 0.16]);
+  // pts = [z, y], w = חצי רוחב למטה, t = חצי רוחב למעלה
+  const loft = (pts, w, t, y0, y1, c) => {
+    const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 2, bevelEnabled: false }).translate(0, 0, -1).rotateY(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 1) p.setX(i, p.getX(i) * (w + (t - w) * clamp((p.getY(i) - y0) / (y1 - y0), 0, 1)));
+    g.computeVertexNormals();
+    add(g, c);
+  };
+  loft([[-2.15, 0.35], [2.15, 0.35], [2.2, 0.72], [1.1, 0.98], [-1.75, 1.0], [-2.18, 0.86]], 0.9, 0.84, 0.35, 1, [1, 1, 1]);
+  loft([[-1.7, 0.97], [1.12, 0.96], [0.35, 1.42], [-1.15, 1.42]], 0.82, 0.62, 0.96, 1.42, [0.05, 0.06, 0.07]);
+  loft([[-1.12, 1.42], [0.32, 1.42], [0.26, 1.47], [-1.06, 1.47]], 0.62, 0.58, 1.42, 1.47, [1, 1, 1]);
+  for (const x of [-0.8, 0.8]) for (const z of [-1.35, 1.35]) add(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 8).rotateZ(Math.PI / 2).translate(x, 0.33, z), [0.02, 0.02, 0.02]);
   return mergeGeometries(parts);
 }
 
-const COLORS = [[0.75, 0.75, 0.75], [0.75, 0.75, 0.75], [0.05, 0.05, 0.055], [0.3, 0.31, 0.32], [0.35, 0.03, 0.03], [0.04, 0.09, 0.22], [0.5, 0.48, 0.42]];
+const COLORS = [[0.62, 0.62, 0.61], [0.62, 0.62, 0.61], [0.05, 0.05, 0.055], [0.3, 0.31, 0.32], [0.35, 0.03, 0.03], [0.04, 0.09, 0.22], [0.5, 0.48, 0.42]];
 
 export class World {
-  constructor(country, tier, U, { anisotropy }) {
+  constructor(country, tier, U, { anisotropy, maps }) {
     this.c = country;
     this.t = country.t;
     this.tier = tier;
@@ -140,8 +235,14 @@ export class World {
     this.queue = [];
     this.geos = unitGeos();
     this.kit = roofKit();
-    this.tree = treeGeo();
-    this.mat = { ground: groundMaterial(U), building: buildingMaterial(U), road: roadMaterial(U), tree: treeMaterial(U), kit: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), car: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3 }) };
+    this.tree = treeGeo(tier.id === 'full' ? 28 : 15);
+    this.palm = palmGeo();
+    this.mat = { ground: groundMaterial(U), building: buildingMaterial(U), road: roadMaterial(U), tree: treeMaterial(U, maps.leaf), kit: kitMaterial(U), car: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3 }) };
+    if (tier.id !== 'full') {
+      for (const k of ['ground', 'building', 'road']) this.mat[k].defines = { ...this.mat[k].defines, LITE: 1 };
+    }
+    // הצל של העצים לפי צורת העלים
+    this.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: maps.leaf, alphaTest: 0.35, side: THREE.DoubleSide });
     this.res = tier.res;
     this.index = this.gridIndex(this.res);
     this.aniso = anisotropy;
@@ -152,6 +253,12 @@ export class World {
     this.cars.count = 0;
     for (let i = 0; i < tier.cars; i += 1) this.cars.setColorAt(i, new THREE.Color(1, 1, 1));
     this.root.add(this.cars);
+    this.parked = new THREE.InstancedMesh(this.cars.geometry, this.mat.car, tier.cars * (tier.id === 'full' ? 2 : 1));
+    this.parked.frustumCulled = false;
+    this.parked.count = 0;
+    this.parked.castShadow = this.parked.receiveShadow = tier.shadow > 0;
+    for (let i = 0; i < tier.cars * (tier.id === 'full' ? 2 : 1); i += 1) this.parked.setColorAt(i, new THREE.Color(1, 1, 1));
+    this.root.add(this.parked);
     this.plain = this.plainBoxes();
     this.root.add(this.plain);
     this.lod = tier.city;
@@ -236,6 +343,8 @@ export class World {
     g.setIndex(this.index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(size * 0.71, (hi - lo) / 2 + drop));
     const mesh = new THREE.Mesh(g, this.mat.ground);
+    // אחרי הבניינים: כך לא מחשבים קרקע שמוסתרת מאחוריהם
+    mesh.renderOrder = 1;
     mesh.receiveShadow = this.tier.shadow > 0;
     mesh.userData = { x: x0, z: z0, size, wet: hi < 0.5 };
     mesh.visible = false;
@@ -318,6 +427,7 @@ export class World {
     const cityLeft = this.city(p, dir, t0, budget, left > 0);
     this.roadsNear(p);
     this.traffic(p, time);
+    this.parking(p, m);
     this.marks.update?.(p, time);
     return left + cityLeft;
   }
@@ -326,6 +436,7 @@ export class World {
     const on = this.geoOn;
     this.marks.group.visible = on;
     this.cars.visible = on;
+    this.parked.visible = on && p.y - this.t.height(p.x, p.z) < 420;
     this.plain.visible = !on;
     if (!on) {
       for (const q of this.quarters.values()) if (q.group) q.group.visible = false;
@@ -428,8 +539,8 @@ export class World {
       o.visible = k > 0.02;
       o.count = Math.max(1, Math.ceil(all * k));
     };
-    part(v.kit, 700 * this.lod + 250, 1700 * this.lod + 300, v.kit?.userData.n);
-    part(v.trees, 650 * this.lod + 250, 2500 * this.lod + 300, v.trees?.userData.n);
+    part(v.kit, 420 * this.lod + 250, 1150 * this.lod + 300, v.kit?.userData.n);
+    for (const t of v.trees) part(t, 550 * this.lod + 250, 2100 * this.lod + 300, t.userData.n);
   }
 
   /** לפני ציור ההשתקפות מסתירים את מה שלא רואים במים; מחזיר פונקציה שמחזירה הכול */
@@ -442,9 +553,10 @@ export class World {
       }
     };
     hide(this.cars);
+    hide(this.parked);
     for (const q of this.quarters.values()) {
       hide(q.kit);
-      hide(q.trees);
+      q.trees?.forEach(hide);
     }
     for (const r of this.roads.values()) hide(r);
     for (const c of this.chunks.values()) if (c?.userData.wet) hide(c);
@@ -507,9 +619,9 @@ export class World {
       g.add(im);
     });
     let kit = null;
-    let trees = null;
+    const trees = [];
     if (detail) {
-      const flat = nx.B.filter((b) => b.shape === 0 && b.style !== 3 && b.w > 11 && b.d > 9 && b.h < 45).sort((a, b) => a.seed - b.seed);
+      const flat = nx.B.filter((b) => b.shape === 0 && !b.part && !b.top && b.style !== 3 && b.w > 11 && b.d > 9 && b.h < 45).sort((a, b) => a.seed - b.seed);
       if (flat.length) {
         kit = new THREE.InstancedMesh(this.kit, this.mat.kit, flat.length);
         flat.forEach((b, i) => {
@@ -525,30 +637,33 @@ export class World {
       }
       if (nx.trees.length && this.tier.trees) {
         nx.trees.sort((a, b) => ((a[4] * 97) % 1) - ((b[4] * 97) % 1));
-        const max = Math.min(nx.trees.length, this.tier.trees);
-        trees = new THREE.InstancedMesh(this.tree, this.mat.tree, max);
-        for (let i = 0; i < max; i += 1) {
-          const [x, y, z, s, r] = nx.trees[i];
-          o.position.set(x - q.x, y - 0.2, z - q.z);
-          o.rotation.set(0, r * 6.28, 0);
-          o.scale.set(s * 1.25, s * (1 + r * 0.35), s * 1.25);
-          o.updateMatrix();
-          trees.setMatrixAt(i, o.matrix);
+        nx.trees.length = Math.min(nx.trees.length, this.tier.trees);
+        for (const palm of [false, true]) {
+          const list = nx.trees.filter((t) => Boolean(t[5]) === palm);
+          if (!list.length) continue;
+          const im = new THREE.InstancedMesh((palm ? this.palm : this.tree).clone(), this.mat.tree, list.length);
+          list.forEach(([x, y, z, s, r], i) => {
+            o.position.set(x - q.x, y - 0.2, z - q.z);
+            o.rotation.set(0, r * 6.28, 0);
+            if (palm) o.scale.setScalar(0.8 + r * 0.5);
+            else o.scale.set(s * 1.3, s * (1 + r * 0.35), s * 1.3);
+            o.updateMatrix();
+            im.setMatrixAt(i, o.matrix);
+          });
+          im.castShadow = true;
+          im.customDepthMaterial = this.leafDepth;
+          im.receiveShadow = true;
+          im.computeBoundingSphere();
+          im.userData.n = list.length;
+          g.add(im);
+          trees.push(im);
         }
-        trees.castShadow = this.tier.id === 'full';
-        trees.receiveShadow = true;
-        trees.computeBoundingSphere();
-        g.add(trees);
       }
     }
     // הגאומטריה המשותפת של הגג והעצים לא נמחקת עם הרובע
     if (kit) {
       kit.geometry = this.kit.clone();
       kit.userData.n = kit.count;
-    }
-    if (trees) {
-      trees.geometry = this.tree.clone();
-      trees.userData.n = trees.count;
     }
     this.place(g);
     this.root.add(g);
@@ -754,6 +869,58 @@ export class World {
     this.cars.instanceColor.needsUpdate = true;
   }
 
+  /** מכוניות חונות ליד המטוס, בדיוק על אלה שמצוירות בשיידר הקרקע (אותה הגרלה, materials.js -> town) */
+  parking(p, m) {
+    if (!this.parked.visible) return;
+    const at = `${Math.round(p.x / 50)}:${Math.round(p.z / 50)}:${this.origin.x}:${this.origin.z}`;
+    if (at === this.parkAt) return;
+    this.parkAt = at;
+    const max = this.parked.instanceMatrix.count;
+    const R = this.tier.id === 'full' ? 330 : 230;
+    const [U, V] = toStreet(m, p.x, p.z);
+    const found = [];
+    const line = (alongV, i, side) => {
+      const half = alongV ? roadU(i) : roadV(i);
+      const cr = i * (alongV ? BU : BV) + (side ? 1 : -1) * (half - 1.25);
+      if (Math.abs(cr - (alongV ? U : V)) > R) return;
+      const al = alongV ? V : U;
+      const B = alongV ? BV : BU;
+      const road = alongV ? roadV : roadU;
+      for (let k = Math.floor((al - R) / 5.4); k <= (al + R) / 5.4; k += 1) {
+        const r = ihash(k, i * 2 + side, alongV ? 31 : 32);
+        if (r > 0.62) continue;
+        const mid = (k + 0.5) * 5.4;
+        const b = Math.floor(mid / B);
+        const q = mid - b * B;
+        if (q < road(b) + 3.4 || q > B - road(b + 1) - 3.4) continue;
+        const d = Math.hypot(cr - (alongV ? U : V), mid - al);
+        if (d < R) found.push([d, alongV ? cr : mid, alongV ? mid : cr, r, alongV, side]);
+      }
+    };
+    for (let i = Math.floor((U - R) / BU); i <= (U + R) / BU; i += 1) for (const s of [0, 1]) line(true, i, s);
+    for (let j = Math.floor((V - R) / BV); j <= (V + R) / BV; j += 1) for (const s of [0, 1]) line(false, j, s);
+    found.sort((a, b) => a[0] - b[0]);
+    const o = this.d;
+    let n = 0;
+    for (const [, u, v, r, alongV, side] of found) {
+      if (n >= max) break;
+      const [x, z] = fromStreet(m, u, v);
+      if (this.c.urban(x, z)[0] < 0.27 || this.c.roadDist(x, z) < 3 || this.t.shore(x, z) < 70 || this.c.park(x, z) > 0.3 || this.c.runwayDist(x, z) < 260) continue;
+      const [x2, z2] = fromStreet(m, u + (alongV ? 0 : 2), v + (alongV ? 2 : 0));
+      o.position.set(x - this.origin.x, this.t.height(x, z), z - this.origin.z);
+      o.rotation.set(0, Math.atan2(x2 - x, z2 - z) + (side ? Math.PI : 0), 0);
+      o.scale.set(1, 0.95 + ((r * 77) % 1) * 0.25, 0.92 + ((r * 53) % 1) * 0.12);
+      o.updateMatrix();
+      this.parked.setMatrixAt(n, o.matrix);
+      const c = r < 0.2 ? [0.5, 0.5, 0.5] : r < 0.29 ? [0.025, 0.025, 0.025] : r < 0.4 ? [0.16, 0.16, 0.16] : r < 0.44 ? [0.16, 0.02, 0.02] : r < 0.48 ? [0.03, 0.05, 0.11] : [0.3, 0.295, 0.28];
+      this.parked.instanceColor.setXYZ(n, ...c);
+      n += 1;
+    }
+    this.parked.count = n;
+    this.parked.instanceMatrix.needsUpdate = true;
+    this.parked.instanceColor.needsUpdate = true;
+  }
+
   /** "לפני": קופסאות אפורות בודדות על משטח ירוק, כמו בתחילת הסרטון */
   plainBoxes() {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x9a9aa4, emissive: 0x74747e }), 169);
@@ -784,6 +951,7 @@ export class World {
       if (o.isInstancedMesh) o.dispose();
     });
     this.rwTex?.dispose();
+    this.leafDepth.dispose();
     Object.values(this.mat).forEach((m) => {
       m.dispose();
     });
