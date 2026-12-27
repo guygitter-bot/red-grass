@@ -12,6 +12,9 @@ export const MARKS = [
   { id: 'dome', name: 'הר הבית', lat: 31.7779, lon: 35.2354, clear: 205 },
   { id: 'chords', name: 'גשר המיתרים', lat: 31.7887, lon: 35.2, clear: 90 },
   { id: 'masada', name: 'מצדה', lat: 31.3156, lon: 35.3535, clear: 300 },
+  { id: 'acropolis', region: 'athens', name: 'האקרופוליס', lat: 37.9715, lon: 23.7262, clear: 230 },
+  { id: 'colosseum', region: 'rome', name: 'הקולוסיאום', lat: 41.8902, lon: 12.4922, clear: 150 },
+  { id: 'sagrada', region: 'barcelona', name: 'סגרדה פמיליה', lat: 41.4036, lon: 2.1744, clear: 95 },
 ];
 
 // שלושת מגדלי עזריאלי: היסט ממרכז המתחם, גובה וצורה. ביניהם עוברים בטיסה.

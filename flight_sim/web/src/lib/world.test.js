@@ -12,6 +12,8 @@ const dir = new URL('../../public/world/', import.meta.url);
 const meta = JSON.parse(readFileSync(new URL('world.json', dir)));
 const load = (m) => decode(new Uint8Array(gunzipSync(readFileSync(new URL(`${m.id}.bin`, dir)))), m);
 const T = new Terrain(load(meta.base), meta.patches.map(load));
+const regions = JSON.parse(readFileSync(new URL('regions.json', dir)));
+for (const id of Object.keys(regions)) T.addRegion(regions[id].map(load));
 const C = new Country(T);
 const at = (la, lo) => T.at(...toXZ(la, lo));
 

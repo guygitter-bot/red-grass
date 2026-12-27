@@ -52,6 +52,14 @@ export class Terrain {
     this.patches.push({ ...p, x1: p.x0 + (p.nx - 1) * p.step, z1: p.z0 + (p.nz - 1) * p.step });
   }
 
+  /** מוסיף יעד מחוץ לארץ (כמה כתמים) ומחשב מחדש את גובה המסלולים שלו */
+  addRegion(patches) {
+    patches.forEach((p) => {
+      this.add(p);
+    });
+    this.level();
+  }
+
   /** קובע את גובה המסלולים לפי השטח עצמו */
   level() {
     this.air = [];

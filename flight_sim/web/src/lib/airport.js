@@ -15,7 +15,7 @@ export const toLocal = (r, x, z) => {
 /** r = רשומה מ-Terrain.air */
 export function layout(r) {
   if (r.plan) return r.plan;
-  const s = r.air.id === 'llbg' && r.hdg === 84 ? -1 : 1;
+  const s = r.side ?? 1;
   const L = Math.min(700, r.len * 0.4);
   const end = r.len / 2 - 40;
   const tw = r.air.big ? 12 : 8;
