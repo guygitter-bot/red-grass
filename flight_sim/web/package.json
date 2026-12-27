@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-hebrew": "^6.0.1",
     "@fontsource/ibm-plex-sans-hebrew": "^6.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

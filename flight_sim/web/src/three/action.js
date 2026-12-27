@@ -39,7 +39,7 @@ export class Action {
     this.paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
     this.asph = new THREE.MeshStandardMaterial({ color: 0x34363a, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -40 });
     this.guideMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 3, 0.7) });
-    this.ring = [new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.1, 2.6) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.6, 1.7) })];
+    this.ring = [new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.3, 0.5) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.6, 1.7) })];
     this.canopy = new THREE.MeshStandardMaterial({ color: 0xd8602a, roughness: 0.9, side: THREE.DoubleSide });
     this.geo = {};
     this.items = [];
