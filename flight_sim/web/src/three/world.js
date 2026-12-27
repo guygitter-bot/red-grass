@@ -5,6 +5,8 @@ import { BU, BV, CI, CJ, fromStreet, hit, metroAt, metros, roadU, roadV, toStree
 import { clamp, ihash, rng, smooth } from '../lib/geo.js';
 import { buildingMaterial, groundMaterial, kitMaterial, roadMaterial, treeMaterial } from './materials.js';
 import { buildMarks } from './marks.js';
+import { Airfield, boxes } from './airfield.js';
+import { PAVE, pavedAt } from '../lib/airport.js';
 
 const SNAP = 8192;
 const ROOT = 65536;
@@ -218,6 +220,13 @@ function carGeo() {
   return mergeGeometries(parts);
 }
 
+/** משאית: תא נהג, ארגז לבן וגלגלים */
+function truckGeo() {
+  const list = [[0, 1.75, 4.1, 2.4, 2.3, 2.1, 0xb8babb], [0, 2.2, 5.17, 2.1, 0.9, 0.06, 0x0c1216], [0, 2.35, -1.2, 2.5, 2.9, 8.2, 0xd6d7d4], [0, 0.75, 0, 1.4, 0.35, 10, 0x1a1b1d]];
+  for (const x of [-1.05, 1.05]) for (const z of [3.9, -2.6, -3.9]) list.push([x, 0.5, z, 0.32, 1, 1, 0x08080a]);
+  return boxes(list);
+}
+
 const COLORS = [[0.62, 0.62, 0.61], [0.62, 0.62, 0.61], [0.05, 0.05, 0.055], [0.3, 0.31, 0.32], [0.35, 0.03, 0.03], [0.04, 0.09, 0.22], [0.5, 0.48, 0.42]];
 
 export class World {
@@ -246,6 +255,7 @@ export class World {
     this.res = tier.res;
     this.index = this.gridIndex(this.res);
     this.aniso = anisotropy;
+    this.fields = new Airfield(this);
     this.marks = buildMarks(country, this.mat, this.geos);
     this.root.add(this.marks.group);
     this.cars = new THREE.InstancedMesh(carGeo(), this.mat.car, tier.cars);
@@ -253,6 +263,10 @@ export class World {
     this.cars.count = 0;
     for (let i = 0; i < tier.cars; i += 1) this.cars.setColorAt(i, new THREE.Color(1, 1, 1));
     this.root.add(this.cars);
+    this.trucks = new THREE.InstancedMesh(truckGeo(), this.mat.car, Math.ceil(tier.cars / 8));
+    this.trucks.frustumCulled = false;
+    this.trucks.count = 0;
+    this.root.add(this.trucks);
     this.parked = new THREE.InstancedMesh(this.cars.geometry, this.mat.car, tier.cars * (tier.id === 'full' ? 2 : 1));
     this.parked.frustumCulled = false;
     this.parked.count = 0;
@@ -331,7 +345,7 @@ export class World {
           land[k * 4] = this.c.urban(wx, wz)[0] * run;
           land[k * 4 + 1] = ar;
           land[k * 4 + 2] = this.c.forest(wx, wz, ar, 1 - 1 / l) * run;
-          land[k * 4 + 3] = size <= 8192 ? Math.max(this.c.park(wx, wz), (1 - run) * (1 - ar)) : 0;
+          land[k * 4 + 3] = size <= 8192 ? Math.max(this.c.park(wx, wz), (1 - run) * (1 - ar) * 0.9) : 0;
         }
       }
     }
@@ -435,7 +449,7 @@ export class World {
   city(p, dir, t0, budget, busy) {
     const on = this.geoOn;
     this.marks.group.visible = on;
-    this.cars.visible = on;
+    this.cars.visible = this.trucks.visible = on;
     this.parked.visible = on && p.y - this.t.height(p.x, p.z) < 420;
     this.plain.visible = !on;
     if (!on) {
@@ -553,6 +567,7 @@ export class World {
       }
     };
     hide(this.cars);
+    hide(this.trucks);
     hide(this.parked);
     for (const q of this.quarters.values()) {
       hide(q.kit);
@@ -694,7 +709,9 @@ export class World {
     for (const [k, m] of this.roads) {
       if (vis.has(k)) continue;
       this.root.remove(m);
-      m.geometry?.dispose();
+      m.traverse((o) => {
+        if (!o.userData.shared) o.geometry?.dispose();
+      });
       this.roads.delete(k);
     }
   }
@@ -742,90 +759,15 @@ export class World {
   }
 
   runway(a) {
-    if (!this.rwTex) {
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 4096;
-      const x = c.getContext('2d');
-      x.fillStyle = '#3b3c3e';
-      x.fillRect(0, 0, 256, 4096);
-      const r = rng(3);
-      for (let i = 0; i < 2600; i += 1) {
-        x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.05})`;
-        x.fillRect(r() * 256, r() * 4096, 6 + r() * 60, 6 + r() * 90);
-      }
-      x.fillStyle = 'rgba(0,0,0,.4)';
-      for (const y of [260, 3500]) for (let i = 0; i < 90; i += 1) x.fillRect(70 + r() * 36 + (i % 2) * 80, y + r() * 330, 5, 60 + r() * 110);
-      x.fillStyle = '#e9e9e4';
-      for (let y = 420; y < 3700; y += 70) x.fillRect(125, y, 6, 42);
-      x.fillRect(8, 0, 5, 4096);
-      x.fillRect(243, 0, 5, 4096);
-      for (const y of [30, 3966]) for (let i = 0; i < 8; i += 1) x.fillRect(26 + i * 26 + (i > 3 ? 12 : 0), y, 12, 100);
-      for (const y of [470, 3530]) {
-        x.fillRect(64, y, 26, 100);
-        x.fillRect(166, y, 26, 100);
-      }
-      this.rwTex = new THREE.CanvasTexture(c);
-      this.rwTex.colorSpace = THREE.SRGBColorSpace;
-      this.rwTex.anisotropy = this.aniso;
-      this.mat.runway = new THREE.MeshStandardMaterial({ map: this.rwTex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
-      this.mat.apron = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 });
-      this.mat.lamp = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    }
-    const g = new THREE.Group();
-    g.userData = { x: a.x, z: a.z };
-    const in_ = new THREE.Group();
-    in_.rotation.y = (-a.hdg * Math.PI) / 180;
-    in_.position.y = a.y;
-    g.add(in_);
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.len, 1, 24).rotateX(-Math.PI / 2).translate(0, 0.35, 0), this.mat.runway);
-    strip.receiveShadow = true;
-    in_.add(strip);
-    // מסלול הסעה, רחבה, מסוף וסככות
-    const side = a.air.id === 'llbg' && a.hdg === 84 ? -1 : 1;
-    const taxi = new THREE.Mesh(new THREE.PlaneGeometry(18, a.len * 0.92).rotateX(-Math.PI / 2).translate(side * 135, 0.25, 0), this.mat.apron);
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(130, Math.min(700, a.len * 0.4)).rotateX(-Math.PI / 2).translate(side * 205, 0.22, 0), this.mat.apron);
-    in_.add(taxi, apron);
-    for (const k of [-0.45, 0, 0.45]) in_.add(new THREE.Mesh(new THREE.PlaneGeometry(135, 18).rotateX(-Math.PI / 2).translate((side * 135) / 2, 0.24, k * a.len), this.mat.apron));
-    const L = Math.min(700, a.len * 0.4);
-    const n = a.air.big ? 7 : 4;
-    const geo = this.geos[0].clone();
-    const im = new THREE.InstancedMesh(geo, this.mat.building, n + 1);
-    const info = new Float32Array((n + 1) * 3);
-    for (let i = 0; i < n; i += 1) {
-      this.d.position.set(side * 300, 0, (i / (n - 1) - 0.5) * L * 0.95);
-      this.d.rotation.set(0, 0, 0);
-      this.d.scale.set(a.air.big ? 52 : 34, a.air.big && i > 1 && i < 5 ? 19 : 11, (L / n) * (a.air.big && i > 1 && i < 5 ? 1 : 0.7));
-      this.d.updateMatrix();
-      im.setMatrixAt(i, this.d.matrix);
-      info.set([a.air.big && i > 1 && i < 5 ? 4 : 3, 0.62 + i * 0.03, 0], i * 3);
-    }
-    this.d.position.set(side * 345, 0, L * 0.18);
-    this.d.scale.set(9, a.air.big ? 52 : 24, 9);
-    this.d.updateMatrix();
-    im.setMatrixAt(n, this.d.matrix);
-    info.set([1, 0.9, 0], n * 3);
-    geo.setAttribute('aInfo', new THREE.InstancedBufferAttribute(info, 3));
-    im.castShadow = true;
-    in_.add(im);
-    const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), this.mat.lamp, 122);
-    for (let i = 0; i < 122; i += 1) {
-      this.d.position.set((i % 2 ? 1 : -1) * (a.w / 2 + 2), 0.6, (Math.floor(i / 2) / 60 - 0.5) * a.len);
-      this.d.scale.setScalar(1);
-      this.d.updateMatrix();
-      lamps.setMatrixAt(i, this.d.matrix);
-    }
-    in_.add(lamps);
+    const g = this.fields.build(a);
     this.place(g);
     this.root.add(g);
-    g.traverse((o) => {
-      if (o !== g) o.updateMatrix();
-    });
     return g;
   }
 
   traffic(p, time) {
     let n = 0;
+    let nt = 0;
     const max = this.tier.cars;
     const o = this.d;
     if (p.y < 1500) {
@@ -850,11 +792,17 @@ export class World {
               const nz = (b[0] - a[0]) / L;
               const x = a[0] + (b[0] - a[0]) * t + nx * s;
               const z = a[1] + (b[1] - a[1]) * t + nz * s;
-              o.position.set(x - this.origin.x, this.t.height(x, z) + 1.1, z - this.origin.z);
+              // בדיוק על פני הכביש המצויר (ribbon)
+              const yc = this.t.height(a[0], a[1]) * (1 - t) + this.t.height(b[0], b[1]) * t;
+              o.position.set(x - this.origin.x, Math.max(this.t.height(x, z), yc - 1) + 0.92, z - this.origin.z);
               o.rotation.set(0, Math.atan2(b[0] - a[0], b[1] - a[1]) + (d ? Math.PI : 0), 0);
-              const big = ihash(id, l * 2 + d, 5) > 0.93;
-              o.scale.set(big ? 1.3 : 1, big ? 2.4 : 1, big ? 2.4 : 1);
+              o.scale.setScalar(1);
               o.updateMatrix();
+              if (l === lanes - 1 && ihash(id, l * 2 + d, 5) > 0.8 && nt < this.trucks.instanceMatrix.count) {
+                this.trucks.setMatrixAt(nt, o.matrix);
+                nt += 1;
+                continue;
+              }
               this.cars.setMatrixAt(n, o.matrix);
               const c = COLORS[Math.floor(ihash(id, l * 2 + d, 6) * COLORS.length)];
               this.cars.instanceColor.setXYZ(n, c[0], c[1], c[2]);
@@ -864,6 +812,8 @@ export class World {
         }
       }
     }
+    this.trucks.count = nt;
+    this.trucks.instanceMatrix.needsUpdate = true;
     this.cars.count = n;
     this.cars.instanceMatrix.needsUpdate = true;
     this.cars.instanceColor.needsUpdate = true;
@@ -933,6 +883,7 @@ export class World {
   ground(x, z) {
     const [h, s] = this.t.at(x, z);
     const flat = Math.abs(this.t.height(x + 25, z) - this.t.height(x - 25, z)) < 3.5 && Math.abs(this.t.height(x, z + 25) - this.t.height(x, z - 25)) < 3.5;
+    if (pavedAt(this.t.air, x, z) >= 0) return { h: h + PAVE, water: false, runway: true, flat: true, paved: true };
     return { h, water: s < 0, runway: this.c.runwayDist(x, z) < 12, flat: flat && this.c.urban(x, z)[0] < 0.2 };
   }
 
@@ -950,7 +901,7 @@ export class World {
       o.geometry?.dispose?.();
       if (o.isInstancedMesh) o.dispose();
     });
-    this.rwTex?.dispose();
+    this.fields.dispose();
     this.leafDepth.dispose();
     Object.values(this.mat).forEach((m) => {
       m.dispose();

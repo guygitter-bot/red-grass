@@ -116,8 +116,11 @@ export class Country {
       this.parkBins.add((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, r + Math.hypot(p[0] - q[0], p[1] - q[1]) / 2 + 50, { p, q, r });
     }
     this.roads = ROADS.map((rd) => {
-      let pts = rd.pts.map(([la, lo]) => toXZ(la, lo));
-      if (rd.push) pts = pts.map(([x, z]) => terrain.offWater(x, z, rd.push, true));
+      // נקודה עם ערך שלישי נשארת במקומה (לא נדחפת לקו החוף)
+      let pts = rd.pts.map(([la, lo, free]) => {
+        const p = toXZ(la, lo);
+        return rd.push && !free ? terrain.offWater(p[0], p[1], rd.push, true) : p;
+      });
       pts = smoothPath(pts, 60).map(([x, z]) => (rd.push ? terrain.offWater(x, z, rd.push, terrain.shore(x, z) < rd.push * 3) : terrain.offWater(x, z, 60)));
       // החלקה אחרי הדחיפה מהמים
       for (let k = 0; k < 6; k += 1) {
@@ -243,6 +246,7 @@ export class Country {
         const west = T.shore(cx, cz) < 900;
         // עץ: [x, y, z, גודל, אקראי, דקל]. דקלים ליד הים ובדרום
         const tree = (x, z, s) => {
+          if (this.runwayDist(x, z) < 380) return;
           const q = r();
           trees.push([x, T.height(x, z), z, s, q, (q * 31) % 1 < (west ? 0.34 : 0.08 + 0.3 * dry) ? 1 : 0]);
         };

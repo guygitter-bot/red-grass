@@ -95,7 +95,7 @@ export class Terrain {
       const pz = z - r.z;
       if (Math.abs(px) > 3500 || Math.abs(pz) > 3500) continue;
       const u = Math.max(0, Math.abs(px * r.dx + pz * r.dz) - r.len / 2 - 120);
-      const v = Math.max(0, Math.abs(px * r.dz - pz * r.dx) - 190);
+      const v = Math.max(0, Math.abs(px * r.dz - pz * r.dx) - (r.air.big ? 350 : 220));
       const e = Math.hypot(u, v);
       if (e < 450) {
         const t = 1 - smooth(20, 450, e);

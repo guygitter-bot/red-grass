@@ -2,6 +2,7 @@
 // מערכת הצירים: אף = ‎-z, ימין = ‎+x, למעלה = ‎+y
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PLANES } from '../lib/planes.js';
 import { hook } from './materials.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -190,6 +191,25 @@ function withP(g, off = [0, 0, 0]) {
   return g;
 }
 
+/** מטוס נוסעים חונה לשדה התעופה: אותו גוף, עם גלגלים פשוטים */
+export function parkedPlane(U) {
+  const p = buildPlane({ ...PLANES[4], id: 'liner' }, U);
+  const extra = [];
+  for (const [x, z, r] of [[-3.4, 1.2, 0.6], [3.4, 1.2, 0.6], [0, -14, 0.42]]) {
+    extra.push(new THREE.CylinderGeometry(0.14, 0.14, 2.6, 8).translate(x, -3.65 + r + 1.3, z));
+    for (const s of [-1, 1]) extra.push(new THREE.CylinderGeometry(r, r, 0.36, 16).rotateZ(Math.PI / 2).translate(x + s * 0.32, -3.65 + r, z));
+  }
+  for (const s of [-1, 1]) extra.push(new THREE.CircleGeometry(0.98, 24).rotateY(Math.PI).translate(s * 5.75, -1.72, -4.6));
+  extra.forEach((g) => {
+    g.deleteAttribute('uv');
+  });
+  const list = [{ geometry: p.body.geometry, material: p.mat.hull }, { geometry: mergeGeometries(extra), material: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.8, side: THREE.DoubleSide }) }];
+  p.root.traverse((o) => {
+    if (o.isMesh && o !== p.body) o.geometry.dispose();
+  });
+  return list;
+}
+
 export function buildPlane(spec, U) {
   const root = new THREE.Group();
   const fx = { nozzles: [], tips: [], props: [], lights: [] };
@@ -200,7 +220,11 @@ export function buildPlane(spec, U) {
     metal: new THREE.MeshStandardMaterial({ color: 0x8d9094, roughness: 0.32, metalness: 1, side: THREE.DoubleSide }),
     burnt: new THREE.MeshStandardMaterial({ color: 0x4a4340, roughness: 0.4, metalness: 0.95, side: THREE.DoubleSide }),
     tire: new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.92 }),
-    strut: new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.5 }),
+    strut: new THREE.MeshStandardMaterial({ color: 0xd4d6d6, roughness: 0.42, metalness: 0.15 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xe8ebee, roughness: 0.12, metalness: 1 }),
+    rim: new THREE.MeshStandardMaterial({ color: 0xc2c5c7, roughness: 0.4, metalness: 0.55, side: THREE.DoubleSide }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 3 }),
+    door: new THREE.MeshStandardMaterial({ color: { fighter1: 0xb4babe, fighter2: 0x9aa4ab, cargo: 0x6b7067, liner: 0xc9cdd0 }[spec.id] || 0xcccccc, roughness: 0.5 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x0a1014, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.55, envMapIntensity: 1.6, side: THREE.DoubleSide }),
     suit: new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.9 }),
     helm: new THREE.MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.3 }),
@@ -232,17 +256,60 @@ export function buildPlane(spec, U) {
   const gear = new THREE.Group();
   root.add(gear);
   const legs = [];
-  const leg = (x, y, z, len, r, w = 1, fold = 'z') => {
+  const contacts = []; // איפה הגלגלים נוגעים בקרקע [x, z]
+  const rolling = []; // כל הגלגלים, כדי שיסתובבו
+  const tyre = (parent, x, y, z, r, w) => {
+    const t = new THREE.Group();
+    t.position.set(x, y, z);
+    // פרופיל של צמיג: סוליה ישרה, כתפיים וחריצים
+    const h = w / 2;
+    const prof = [[0.6, -h * 0.82], [0.72, -h * 0.98], [0.88, -h], [0.965, -h * 0.82], [1, -h * 0.55], [1, -h * 0.3], [0.975, -h * 0.26], [1, -h * 0.22], [1, h * 0.22], [0.975, h * 0.26], [1, h * 0.3], [1, h * 0.55], [0.965, h * 0.82], [0.88, h], [0.72, h * 0.98], [0.6, h * 0.82]];
+    mesh(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a * r, b)), 28).rotateZ(Math.PI / 2), M.tire, t);
+    for (const s of [-1, 1]) {
+      mesh(new THREE.LatheGeometry([[0.62, 0.72], [0.56, 0.8], [0.5, 0.5], [0.26, 0.42], [0.2, 0.7], [0, 0.72]].map(([a, b]) => new THREE.Vector2(a * r, s * b * h)), 20).rotateZ(-Math.PI / 2), M.rim, t);
+      for (let i = 0; i < 6; i += 1) mesh(new THREE.CylinderGeometry(r * 0.07, r * 0.07, 0.02, 6).rotateZ(Math.PI / 2).translate(s * h * 0.5, Math.cos(i * 1.047) * r * 0.38, Math.sin(i * 1.047) * r * 0.38), M.dark, t).castShadow = false;
+    }
+    parent.add(t);
+    rolling.push({ t, r });
+  };
+  /** רגל נחיתה: x, y, z = נקודת החיבור לגוף, r = רדיוס הגלגל. האורך נקבע כך שהצמיג נוגע בדיוק בקרקע */
+  const leg = (x, y, z, r, { w = 1, fold = 'z', wide = 0.62, thick: th = 0.24, door = 0, nose = false, tilt = 0.35, bogie = 0 } = {}) => {
     const p = new THREE.Group();
     p.position.set(x, y, z);
-    mesh(new THREE.CylinderGeometry(r * 0.17, r * 0.2, len, 10).translate(0, -len / 2, 0), M.strut, p);
-    mesh(new THREE.CylinderGeometry(r * 0.08, r * 0.08, len * 0.75, 8).rotateX(0.5).translate(0, -len * 0.42, len * 0.2), M.strut, p);
-    for (let i = 0; i < w; i += 1) {
-      const o = (i - (w - 1) / 2) * r * 0.95 + (w === 1 ? 0 : 0);
-      mesh(new THREE.TorusGeometry(r * 0.72, r * 0.29, 10, 22).rotateY(Math.PI / 2).translate(o, -len, 0), M.tire, p);
-      mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, r * 0.36, 16).rotateZ(Math.PI / 2).translate(o, -len, 0), M.metal, p);
+    const len = y + spec.gear - r;
+    const a = Math.max(0.055, r * th);
+    const low = new THREE.Group(); // החלק שנע בבולם
+    p.add(low);
+    mesh(new THREE.CylinderGeometry(a, a * 0.94, len * 0.56, 16).translate(0, -len * 0.27, 0), M.strut, p);
+    mesh(new THREE.CylinderGeometry(a * 1.22, a * 1.22, len * 0.07, 16).translate(0, -len * 0.55, 0), M.strut, p);
+    mesh(new THREE.CylinderGeometry(a * 0.64, a * 0.64, len * 0.6, 14).translate(0, -len * 0.7, 0), M.chrome, low);
+    // תמוכה אלכסונית, צינור בלם ומספריים
+    const dz = (nose ? 1 : -1) * len * tilt;
+    const br = new THREE.CylinderGeometry(a * 0.42, a * 0.42, Math.hypot(len * 0.5, dz), 8).rotateX(-Math.atan2(dz, len * 0.5)).translate(0, -len * 0.25, dz / 2);
+    mesh(br, M.strut, p);
+    const back = nose ? 1 : -1;
+    mesh(new THREE.BoxGeometry(a * 1.1, len * 0.2, a * 0.35).rotateX(back * 0.62).translate(0, -len * 0.64, back * a * 1.9), M.strut, p);
+    mesh(new THREE.BoxGeometry(a * 1.1, len * 0.2, a * 0.35).rotateX(-back * 0.62).translate(0, -len * 0.8, back * a * 1.9), M.strut, low);
+    mesh(new THREE.CylinderGeometry(a * 0.13, a * 0.13, len * 0.8, 6).translate(a * 0.9, -len * 0.45, a * 0.5), M.dark, p);
+    const W = r * wide;
+    const gap = W + a * 1.5;
+    const zs = bogie ? [-bogie / 2, bogie / 2] : [0];
+    if (bogie) mesh(new THREE.BoxGeometry(a * 1.5, a * 1.5, bogie).translate(0, -len, 0), M.strut, low);
+    for (const q of zs) {
+      const off = w === 1 ? 0 : gap / 2;
+      mesh(new THREE.CylinderGeometry(a * 0.6, a * 0.6, w === 1 ? W + a * 2.4 : gap + W * 0.5, 10).rotateZ(Math.PI / 2).translate(0, -len, q), M.strut, low);
+      if (w === 1) for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(a * 0.7, r * 1.25, a * 1.3).translate(s * (W / 2 + a * 0.75), -len + r * 0.5, q), M.strut, low);
+      if (w === 1) mesh(new THREE.BoxGeometry(W + a * 2.2, a * 1.1, a * 1.5).translate(0, -len + r * 1.14, q), M.strut, low);
+      for (const s of w === 1 ? [0] : [-1, 1]) tyre(low, s * off, -len, q, r, W);
+      contacts.push([x, z + q]);
     }
-    p.userData.fold = fold;
+    if (nose) mesh(new THREE.CylinderGeometry(a * 0.75, a * 0.75, 0.05, 14).rotateX(Math.PI / 2).translate(0, -len * 0.42, -a * 1.35), M.lamp, p);
+    if (door) {
+      const s = nose ? 0 : Math.sign(x);
+      const g = nose ? [[-1, 0.34], [1, 0.34]] : [[s, 0]];
+      for (const [e, k] of g) mesh(new THREE.BoxGeometry(0.035, len * 0.58, door).toNonIndexed().rotateZ(nose ? e * 0.16 : s * 0.05).translate(nose ? e * (a + k) : s * (a * 1.6 + 0.02), -len * 0.29, 0), M.door, p);
+    }
+    p.userData = { fold, low, nose, ext: r * 0.32 };
     gear.add(p);
     legs.push(p);
   };
@@ -310,9 +377,9 @@ export function buildPlane(spec, U) {
     }
     canopy([[-6.55, 0.5, 0.02, 0.02, 0.02], [-5.9, 0.52, 0.34, 0.34, 0.1], [-4.7, 0.56, 0.44, 0.66, 0.1], [-3.4, 0.62, 0.44, 0.62, 0.1], [-1.9, 0.72, 0.28, 0.3, 0.1], [-1.2, 0.85, 0.05, 0.04, 0.04]], [[-5.55, 0.52, 0.4, 0.47], [-3.3, 0.6, 0.45, 0.62]]);
     pilot(0, 0.93, -4.55);
-    leg(0, -0.3, -4.7, 1.5, 0.32, 2);
-    leg(1.25, -0.4, 2.2, 1.35, 0.42);
-    leg(-1.25, -0.4, 2.2, 1.35, 0.42);
+    leg(0, -0.42, -4.7, 0.34, { w: 2, nose: true, door: 1.3 });
+    leg(1.5, -0.3, 2.0, 0.48, { door: 1.5 });
+    leg(-1.5, -0.3, 2.0, 0.48, { door: 1.5 });
   }
   if (spec.id === 'fighter2') {
     add(loft(smoothSt([[-7.45, -0.05, 0.01, 0.01, 0.01], [-7, -0.03, 0.14, 0.14, 0.14], [-5.9, 0.03, 0.37, 0.36, 0.36], [-4.4, 0.08, 0.52, 0.56, 0.54], [-2.6, 0.12, 0.62, 0.7, 0.62], [0, 0.12, 0.8, 0.82, 0.72, 2.3], [3, 0.12, 0.8, 0.78, 0.74, 2.2], [6.4, 0.12, 0.62, 0.62, 0.62, 2]])));
@@ -330,9 +397,9 @@ export function buildPlane(spec, U) {
     add(wing([[0, 0.7, 1.6, 5.0, 0.045], [0, 2.0, 3.35, 3.35, 0.045], [0, 3.55, 5.35, 1.55, 0.035]], { fin: true }));
     canopy([[-5.45, 0.42, 0.02, 0.02, 0.02], [-4.9, 0.44, 0.31, 0.33, 0.1], [-3.8, 0.5, 0.41, 0.62, 0.1], [-2.7, 0.58, 0.4, 0.56, 0.1], [-1.3, 0.7, 0.26, 0.26, 0.1], [-0.5, 0.82, 0.05, 0.04, 0.04]], [[-4.55, 0.45, 0.37, 0.45]]);
     pilot(0, 0.86, -3.5);
-    leg(0, -0.75, -1.9, 1.0, 0.27);
-    leg(1.35, -0.2, 2.1, 1.5, 0.36);
-    leg(-1.35, -0.2, 2.1, 1.5, 0.36);
+    leg(0, -0.85, -1.7, 0.32, { nose: true, door: 1 });
+    leg(1.45, -0.12, 1.9, 0.44, { door: 1.35 });
+    leg(-1.45, -0.12, 1.9, 0.44, { door: 1.35 });
   }
   if (spec.id === 'light') {
     add(loft(smoothSt([[-3.95, -0.02, 0.2, 0.2, 0.2, 2.4], [-3.7, -0.02, 0.44, 0.34, 0.4, 2.8], [-2.8, -0.03, 0.53, 0.38, 0.5, 3], [-1.95, -0.02, 0.56, 0.44, 0.55, 3.2], [-1.1, 0.0, 0.57, 0.9, 0.58, 3.4], [0, 0, 0.57, 0.93, 0.58, 3.4], [1.1, 0.02, 0.53, 0.86, 0.52, 3], [2.0, 0.08, 0.36, 0.5, 0.36, 2.5], [3.3, 0.16, 0.18, 0.24, 0.2, 2.2], [4.15, 0.2, 0.06, 0.14, 0.12, 2]])));
@@ -348,13 +415,14 @@ export function buildPlane(spec, U) {
       const f = new THREE.Group();
       f.position.set(s * 0.5, -0.45, 0.25);
       mesh(new THREE.BoxGeometry(1.0, 0.05, 0.16).translate(0.5, 0, 0).rotateZ(-0.62), M.strut, f);
-      mesh(new THREE.TorusGeometry(0.17, 0.075, 10, 20).rotateY(Math.PI / 2).translate(0.86, -0.56, 0), M.tire, f);
+      tyre(f, 0.86, -0.55, 0, 0.25, 0.17);
       mesh(loft(smoothSt([[-0.42, -0.5, 0.01, 0.01, 0.01], [-0.2, -0.48, 0.1, 0.13, 0.1], [0.1, -0.48, 0.1, 0.12, 0.08], [0.5, -0.46, 0.01, 0.01, 0.01]], 3), 14, 0.86), M.helm, f);
       f.scale.x = s;
       root.add(f);
     }
     mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8).translate(0, -0.72, -3.0), M.strut);
-    mesh(new THREE.TorusGeometry(0.15, 0.07, 10, 20).rotateY(Math.PI / 2).translate(0, -1.02, -3.0), M.tire);
+    tyre(root, 0, -spec.gear + 0.23, -3.0, 0.23, 0.15);
+    contacts.push([1.36, 0.25], [-1.36, 0.25], [0, -3]);
     add(wing([[0, 0.28, 2.4, 1.75, 0.07], [0, 0.75, 2.95, 1.22, 0.08], [0, 1.6, 3.5, 0.78, 0.08]], { fin: true }));
     mesh(new THREE.BoxGeometry(0.22, 0.1, 0.03).translate(0.24, 0.05, -3.93), M.dark);
     mesh(new THREE.BoxGeometry(0.22, 0.1, 0.03).translate(-0.24, 0.05, -3.93), M.dark);
@@ -371,12 +439,12 @@ export function buildPlane(spec, U) {
       }
       // בליטת גלגלי הנסיעה
       add(loft(smoothSt([[-4.4, -1.25, 0.02, 0.02, 0.02], [-3.2, -1.2, 0.5, 0.62, 0.55, 2.4], [2.2, -1.2, 0.55, 0.65, 0.55, 2.4], [4.4, -1.1, 0.02, 0.02, 0.02]], 5), 24, s * 1.95));
-      leg(s * 1.95, -1.2, -1.2, 0.82, 0.55, 1, 'y');
-      leg(s * 1.95, -1.2, 0.9, 0.82, 0.55, 1, 'y');
+      leg(s * 1.95, -1.1, -1.2, 0.66, { fold: 'y', wide: 0.7 });
+      leg(s * 1.95, -1.1, 0.75, 0.66, { fold: 'y', wide: 0.7 });
       elev.push(moving(wing([[0.2, 1.75, 10.8, 3.4, 0.11], [7.9, 1.85, 11.7, 1.9, 0.09]], { mirror: s < 0 }), 0, 1.75, 12.6));
       fx.tips.push([s * 20.2, 2.32, -0.6]);
     }
-    leg(0, -1.35, -11.2, 0.72, 0.45, 2);
+    leg(0, -1.3, -11.2, 0.5, { w: 2, nose: true, door: 1.5 });
     add(wing([[0, 1.4, 7.0, 7.4, 0.06], [0, 3.0, 9.0, 5.2, 0.1], [0, 8.6, 11.4, 2.7, 0.1]], { fin: true }));
   }
   if (spec.id === 'liner') {
@@ -402,9 +470,9 @@ export function buildPlane(spec, U) {
       fx.props.push({ group: bl, fan: true });
       elev.push(moving(wing([[0.5, 1.05, 14.6, 3.5, 0.1], [6.2, 1.55, 17.9, 1.35, 0.09]], { mirror: s < 0 }), 0, 1.1, 16.6));
       fx.tips.push([s * 17.75, 2.3, 6.9]);
-      leg(s * 3.6, -1.15, 1.2, 1.85, 0.56, 2, 'x');
+      leg(s * 3.6, -1.0, 1.2, 0.6, { w: 2, fold: 'x', door: 1.1 });
     }
-    leg(0, -1.75, -14, 1.4, 0.38, 2);
+    leg(0, -1.7, -14, 0.42, { w: 2, nose: true, door: 1.7 });
     add(wing([[0, 1.5, 8.2, 8.6, 0.05], [0, 2.7, 11.6, 5.6, 0.1], [0, 8.4, 16.1, 2.3, 0.09]], { fin: true }));
   }
   const body = mergeGeometries(parts.map((g) => {
@@ -422,8 +490,10 @@ export function buildPlane(spec, U) {
   fx.lights.push({ p: [0, spec.id === 'liner' ? -2.2 : -0.75, 0], c: [1, 0.05, 0.03], blink: true });
 
   let spin = 0;
+  let press = 0; // כמה הבולמים לחוצים
+  let was = 0;
   return {
-    root, fx, body: main, mat: M,
+    root, fx, body: main, mat: M, contacts,
     update(s, ctl, dt) {
       const rpm = 14 + 60 * s.throttle;
       spin += dt * rpm;
@@ -434,8 +504,18 @@ export function buildPlane(spec, U) {
         e.rotation.x += (t - e.rotation.x) * (1 - Math.exp(-dt * 9));
       });
       gear.visible = s.gear > 0.02;
+      // הבולמים נפתחים באוויר, נלחצים בנגיעה וחוזרים; גלגל האף פונה עם ההגה
+      const hit = s.onGround ? 1 + Math.min(1, Math.max(0, -was) / 4) : 0;
+      press += (hit - press) * (1 - Math.exp(-dt * (s.onGround ? 14 : 5)));
+      if (s.onGround) was *= Math.exp(-dt * 5);
+      else was = s.vy;
+      const v = s.onGround ? s.speed : 0;
+      for (const w of rolling) w.t.rotation.x -= (v * dt) / w.r;
+      const steer = s.onGround ? Math.max(-1, Math.min(1, ctl.roll + ctl.yaw)) * -0.6 * Math.max(0.05, 1 - s.speed / 25) : 0;
       for (const l of legs) {
         const a = (1 - s.gear) * 1.55;
+        l.userData.low.position.y = -(1 - Math.min(1, press)) * l.userData.ext;
+        l.userData.low.rotation.y = l.userData.nose ? steer : 0;
         l.rotation.set(l.userData.fold === 'z' ? a : 0, 0, l.userData.fold === 'x' ? Math.sign(l.position.x) * -a : 0);
         l.scale.y = l.userData.fold === 'y' ? Math.max(0.05, s.gear) : 1;
       }

@@ -11,7 +11,8 @@ import { Country } from '../lib/city.js';
 import { Sky, TIMES, sunColor } from './sky.js';
 import { Post } from './post.js';
 import { World } from './world.js';
-import { buildPlane } from './plane.js';
+import { buildPlane, parkedPlane } from './plane.js';
+import { GroundShadow } from './shadow.js';
 import { buildCockpit } from './cockpit.js';
 import { Fx } from './fx.js';
 import { layers, leafTexture, gunzip, noise3D, noiseTexture, waveTexture } from './textures.js';
@@ -120,11 +121,16 @@ export class Stage {
     this.refl = this.tier.refl ? new THREE.WebGLRenderTarget(this.tier.refl, this.tier.refl, { type: THREE.HalfFloatType }) : null;
     this.U = {
       uDet: v(det), uFacC: v(facC), uFacH: v(facH), uNoise: v(noiseTexture(512, a)), uWave: v(waveTexture(small, a)), uSky: v(this.sky.rt.texture), uRefl: v(this.refl?.texture ?? null), uReflM: v(new THREE.Matrix4()), uReflOn: v(0), uTime: v(0),
-      uPbr: v(1), uGeo: v(1), uSea: v(1), uNight: v(0), uAmbient: v(0.3), uSunDir: v(V()), uSunRgb: v(V()), uEye: v(V()), uFrame: v(new THREE.Vector4(1, 0, 0, 0)), uScreen: v(new THREE.Vector2(1, 1)),
+      uPbr: v(1), uGeo: v(1), uSea: v(1), uNight: v(0), uWet: v(0), uAmbient: v(0.3), uSunDir: v(V()), uSunRgb: v(V()), uEye: v(V()), uFrame: v(new THREE.Vector4(1, 0, 0, 0)), uScreen: v(new THREE.Vector2(1, 1)),
     };
     this.post.u.uDepth.value = this.post.main.depthTexture;
     this.scene = new THREE.Scene();
+    let park = null;
     this.world = new World(this.country, this.tier, this.U, { anisotropy: a, maps: { leaf } });
+    this.world.parkedPlane = () => {
+      park ||= parkedPlane(this.U);
+      return park;
+    };
     this.scene.add(this.world.root);
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
     this.scene.add(this.sun, this.sun.target);
@@ -145,11 +151,12 @@ export class Stage {
       this.pSun.shadow.bias = -0.0008;
       this.pSun.shadow.normalBias = 0.03;
     }
+    this.shade = this.tier.shadow ? new GroundShadow() : null;
+    if (this.shade) this.pScene.add(this.shade.mesh);
     this.cScene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(60, 1, 2, 120000);
     this.inCam = new THREE.PerspectiveCamera(60, 1, 0.02, 30);
     this.mirror = new THREE.PerspectiveCamera();
-    this.shadowBlob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     this.fx = new Fx(this.post.u.uDepth, this.U.uScreen);
     this.map = {
       places: [...CITIES.filter((c) => c[0]).map(([name, la, lo]) => ({ name, x: toXZ(la, lo)[0], z: toXZ(la, lo)[1] })), ...AIRPORTS.map((p) => ({ name: p.name, air: true, x: toXZ(p.runways[0].lat, p.runways[0].lon)[0], z: toXZ(p.runways[0].lat, p.runways[0].lon)[1] }))],
@@ -249,6 +256,7 @@ export class Stage {
     this.ctl.brake = false;
     this.ended = false;
     this.camPos = null;
+    this.low = null;
     this.look = { x: 0, y: 0, t: 0 };
     this.fov = null;
     this.fx.reset();
@@ -458,7 +466,9 @@ export class Stage {
     this.pSun.intensity = this.sun.intensity * (1 - 0.75 * this.fog);
     this.proxy.position.copy(obj.position);
     this.proxy.quaternion.copy(obj.quaternion);
-    this.proxy.visible = s.agl < 500;
+    // נמוך: צל חד ממפת הצל של המטוס עצמו. גבוה: הצל הרגיל של העולם
+    const crisp = this.shade?.update(this, obj, O, inside) || 0;
+    this.proxy.visible = s.agl < 500 && crisp < 0.5;
     r.setClearColor(0x000000, 0);
     r.autoClear = true;
     r.toneMapping = THREE.NoToneMapping;
@@ -581,10 +591,13 @@ export class Stage {
       target.copy(level).slerp(q, spec.nmax > 5 && !this.ctl.assist ? Math.max(steep, 0.55) : steep);
       if (!this.camPos) this.camPos = target.clone();
       else this.camPos.slerp(target, 1 - Math.exp(-dt * (spec.nmax > 5 ? 4.6 : 3)));
-      const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(-0.13 + this.look.y, -1.3, 1.2), this.look.x, 0, 'YXZ'));
+      // על הקרקע המצלמה יורדת וזזה הצידה, כדי שיראו את הגלגלים והמסלול
+      this.low = lerp(this.low ?? (s.onGround ? 1 : 0), s.onGround ? 1 : 0, 1 - Math.exp(-dt * 1.1));
+      const { low } = this;
+      const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(-0.13 + 0.055 * low + this.look.y, -1.3, 1.2), this.look.x + low * (0.1 + 0.32 * Math.exp(-s.speed / 9)), 0, 'YXZ'));
       const w = this.camPos.clone().multiply(spin);
       cam.quaternion.copy(w);
-      cam.position.set(0, d * 0.055, d).applyQuaternion(w).add(obj.position);
+      cam.position.set(0, d * (0.055 + 0.035 * low), d).applyQuaternion(w).add(obj.position);
       const gy = this.country.t.height(cam.position.x + O.x, cam.position.z + O.z) + 1.6;
       if (cam.position.y < gy) cam.position.y = gy;
       cam.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(sy, sx, 0)));
@@ -646,6 +659,7 @@ export class Stage {
     cancelAnimationFrame(this.raf);
     this.plane?.dispose();
     this.cockpit?.dispose();
+    this.shade?.dispose();
     this.fx?.dispose();
     this.world?.dispose();
     this.post?.dispose();

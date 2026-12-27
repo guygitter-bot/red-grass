@@ -6,6 +6,7 @@ import { BU, BV, CI, CJ, Country, fromStreet, hit, metroAt, toStreet, WARP } fro
 import { AIRPORTS, CITIES, STARTS } from './places.js';
 import { AZRIELI, MARKS } from './landmarks.js';
 import { toXZ } from './geo.js';
+import { layout, pavedAt, runwayName, stand, taxiRoute, toLocal } from './airport.js';
 
 const dir = new URL('../../public/world/', import.meta.url);
 const meta = JSON.parse(readFileSync(new URL('world.json', dir)));
@@ -31,6 +32,36 @@ describe('הארץ', () => {
   });
   it('מסלולים שטוחים', () => {
     for (const r of T.air) for (const k of [-0.48, 0, 0.48]) expect(T.height(r.x + r.dx * r.len * k, r.z + r.dz * r.len * k)).toBeCloseTo(r.y, 1);
+  });
+  it('שום כביש לא חוצה מסלול, מסלול הסעה או מסוף', () => {
+    for (const r of T.air) {
+      const p = layout(r);
+      for (const rd of C.roads) {
+        for (const [x, z] of rd.pts) {
+          const [u, v] = toLocal(r, x, z);
+          const bad = Math.abs(u) < r.len / 2 + 250 && v * p.s > -150 && v * p.s < p.face + 60;
+          expect(bad, `כביש ${rd.id} ב${r.air.name} ${r.hdg}: ${Math.round(u)},${Math.round(v)}`).toBe(false);
+        }
+      }
+    }
+  });
+  it('הסעה מכל שער: רק על אספלט, שטוח, ועד קצה המסלול', () => {
+    for (const r of T.air) {
+      for (const g of layout(r).gates) {
+        for (const dir of [1, -1]) {
+          const way = [stand(r, g, { len: 38.6 }), ...taxiRoute(r, g, dir)];
+          for (let i = 0; i < way.length - 1; i += 1) {
+            for (let t = 0; t <= 1; t += 0.02) {
+              const x = way[i].x + (way[i + 1].x - way[i].x) * t;
+              const z = way[i].z + (way[i + 1].z - way[i].z) * t;
+              expect(pavedAt(T.air, x, z), `${r.air.id} ${g.name} ${i}`).toBeGreaterThanOrEqual(0);
+              expect(T.height(x, z)).toBeCloseTo(r.y, 1);
+            }
+          }
+        }
+      }
+    }
+    expect([84, 264, 122, 356, 12].map(runwayName)).toEqual(['08', '26', '12', '36', '01']);
   });
   it('נקודת פתיחה באוויר תמיד מעל הקרקע, גם 15 שניות קדימה', () => {
     for (const s of STARTS) {
