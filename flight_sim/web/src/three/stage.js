@@ -550,7 +550,7 @@ export class Stage {
     if (s.crashed && !this.ended) {
       this.ended = true;
       if (s.crashed !== 'water') this.fx.puffs.boom(s, Math.max(1, this.spec.span / 14), true);
-      this.on.end?.(s.crashed === 'ground' && s.why ? s.why : s.crashed);
+      this.on.end?.(s.crashed === 'ground' && s.why && s.vy > -20 ? s.why : s.crashed); // צלילה לקרקע היא לא ניסיון נחיתה
     }
     if (draw) this.draw(dt);
   }
