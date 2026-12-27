@@ -48,7 +48,7 @@ export default function Home({ set, change, crashed, onFly }) {
     <main className="home">
       <div className="home-art"><PlaneArt id={plane.id} /></div>
       <header className="home-head">
-        <h1 className="display text-[38px] lg:text-6xl">מעל הארץ</h1>
+        <h1 className="display">מעל הארץ</h1>
         <div role="radiogroup" aria-label="סוג הטיסה" className="home-mode">
           <button type="button" role="radio" aria-checked={!mission} onClick={() => change({ mission: null })}>טיסה חופשית</button>
           <button type="button" role="radio" aria-checked={Boolean(mission)} onClick={() => !mission && change({ mission: missionsFor(set.plane)[0].id })}>משימות</button>
@@ -56,8 +56,8 @@ export default function Home({ set, change, crashed, onFly }) {
       </header>
       {crashed && <p className="rounded-lg bg-deep/80 p-3 text-[15px]">בפעם הקודמת הטעינה נעצרה באמצע, אז הפעם נפתח בגרפיקה קלה יותר.</p>}
       <section className="home-plane" aria-label="המטוס">
-        <h2 className="display text-[44px] lg:text-[84px]">{plane.kind} {plane.name}</h2>
-        <p className="mt-1.5 mb-3 text-[15px] lg:mb-5 lg:text-lg">{plane.note}</p>
+        <h2 className="display">{plane.kind} {plane.name}</h2>
+        <p className="home-note">{plane.note}</p>
         <div role="radiogroup" aria-label="בחירת מטוס" className="home-planes">
           {PLANES.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={plane.id === p.id} aria-label={`${p.kind} ${p.name}`} onClick={() => pickPlane(p)}>

@@ -76,7 +76,10 @@
   .home-card[aria-checked="true"] { outline: 3px solid var(--color-sign); }
   .home-card[aria-checked="true"] span { padding-top: 6px; background: var(--color-sign); color: var(--color-sign-ink); }
   .home-stars { position: absolute; top: 5px; inset-inline-start: 6px; padding: 1px 6px; border-radius: 6px; font-size: 13px; background: rgb(9 58 102 / .85); color: var(--color-sign); }
-  .home-head h1 { white-space: nowrap; }
+  .home-head { flex-wrap: wrap; }
+  .home-head h1 { white-space: nowrap; font-size: 38px; }
+  .home-plane h2 { font-size: 44px; }
+  .home-note { margin: 6px 0 12px; font-size: 15px; }
   .home-foot { display: grid; gap: 12px; }
   .home-foot .go { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); }
   .home-text { min-height: 4.2em; font-size: 15px; line-height: 1.4; }
@@ -98,7 +101,10 @@
   @media (min-width: 900px) and (min-height: 560px) {
     .home { gap: 20px; padding: 26px max(40px, calc((100vw - 1500px) / 2)) 28px; }
     .home-art::after { background: linear-gradient(to top, rgb(9 58 102) 0, rgb(9 58 102 / .9) 27%, transparent 56%), linear-gradient(to left, rgb(9 74 128 / .8), rgb(9 74 128 / .5) 26%, transparent 52%); }
+    .home-head h1 { font-size: 60px; }
     .home-plane { width: 430px; padding-top: 0; }
+    .home-plane h2 { font-size: 84px; }
+    .home-note { margin-bottom: 20px; font-size: 18px; }
     .home-planes img { aspect-ratio: 16 / 10; }
     .home-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-inline: 0; padding-inline: 0; overflow: visible; }
     .home-card { height: 132px; }
@@ -112,7 +118,8 @@
     .home-art::after { background: linear-gradient(to top, rgb(9 58 102) 0, rgb(9 58 102 / .88) 40%, transparent 78%), linear-gradient(to left, rgb(9 74 128 / .8), transparent 56%); }
     .home-art img { transform: translateY(-13%); }
     .home-plane { width: min(400px, 48%); padding-top: 0; }
-    .home-plane p { display: none; }
+    .home-plane h2 { margin-bottom: 8px; }
+    .home-note { display: none; }
     .home-planes img { aspect-ratio: 16 / 8; margin-bottom: 2px; }
     .home-card { height: 74px; flex-basis: 128px; }
     .home-card span { font-size: 15px; padding: 14px 8px 5px; }
