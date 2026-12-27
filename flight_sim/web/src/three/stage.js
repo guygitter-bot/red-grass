@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { advance, angles, newState, startSpin } from '../lib/flight.js';
 import { runwayName } from '../lib/airport.js';
-import { canLandFromHere, finalSpot, helpLanding, lineUp, newLanding, pickRunway, stepLanding } from '../lib/landing.js';
+import { FULL, canLandFromHere, finalSpot, helpLanding, leftLanding, lineUp, newLanding, pickRunway, stepLanding } from '../lib/landing.js';
 import { clamp, lerp, smooth, toXZ } from '../lib/geo.js';
 import { AIRPORTS, CITIES, STARTS } from '../lib/places.js';
 import { MARKS } from '../lib/landmarks.js';
@@ -326,6 +326,10 @@ export class Stage {
       this.cross({ ...j, text: 'חוזרים לתחילת המסלול', sub: '' });
       return null;
     }
+    if (this.land?.auto) {
+      this.noLand();
+      return 'off';
+    }
     const keep = this.land && canLandFromHere(this.land.r, s) ? this.land.r : null;
     const r = m ? m.dest : keep || pickRunway(T.air, s, (x, z) => T.height(x, z));
     s.spin = null;
@@ -528,7 +532,8 @@ export class Stage {
       if (!ctl.gear && s.agl < 160 && s.speed < this.spec.vRot * 1.45 && s.vs < 0) ctl.gear = true;
     }
     if (!m?.hold) {
-      helpLanding(this.country.t.air, s, ctl, this.autoGear);
+      const low = s.agl < 150 && !m?.arena ? this.world.ground(s.x, s.z) : null;
+      helpLanding(this.country.t.air, s, ctl, this.autoGear, Boolean(low && !low.water && (low.flat || low.runway)));
       if (this.land) this.landing(ctl);
     }
     const pad = this.spec.span * 0.16;
@@ -538,7 +543,7 @@ export class Stage {
     if (s.onGround && !was && !s.crashed) {
       this.touchdown(vs);
       // נגענו עם גז נמוך: בלימה לבד. גז משחרר את הבלם
-      if (ctl.assist && ctl.throttle < 0.55) Object.assign(ctl, { throttle: 0, ab: false, brake: true });
+      if (ctl.assist && ctl.throttle < FULL) Object.assign(ctl, { throttle: 0, ab: false, brake: true });
     } else if (s.onGround && ctl.brake && this.held !== ctl.throttle && ctl.throttle > 0.3) ctl.brake = false;
     this.held = ctl.throttle;
     if (m) this.mission(m, dt);
@@ -550,6 +555,16 @@ export class Stage {
     if (draw) this.draw(dt);
   }
 
+  /** ביטול הנחיתה: חוזרים לטיסה רגילה */
+  noLand() {
+    const { s, ctl } = this;
+    this.land = null;
+    this.autoGear = true;
+    ctl.brake = false;
+    if (s.agl > 45 && !this.spec.fixed) ctl.gear = false;
+    if (ctl.throttle < 0.5) ctl.throttle = 0.62;
+  }
+
   /** נחיתה עם עזרה: נגיעה במקל לוקחת את ההגה מהטייס האוטומטי */
   landing(ctl) {
     const L = this.land;
@@ -558,6 +573,10 @@ export class Stage {
       L.auto = false;
       ctl.brake = false;
       this.on.land?.('manual');
+    }
+    if (leftLanding(L, s)) {
+      this.noLand();
+      return;
     }
     stepLanding(L, s, ctl);
     if (L.phase === 'stop') {

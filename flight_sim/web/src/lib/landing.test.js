@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { advance, angles, newState, spinRoom, startSpin } from './flight.js';
+import { advance, angles, fromAngles, newState, spinRoom, startSpin } from './flight.js';
 import { PLANES, planeById } from './planes.js';
 import { STARTS } from './places.js';
 import { toXZ } from './geo.js';
 import { decode, Terrain } from './terrain.js';
-import { pavedAt, PAVE } from './airport.js';
-import { canLandFromHere, clearance, comingIn, finalFrom, finalSpot, helpLanding, lineUp, newLanding, pickRunway, stepLanding, toGo } from './landing.js';
+import { pavedAt, PAVE, toWorld } from './airport.js';
+import { canLandFromHere, clearance, comingIn, finalFrom, finalSpot, helpLanding, leftLanding, lineUp, newLanding, pathY, pickRunway, stepLanding, toGo } from './landing.js';
 
 const dir = new URL('../../public/world/', import.meta.url);
 const load = (m) => decode(new Uint8Array(gunzipSync(readFileSync(new URL(`${m.id}.bin`, dir)))), m);
@@ -66,6 +66,20 @@ describe('גלגול שלם', () => {
       }
     });
   }
+  for (const p of PLANES) {
+    it(`${p.name}: גם בתנאי הגרוע שעוד מותר, הגלגול לא נוגע בקרקע`, () => {
+      for (const d of [1, -1]) for (const b of [0, 1, -1]) for (const vy of [0, -10]) for (const k of [1.61, 2.2]) {
+        const v = p.vRot * k;
+        const s = newState(p, { x: 0, y: spinRoom(p) + p.gear + 1, z: 0, hdg: 90 });
+        Object.assign(s, { q: fromAngles(Math.PI / 2, 0, (b * p.bank * Math.PI) / 180), vx: v, vy, vs: vy, speed: v, agl: spinRoom(p) + 1 });
+        const no = startSpin(s, d);
+        if (no) continue;
+        const c = ctl();
+        for (let i = 0; i < 60 * 9; i += 1) advance(s, c, 1 / 60, { ground: () => ({ h: 0, water: true }), hit: () => null });
+        expect(s.crashed, `${d} ${b} ${vy} ${k}`).toBe(null);
+      }
+    });
+  }
   it('לא מתחיל על הקרקע, נמוך מדי או לאט מדי', () => {
     const p = planeById('liner');
     const s = newState(p, { x: 0, y: 1500, z: 0, hdg: 0 });
@@ -117,20 +131,54 @@ describe('נחיתה', () => {
     });
     it(`${p.name}: שחקן שיורד לבד אל המסלול, גם מהר ובלי לגעת בגלגלים, לא מתרסק`, () => {
       const r = { x: 4000, z: 0, y: 0, dx: 1, dz: 0, hdg: 90, len: 3000, w: 45, air: { name: '' } };
-      for (const [k, vs] of [[1.5, -5], [2.2, -12], [1.8, -25]]) {
+      for (const [k, vs, thr, off] of [[1.5, -5, 0.3, 0], [2.2, -12, 0.3, 0], [1.8, -25, 0.3, 0], [2, -8, 0.62, 0], [2, -8, 0.62, 28], [1.8, -14, 0.8, -28]]) {
         const v = p.vRot * k;
-        const s = Object.assign(newState(p, { x: 2700 - (v * 320) / -vs, y: 320, z: 0, hdg: 90 }), { vx: v });
-        const c = ctl({ throttle: 0.3 });
+        const a = (off * Math.PI) / 180;
+        const far = (v * 320) / -vs;
+        const s = Object.assign(newState(p, { x: 2700 - far * Math.cos(a), y: 320, z: -far * Math.sin(a), hdg: 90 + off }), { vx: v * Math.cos(a), vz: v * Math.sin(a) });
+        const c = ctl({ throttle: thr });
         for (let i = 0; i < 60 * 150 && !s.crashed && !s.onGround; i += 1) {
-          helpLanding([r], s, c, true);
+          helpLanding([r], s, c, true, s.agl < 150);
           c.pitch = Math.max(-0.5, Math.min(0.5, (vs - s.vs) * 0.04));
           advance(s, c, 1 / 60, flat);
         }
-        expect(s.why, `${k} ${vs}`).toBe(null);
+        expect(s.why, `${k} ${vs} ${thr} ${off}`).toBe(null);
         expect(s.onGround, `${k} ${vs}`).toBe(true);
       }
     });
   }
+  for (const p of PLANES) {
+    it(`${p.name}: "ממשיכים מכאן" עובד גם מהקצה: מהר, עקום, הצידה, גבוה ונמוך`, () => {
+      const air = T.air.filter((q) => !q.air.region && q.len >= (p.short ? p.vRot * 20 : 2500));
+      const r = air.sort((a, b) => a.len - b.len)[0];
+      let n = 0;
+      for (const go of [finalFrom(p) * 0.56, finalFrom(p) * 0.8, 6000]) for (const k of [1.25, 1.4, 1.58]) for (const side of [-0.075, 0, 0.075]) for (const turn of [-0.38, 0, 0.38]) for (const up of [-0.9, 0, 0.9]) {
+        const [x, z] = toWorld(r, -r.len / 2 - go, side * go);
+        const y = pathY(r, go) + (up > 0 ? up * (10 + go * 0.01) : up * go * 0.02);
+        const h = (r.hdg * Math.PI) / 180 + turn;
+        const v = p.vRot * k;
+        const s = Object.assign(newState(p, { x, y, z, hdg: (h * 180) / Math.PI }), { vx: Math.sin(h) * v, vz: -Math.cos(h) * v, speed: v, throttle: 0.5 });
+        if (!canLandFromHere(r, s)) continue;
+        n += 1;
+        const L = newLanding(r);
+        const c = ctl({ gear: true });
+        fly(L, s, c, 20);
+        const id = `${r.air.id} ${go} ${k} ${side} ${turn} ${up}`;
+        expect(s.why, id).toBe(null);
+        expect(L.touch?.on, id).toBe(true);
+        expect(toGo(r, s).go, id).toBeGreaterThan(-r.len - 20);
+      }
+      expect(n).toBeGreaterThan(8);
+    });
+  }
+  it('מי שעוזב את הגישה יוצא ממצב נחיתה', () => {
+    const r = T.air.find((q) => q.air.id === 'llbg');
+    const s = put(r, planeById('liner'));
+    const L = { ...newLanding(r), auto: false };
+    expect(leftLanding(L, s)).toBe(false);
+    expect(leftLanding(L, { ...s, vs: 6, agl: 300 })).toBe(true);
+    expect(leftLanding({ ...L, auto: true }, { ...s, vs: 6, agl: 300 })).toBe(false);
+  });
   it('הטייס האוטומטי נוחת גם בטלטלות', () => {
     for (const id of ['liner', 'cargo', 'light']) {
       const p = planeById(id);
@@ -146,7 +194,7 @@ describe('נחיתה', () => {
     const r = T.air.find((q) => q.air.id === 'llbg');
     const s = put(r, planeById('fighter1'));
     expect(comingIn(T.air, s, 0.3)).toBeTruthy();
-    expect(comingIn(T.air, s, 0.8)).toBe(null);
+    expect(comingIn(T.air, s, 0.95)).toBe(null);
     expect(comingIn(T.air, { ...s, vs: 6 }, 0.3)).toBe(null);
   });
 });

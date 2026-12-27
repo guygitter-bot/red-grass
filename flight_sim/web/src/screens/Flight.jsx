@@ -262,6 +262,7 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
     } else if (a === 'land') {
       const r = s.goLand();
       if (r === 'auto') setToast(touch ? 'רוצים לנחות לבד? פשוט לגעת במקל' : 'רוצים לנחות לבד? פשוט להזיז את ההגה');
+      else if (r === 'off') setToast('הנחיתה בוטלה, ממשיכים לטוס');
       else if (r === 'ready') setToast(touch ? 'גז עד הסוף, ובמהירות הנכונה למשוך את המקל' : 'Shift לגז, ואז חץ למעלה');
     } else if (a === 'fx') setSheet((v) => !v);
     else if (a === 'before') setFx(EFFECTS.every((e) => fx[e.id]) ? NONE : ALL);

@@ -4,6 +4,7 @@ import { clamp } from './geo.js';
 import { toLocal, toWorld } from './airport.js';
 
 const D2R = Math.PI / 180;
+export const FULL = 0.9; // מעל זה השחקן לא בא לנחות
 export const SLOPE = 3 * D2R; // שיפוע הגישה
 const ways = (r) => [r, { ...r, dx: -r.dx, dz: -r.dz, hdg: (r.hdg + 180) % 360, plan: undefined }];
 /** נקודת הנגיעה: קצת אחרי תחילת המסלול */
@@ -46,7 +47,9 @@ export function pickRunway(air, s, height) {
 export function canLandFromHere(r, s) {
   const { go, side } = toGo(r, s);
   const off = s.y - pathY(r, go);
-  return go > 1200 && go < 9000 && Math.abs(side) < go * 0.12 && Math.abs(turnTo(s, r.hdg * D2R)) < 0.7 && off < 40 + go * 0.03 && off > -go * 0.03 && s.speed < s.plane.vRot * 2.6;
+  const turn = turnTo(s, r.hdg * D2R);
+  const drift = side - Math.sin(turn) * s.speed * 5; // איפה נהיה עד שנספיק להתיישר
+  return go > finalFrom(s.plane) * 0.55 && go < 9000 && Math.abs(side) < go * 0.08 && Math.abs(drift) < go * 0.08 && Math.abs(turn) < 0.4 && off < 10 + go * 0.01 && off > -go * 0.02 && s.speed < s.plane.vRot * 1.6;
 }
 /** תחילת הגישה: מול המסלול, במהירות ובגובה הנכונים */
 export function finalSpot(r, plane) {
@@ -91,7 +94,8 @@ export function stepLanding(L, s, c) {
   const jet = s.plane.nmax > 5;
   const above = s.y - s.plane.gear - r.y;
   const flare = above < (jet ? 14 : 10) && go < 400;
-  const bank = clamp(turnTo(s, r.hdg * D2R - clamp(side / 420, -0.55, 0.55)) * 2.2, -0.45, 0.45); // רדיאנים
+  // מתיישר עם המסלול תוך 6 שניות בערך, ועם הכיוון תוך 2
+  const bank = clamp(turnTo(s, r.hdg * D2R - clamp(side / (s.speed * 6), -0.55, 0.55)) * s.speed * 0.05, -0.55, 0.55);
   c.roll = clamp(bank / (s.plane.bank * D2R), -1, 1);
   c.yaw = 0;
   const vs = flare ? -0.9 - above * 0.14 : clamp(-s.speed * Math.tan(SLOPE) - off * 0.14, -11, 3);
@@ -103,23 +107,31 @@ export function stepLanding(L, s, c) {
   c.gear = true;
 }
 
-/** מי שמתקרב למסלול לבד: האם הוא באמת בא לנחות (ישר מול המסלול, יורד, גז לא גבוה) */
+/** שחקן שלקח את ההגה ועזב את הגישה: מטפס, פנה הצידה או עבר את המסלול */
+export function leftLanding(L, s) {
+  if (L.auto || s.onGround) return false;
+  return toGo(L.r, s).go < -L.r.len - 800 || (s.vs > 4 && s.agl > 140) || Math.abs(turnTo(s, L.r.hdg * D2R)) > 1.4;
+}
+
+/** מי שמתקרב למסלול לבד: האם הוא באמת בא לנחות (נמוך, יורד, בערך מול המסלול). גז מלא = רק עובר */
 export function comingIn(air, s, throttle) {
-  if (s.onGround || throttle > 0.55 || s.vs > 0.5 || s.agl > 700) return null;
+  if (s.onGround || throttle > FULL || s.vs > 0.5 || s.agl > 700) return null;
   for (const r of air) {
     if (Math.abs(r.x - s.x) > 9000 || Math.abs(r.z - s.z) > 9000) continue;
     for (const w of ways(r)) {
       const { go, side } = toGo(w, s);
-      if (go < 6000 && go > 300 - r.len && Math.abs(side) < 60 + Math.max(0, go) * 0.14 && Math.abs(turnTo(s, w.hdg * D2R)) < 0.35 && s.agl < 90 + Math.max(0, go) * 0.12) return w;
+      if (go < 6000 && go > 300 - r.len && Math.abs(side) < 60 + Math.max(0, go) * 0.14 && Math.abs(turnTo(s, w.hdg * D2R)) < 0.65 && s.agl < 90 + Math.max(0, go) * 0.12) return w;
     }
   }
   return null;
 }
 /** העזרה עצמה: גלגלים ומעצורי אוויר בזמן */
-export function helpLanding(air, s, c, autoGear) {
+export function helpLanding(air, s, c, autoGear, field = false) {
   const r = c.assist && !s.spin ? comingIn(air, s, c.throttle) : null;
   c.slow = Boolean(r) && s.speed > s.plane.vRot * 1.45;
-  if (r && autoGear) c.gear = true;
+  // גם בשדה ישר בלי מסלול: אם עוד רגע נוגעים, הגלגלים יוצאים
+  const soon = c.assist && !s.spin && field && !s.onGround && c.throttle < FULL && s.vs < -1 && s.agl < -s.vs * 6 && s.speed < s.plane.vRot * 2.6;
+  if ((r || soon) && autoGear) c.gear = true;
   return r;
 }
 

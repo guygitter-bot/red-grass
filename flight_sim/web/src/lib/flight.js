@@ -168,7 +168,7 @@ function step(s, c, dt, world) {
     if (c.assist && pitch < -0.85 && c.pitch < 0) n = Math.max(n, hold + (-0.85 - pitch) * 4);
     // ריכוך לפני נגיעה: מעל מסלול או שטח ישר, עם גלגלים בחוץ, הירידה נבלמת לבד ככל שמתקרבים
     const above = s.y - p.gear - gr.h;
-    const cushion = c.assist && !s.spin && s.gear > 0.5 && above < 90 && !gr.water && (gr.runway || gr.flat);
+    const cushion = c.assist && !s.spin && (s.gear > 0.5 || c.gear) && above < 90 && !gr.water && (gr.runway || gr.flat);
     if (cushion) {
       const sink = -(1.1 + 0.2 * Math.max(0, above));
       if (s.vy < sink) n = Math.max(n, hold + (sink - s.vy) * 0.35);
