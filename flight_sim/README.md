@@ -41,6 +41,6 @@
 
 ## קרדיט ודיוק
 - גבהים: Terrain Tiles ב-AWS Open Data (Mapzen / Tilezen), מנתוני SRTM של NASA, ‏GMTED2010 של USGS ו-ETOPO1 של NOAA.
-- צילומי החומרים (בטון, טיח, אספלט, אדמה, רעפים, עלים): Poly Haven ו-ambientCG, רישיון CC0.
+- צילומי החומרים (בטון, טיח, אספלט, אדמה, רעפים, עלים): Poly Haven ו-ambientCG, רישיון CC0. לאפייה מחדש: קובצי ה-1k מהמאגרים `hanshuo123i/polyhaven-textures-1k` ו-`nyuuzyou/ambientcg` ב-Hugging Face, ששמותיהם כתובים בקוד האפייה.
 - הערים, הרחובות, הכבישים וציוני הדרך **מקורבים** ונבנו בקוד. לא מפה, ולא לניווט.
 - המטוסים כלליים, עם שמות וצביעה שלנו, ולא דגם של יצרן.

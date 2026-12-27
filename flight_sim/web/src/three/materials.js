@@ -27,10 +27,12 @@ vec3 det(float l, vec2 p){ return pow(texture(uDet, vec3(p, l)).rgb, vec3(2.2))*
 // LITE = טלפון / טאבלט: פחות דגימות לכל נקודה
 #ifdef LITE
 #define SH 2
+#define NEARD 110.0, 260.0
 #define SHD(i) (float(i)*float(i)*0.22+0.08)
 #define FARD 450.0
 #else
 #define SH 4
+#define NEARD 160.0, 420.0
 #define SHD(i) (float(i)*float(i)*0.055+0.05)
 #define FARD 900.0
 #endif
@@ -57,12 +59,17 @@ export function groundMaterial(U) {
         float du = min(q.x-a, BLOCK.x-b-q.x), dv = min(q.y-c, BLOCK.y-d-q.y);
         float inside = min(du,dv);
         float aa = max(px*0.7, 0.12);
-        vec3 asphalt = vec3(0.070,0.070,0.070)*det2(0.0,w,16.0)*(0.8+0.4*n.r);
-        vec3 pave = vec3(0.235,0.225,0.205)*det2(1.0,w,8.0)*(0.75+0.45*n.r);
         float kind = ihash(id, 3);
         // כל מגרש אחר: גינה, חצר מרוצפת, חניה או אדמה
         vec2 lot = floor(vec2((q.x-a)/(BLOCK.x-a-b)*4.0, (q.y-c)/(BLOCK.y-c-d)*2.0)); float lk = h12(lot+vec2(id)*7.31);
-        vec3 grass = vec3(0.070,0.092,0.034)*det2(3.0,w,16.0), dirt = vec3(0.185,0.155,0.115)*det2(2.0,w,16.0), slab = vec3(0.20,0.19,0.17)*det2(1.0,w,8.0);
+        #ifdef LITE
+        // דגימה אחת: רק החומר שבאמת נמצא בנקודה הזאת
+        vec3 tA = det(inside<0.0?0.0 : inside<2.6?1.0 : lk<0.34?1.0 : lk<0.52?0.0 : lk<0.80?3.0 : 2.0, w/16.0), tP = tA, tG = tA, tD = tA, tS = tA;
+        #else
+        vec3 tA = det2(0.0,w,16.0), tP = det2(1.0,w,8.0), tG = det2(3.0,w,16.0), tD = det2(2.0,w,16.0), tS = tP;
+        #endif
+        vec3 asphalt = vec3(0.070,0.070,0.070)*tA*(0.8+0.4*n.r), pave = vec3(0.235,0.225,0.205)*tP*(0.75+0.45*n.r);
+        vec3 grass = vec3(0.070,0.092,0.034)*tG, dirt = vec3(0.185,0.155,0.115)*tD, slab = vec3(0.20,0.19,0.17)*tS;
         vec3 yard = lk<0.34 ? slab : lk<0.52 ? asphalt*1.25 : lk<0.80 ? mix(dirt,grass,smoothstep(0.35,0.6,n.g)) : dirt;
         yard = mix(yard, grass, smoothstep(0.62,0.74,n.a)*0.9);
         if(kind<0.07) yard = mix(vec3(0.075,0.115,0.030)*det2(11.0,w,8.0), grass, smoothstep(0.3,0.8,n.g));
@@ -259,7 +266,7 @@ export function buildingMaterial(U) {
         if(fl==0.0 && !home && st!=5.0 && st!=3.0){ ly = 8.0; cu.y = fract(y/FL)*0.98 + ((st==1.0||st==4.0||fract(sd*13.0)<0.3) ? floor(fract(sd*29.0)*3.0) : 3.0+floor(fract(sd*29.0)*5.0)); }
         vec2 uv = cu/8.0; vec2 m2u = vec2(n/W, 1.0/FL)/8.0;
         vec3 Tw = normalize(cross(vec3(0.0,1.0,0.0), Nw)), Vw = normalize(uEye-vW);
-        float D = length(uEye-vW); float close = 1.0-smoothstep(160.0,420.0,D);
+        float D = length(uEye-vW); float close = 1.0-smoothstep(NEARD,D);
         float ln = dot(uSunDir,Nw);
         #ifndef LITE
         if(close>0.0){
@@ -270,23 +277,23 @@ export function buildingMaterial(U) {
         #endif
         vec4 fc = textureGrad(uFacC, vec3(uv,ly), dx, dy), fh = textureGrad(uFacH, vec3(uv,ly), dx, dy);
         c = pow(fc.rgb, vec3(2.2)); float G = fh.g;
-        if(ln>0.02 && D<FARD){
+        if(ln>0.02 && D<FARD && fh.g<0.98){
           // צל אמיתי של מרפסות ואדני חלונות על הקיר, לפי כיוון השמש
           vec2 lt = vec2(dot(uSunDir,Tw), uSunDir.y)/max(ln,0.22); float H0 = fh.r*2.0-0.5, sh = 0.0;
           for(int i=1;i<=SH;i++){ float d = SHD(i); sh = max(sh, smoothstep(0.0,0.12, facH(uv+lt*d*m2u,ly,dx,dy)-H0-d)); }
           c *= 1.0-0.62*sh*(1.0-smoothstep(FARD*0.55,FARD,D));
         }
         bool plain = y<0.0 || (top<(cap?0.25:0.95) && st!=1.0 && st!=5.0);
-        vec3 wall = (st==2.0?vec3(0.50,0.42,0.31):st==3.0?vec3(0.38):vec3(0.50,0.485,0.45))*det(7.0, vec2(h,vL.y)/8.0+sd);
-        if(plain){ c = wall*0.95; G = 0.0; fh.b = 0.1; if(top<0.95) c *= 0.8+0.25*step(top,0.2); }
+        
+        if(plain){ vec3 wall = (st==2.0?vec3(0.50,0.42,0.31):st==3.0?vec3(0.38):vec3(0.50,0.485,0.45))*det(7.0, vec2(h,vL.y)/8.0+sd); c = wall*0.95; G = 0.0; fh.b = 0.1; if(top<0.95) c *= 0.8+0.25*step(top,0.2); }
         c *= mix(st==1.0&&ly==5.0?vec3(1.0):st==5.0?vec3(1.06):tint, vec3(1.0), G);
-        c *= mix(vec3(1.0), det(7.0, vec2(h,vL.y)/5.0+sd*3.0), 0.6*(1.0-G)*close);
+        if(close>0.0) c *= mix(vec3(1.0), det(7.0, vec2(h,vL.y)/5.0+sd*3.0), 0.6*(1.0-G)*close);
         c *= mix(0.78+0.36*big, 1.0, G); c *= 0.60+0.40*smoothstep(-1.0,11.0,cap?12.0:y);
         float cell = floor(cu.x*(ly==5.0?2.0:1.0)), room = h12(vec2(cell,fl)+sd*57.0);
         gR = 1.0-fh.b*0.93; gM = 0.0;
-        if(ly==5.0){ // גוון הזכוכית: אפור־כחול, ירקרק, נייטרלי או ברונזה, והקיר מחזיר את השמיים
-          float gl = dot(c,vec3(0.3,0.5,0.2)); vec3 gt = sd<0.35?vec3(0.90,1.0,1.09):sd<0.6?vec3(0.93,1.0,0.99):sd<0.8?vec3(1.0,1.0,1.02):vec3(1.10,1.0,0.88);
-          c = mix(c, mix(vec3(gl),c,0.35)*gt*(1.9+0.5*fract(sd*19.0)), G); gM = 0.78*G; }
+        if(ly==5.0){ // גוון הזכוכית: כחול, ירקרק, אפור־כחול או נייטרלי, והקיר מחזיר את השמיים
+          float gl = dot(c,vec3(0.3,0.5,0.2)); vec3 gt = sd<0.35?vec3(0.80,1.0,1.18):sd<0.6?vec3(0.84,1.0,1.06):sd<0.85?vec3(0.90,1.0,1.12):vec3(1.02,1.0,0.98);
+          c = mix(c, mix(vec3(gl),c,0.35)*gt*(2.1+0.5*fract(sd*19.0)), G); gM = 0.78*G; }
         else { c *= 1.0+(ly==6.0?1.6:0.7)*G; gM = (ly==6.0?0.62:0.34)*G; }
         float flat_ = 1.0-smoothstep(500.0,1500.0,D);
         gTilt = (Tw*(h12(vec2(cell,fl)+sd)-0.5)+vec3(0.0,h12(vec2(fl,cell)+3.0+sd)-0.5,0.0))*0.022*G*flat_;

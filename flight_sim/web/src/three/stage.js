@@ -482,7 +482,7 @@ export class Stage {
     const li = V().setFromColor(this.sun.color).multiplyScalar(this.t.night ? 0.03 : 0.75).addScalar(this.t.night ? 0.008 : 0.22);
     this.fx.update(s, obj, world, O, this.time, li, this.t.night);
     this.fx.group.visible = !inside;
-    post.render(cam, world, dt, { blur: this.fxOn.motion ? 0.35 + 0.65 * fast : 0, atm: this.fxOn.atm, clouds: this.fxOn.clouds, exp: this.t.exp * (this.t.night ? 2.3 : 1), cut: this.t.night ? 0.35 : 2.6 }, this.fx.scene);
+    post.render(cam, world, dt, { pbr: this.fxOn.pbr, blur: this.fxOn.motion ? 0.35 + 0.65 * fast : 0, atm: this.fxOn.atm, clouds: this.fxOn.clouds, exp: this.t.exp * (this.t.night ? 2.3 : 1), cut: this.t.night ? 0.35 : 2.6 }, this.fx.scene);
     if (inside) this.drawCockpit(s, dt);
     this.project(cam, O, world);
     this.on.hud?.(this);

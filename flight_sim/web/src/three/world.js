@@ -343,6 +343,8 @@ export class World {
     g.setIndex(this.index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(size * 0.71, (hi - lo) / 2 + drop));
     const mesh = new THREE.Mesh(g, this.mat.ground);
+    // אחרי הבניינים: כך לא מחשבים קרקע שמוסתרת מאחוריהם
+    mesh.renderOrder = 1;
     mesh.receiveShadow = this.tier.shadow > 0;
     mesh.userData = { x: x0, z: z0, size, wet: hi < 0.5 };
     mesh.visible = false;
