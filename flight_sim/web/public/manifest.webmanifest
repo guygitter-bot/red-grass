@@ -1,0 +1,13 @@
+{
+  "name": "מעל הארץ – סימולטור טיסה",
+  "short_name": "מעל הארץ",
+  "description": "סימולטור טיסה מעל ערי ישראל",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0b1620",
+  "theme_color": "#0b1620",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

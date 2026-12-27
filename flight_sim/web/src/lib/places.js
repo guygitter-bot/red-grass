@@ -75,6 +75,7 @@ export const AIRPORTS = [
 
 // נקודות פתיחה: איפה ולאן מסתכלים בהזנקה מהאוויר, ומאיזה שדה ממריאים
 export const STARTS = [
+  { id: 'azrieli', name: 'מגדלי עזריאלי', note: 'לעבור בטיסה בין המגדלים', lat: 32.07457, lon: 34.75773, hdg: 90, alt: 210, port: 'llbg', portBig: 'llbg' },
   { id: 'telaviv', name: 'תל אביב', note: 'המגדלים, איילון והחוף', lat: 32.045, lon: 34.722, hdg: 58, alt: 420, port: 'llbg', portBig: 'llbg' },
   { id: 'haifa', name: 'חיפה', note: 'הכרמל, המפרץ והגנים', lat: 32.872, lon: 34.985, hdg: 170, alt: 560, port: 'llha', portBig: 'llbg' },
   { id: 'jerusalem', name: 'ירושלים', note: 'העיר העתיקה בין ההרים', lat: 31.735, lon: 35.262, hdg: 328, alt: 1180, port: 'llbg', portBig: 'llbg' },

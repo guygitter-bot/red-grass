@@ -109,7 +109,7 @@ export function groundMaterial(U) {
       base = mix(green, des, smoothstep(0.25,0.75,arid+(n2.r-0.5)*0.4));
       base = mix(base, vec3(0.33,0.31,0.27)*(0.7+0.5*n3.b), smoothstep(0.10,0.24,slope)*(1.0-arid)*0.75);
       base = mix(base, vec3(0.095,0.145,0.045)*(0.65+0.7*n3.b), park);
-      gBump = (n4.b*0.5+n3.b*0.8)*(1.0-smoothstep(1.0,12.0,px));
+      gBump = (n4.b*0.5+n3.b*0.8)*(1.0-smoothstep(0.35,4.0,px))*(1.0-park*0.7);
       float ro = 0.95, lamp = 0.0;
       if(urb>0.12){
         vec3 t = town(w, px, vec4(n2.r,n3.g,n4.b,n3.a), base, ro, lamp);
@@ -147,7 +147,7 @@ export function groundMaterial(U) {
                + (texture2D(uWave, p/128.0+vec2(t*0.021,t*0.013)).rg-0.5)*0.75*(1.0-smoothstep(300.0,2600.0,D))
                + (texture2D(uWave, p.yx/39.0+vec2(t*0.05,-t*0.035)).rg-0.5).yx*0.6*(1.0-smoothstep(40.0,500.0,D));
         float calm = mix(0.45,1.0,smoothstep(0.0,-260.0,vShore))*(0.75+0.5*n1.r);
-        g *= 0.62*calm;
+        g *= 0.48*calm;
         float graz = clamp(V.y,0.0,1.0);
         vec3 N = normalize(vec3(-g.x, 1.0, -g.y)*vec3(1.0,1.0,1.0));
         vec3 Nf = normalize(mix(vec3(0.0,1.0,0.0), N, 0.35+0.65*smoothstep(0.0,0.25,graz)));
@@ -191,7 +191,7 @@ export function buildingMaterial(U) {
       float st = floor(vInfo.x+0.5), sd = vInfo.y; gR = 0.9; gM = 0.0; gE = vec3(0.0); gN = vec2(0.0);
       vec3 on = normalize(vOn); vec3 c;
       float big = texture2D(uNoise, vW.xz/230.0+vW.y/190.0).r, fine = texture2D(uNoise, (vW.xz+vW.yy)/17.0).b;
-      vec3 wall = sd<0.30?vec3(0.70,0.665,0.60):sd<0.55?vec3(0.62,0.565,0.475):sd<0.75?vec3(0.74,0.73,0.70):sd<0.88?vec3(0.55,0.50,0.43):vec3(0.60,0.50,0.40);
+      vec3 wall = sd<0.30?vec3(0.62,0.58,0.51):sd<0.52?vec3(0.55,0.485,0.39):sd<0.70?vec3(0.68,0.665,0.63):sd<0.84?vec3(0.44,0.39,0.33):sd<0.94?vec3(0.52,0.405,0.31):vec3(0.36,0.37,0.38);
       if(st==2.0) wall = mix(vec3(0.70,0.605,0.455), vec3(0.60,0.50,0.36), sd)*(0.88+0.2*fine);
       if(st==5.0) wall = vec3(0.70,0.70,0.68);
       if(on.y>0.5){
@@ -285,7 +285,7 @@ export function treeMaterial(U) {
     vHead: 'varying vec3 vP; varying float vS;',
     vBody: 'vP = position; vS = fract(instanceMatrix[3].x*0.137+instanceMatrix[3].z*0.071);',
     fHead: `varying vec3 vP; varying float vS; ${COMMON}`,
-    color: `float n = texture2D(uNoise, vP.xz*0.21+vP.yy*0.13+vS).b; vec3 leaf = mix(vec3(0.045,0.075,0.022), vec3(0.105,0.125,0.045), vS)*(0.55+0.95*n)*(0.45+0.17*vP.y);
+    color: `float n = texture2D(uNoise, vP.xz*0.21+vP.yy*0.13+vS).b; vec3 leaf = mix(vec3(0.030,0.050,0.018), vec3(0.075,0.088,0.036), vS)*(0.55+0.95*n)*(0.35+0.15*vP.y);
       diffuseColor.rgb = vColor.g>0.5 ? mix(vec3(0.35,0.62,0.26), leaf, uPbr) : vec3(0.12,0.085,0.055);`,
   });
 }

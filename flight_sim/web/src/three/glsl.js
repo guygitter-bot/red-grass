@@ -61,11 +61,13 @@ float cover(vec2 w){
 float cloudD(vec3 p, bool fine){
   float h = (p.y-uCloud.x)/(uCloud.y-uCloud.x);
   if(h<=0.0||h>=1.0) return 0.0;
-  float c = cover(p.xz);
+  vec3 q = p + vec3(uCloud.w*9.0, 0.0, uCloud.w*4.0);
+  // עיוות לפי גובה: בלעדיו הענן נראה כמו עמוד ישר
+  vec4 wob = texture(uN3, q/vec3(2048.0,1300.0,2048.0)+0.37);
+  float c = cover(p.xz + (vec2(wob.r, wob.g)-0.5)*1100.0*smoothstep(0.0,0.35,h)) * (1.0-0.28*h);
   if(c<=0.01) return 0.0;
   float prof = smoothstep(0.0,0.10,h)*(1.0-smoothstep(0.22+0.55*c, 0.45+0.55*c, h));
-  vec3 q = p + vec3(uCloud.w*9.0, 0.0, uCloud.w*4.0);
-  float s = texture(uN3, q/vec3(4096.0,3000.0,4096.0)).r;
+  float s = texture(uN3, q/vec3(4096.0,1900.0,4096.0)).r;
   float d = c*prof - (1.0-s)*0.72;
   if(d<=0.0) return 0.0;
   if(fine){

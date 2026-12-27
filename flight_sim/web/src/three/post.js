@@ -20,7 +20,7 @@ void main(){
   vec3 rd = normalize(uRot*v);
   gl_FragColor = vec4(0.0,0.0,0.0,1.0);
   if(uCloud.z<0.05) return;
-  if(dist<uNear) return;
+  if(dist<uNear) dist = 1e9; // מאחורי המטוס ממשיכים לצייר ענן, אחרת נשאר שובל ריק כשהוא זז
   float t0, t1;
   float a = (uCloud.x-uCamY)/rd.y, b = (uCloud.y-uCamY)/rd.y;
   if(uCamY>uCloud.x && uCamY<uCloud.y){ t0 = 0.0; t1 = max(a,b); }
@@ -31,6 +31,7 @@ void main(){
   float mu = dot(rd,uSun);
   float ph = mix(hg(mu,0.62), hg(mu,-0.18), 0.42)*4.0*PI_;
   vec3 amb = texture2D(uSky, vec2(vUv.x, 0.85)).rgb*uAmb*3.2 + texture2D(uSky, skyUv(vec3(rd.x,0.12,rd.z))).rgb*0.55*uAmb;
+  amb = mix(amb, vec3(dot(amb,vec3(0.3,0.5,0.2)))*1.15, 0.55);
   float T = 1.0; vec3 C = vec3(0.0); float hit = 0.0, wsum = 0.0;
   float span = t1-t0;
   // צעדים קצרים קרוב וארוכים רחוק
@@ -122,7 +123,7 @@ void main(){ vec3 c = texture2D(uTex,vUv).rgb*0.2; float w = 0.2;
 
 const FINAL = /* glsl */ `
 precision highp float; varying vec2 vUv;
-uniform sampler2D uTex, uB1, uB2; uniform mat4 uPrevVP; uniform vec3 uMove; uniform float uShutter, uNear, uExp, uBloom, uTick, uAspect, uSpeed; uniform vec3 uSunScr;
+uniform sampler2D uTex, uB1, uB2; uniform mat4 uPrevVP; uniform vec3 uMove; uniform float uShutter, uNear, uExp, uBloom, uTick, uAspect, uSpeed; uniform vec3 uSunScr, uTint;
 ${HASH}${RAY}
 vec3 aces(vec3 x){
   x = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777)*x;
@@ -153,13 +154,13 @@ void main(){
   vec3 b = texture2D(uB1,vUv).rgb*0.6+texture2D(uB2,vUv).rgb*0.9;
   c += b*uBloom;
   if(uSunScr.z>0.0){ vec2 d = (vUv-uSunScr.xy)*vec2(uAspect,1.0); c += vec3(1.0,0.86,0.62)*uSunScr.z*(0.16*exp(-dot(d,d)*7.0)+0.10*exp(-abs(d.y)*70.0-abs(d.x)*2.5)); }
-  c *= uExp;
+  c *= uExp*uTint;
   c = aces(c*1.35);
   // צבע: מעט ניגוד, צללים קרירים ואורות חמים
   float l = dot(c,vec3(0.2126,0.7152,0.0722));
   c = mix(vec3(l), c, 1.10);
   c += (vec3(0.012,0.002,-0.014)*(l-0.45));
-  vec2 e = (vUv-0.5)*vec2(min(uAspect,1.6),1.0); c *= 1.0-(0.30+0.25*uSpeed)*smoothstep(0.32,1.05,length(e));
+  vec2 e = (vUv-0.5)*vec2(min(uAspect,1.6),1.0); c *= 1.0-(0.17+0.25*uSpeed)*smoothstep(0.32,1.05,length(e));
   c = pow(clamp(c,0.0,1.0), vec3(1.0/2.2));
   c += (h12(gl_FragCoord.xy+uTick*7.0)-0.5)*0.014;
   gl_FragColor = vec4(c,1.0);
@@ -180,7 +181,7 @@ export class Post {
       uDepth: v(null), uInvProj: v(new THREE.Matrix4()), uRot: v(new THREE.Matrix3()), uCamY: v(0), uHaze: sky.u.uHaze, uSky: v(sky.rt.texture), uSun: sky.u.uSun, uSunCol: v(new THREE.Vector3()),
       uN3: v(n3), uCloud: v(new THREE.Vector4(1150, 2500, 0.5, 0)), uCamMod: v(new THREE.Vector2()), uTick: v(0), uNear: v(0), uPrevVP: v(new THREE.Matrix4()), uMove: v(new THREE.Vector3()), uNight: sky.u.uNight,
       uHist: v(null), uKeep: v(0.86), uAmb: v(1), uScene: v(null), uClouds: v(null), uIn: v(0), uAtm: v(1), uCloudOn: v(1), uShade: v(0.5), uFogCol: v(new THREE.Vector3(1, 1, 1)),
-      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uPx: v(new THREE.Vector2()), uCut: v(2.2), uDir: v(new THREE.Vector2()),
+      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uCut: v(2.2), uDir: v(new THREE.Vector2()),
     };
     const mat = (fs, defines) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, fragmentShader: fs, ...(defines ? { defines } : {}), depthTest: false, depthWrite: false });
     this.m = {

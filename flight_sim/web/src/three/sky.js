@@ -5,7 +5,7 @@ import { AIR, FULL, SKYUV } from './glsl.js';
 export const TIMES = [
   { id: 'morning', name: 'בוקר', el: 24, az: 112, haze: 0.6, exp: 0.95 },
   { id: 'noon', name: 'צהריים', el: 47, az: 232, haze: 0.5, exp: 0.82 },
-  { id: 'sunset', name: 'שקיעה', el: 5.5, az: 283, haze: 0.75, exp: 1.25 },
+  { id: 'sunset', name: 'שקיעה', el: 5.5, az: 283, haze: 0.75, exp: 1.25, tint: [1.16, 0.93, 0.98] },
   { id: 'night', name: 'לילה', el: 34, az: 215, haze: 0.6, exp: 1, night: true },
 ];
 

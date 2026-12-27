@@ -348,10 +348,10 @@ export function dial(x, cx, cy, r, kind, s) {
 /** תצוגה עילית של מטוס קרב. px = פיקסלים לכל רדיאן, כדי שהקווים יתאימו לעולם בחוץ */
 export function hud(x, w, h, s, px) {
   x.clearRect(0, 0, w, h);
-  const c = '#5dff9a';
+  const c = '#12e05f';
   x.strokeStyle = x.fillStyle = c;
-  x.lineWidth = 3;
-  x.font = '600 22px ui-monospace, monospace';
+  x.lineWidth = 5;
+  x.font = '700 31px ui-monospace, monospace';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.save();
@@ -373,8 +373,8 @@ export function hud(x, w, h, s, px) {
     x.lineTo(l, y);
     x.stroke();
     if (a) {
-      x.fillText(Math.abs(a), -l - 20, y);
-      x.fillText(Math.abs(a), l + 20, y);
+      x.fillText(Math.abs(a), -l - 28, y);
+      x.fillText(Math.abs(a), l + 28, y);
     }
   }
   x.setLineDash([]);
@@ -393,14 +393,14 @@ export function hud(x, w, h, s, px) {
   x.stroke();
   x.restore();
   const box = (X, t) => {
-    x.strokeRect(X - 52, h / 2 - 18, 104, 36);
+    x.strokeRect(X - 66, h / 2 - 24, 132, 48);
     x.fillText(t, X, h / 2 + 1);
   };
-  box(74, fmt(s.kmh));
+  box(72, fmt(s.kmh));
   box(w - 74, fmt(s.alt));
-  x.font = '600 18px ui-monospace, monospace';
-  x.fillText(`M ${(s.kmh / 1224).toFixed(2)}`, 74, h / 2 + 42);
-  x.fillText(`G ${s.g.toFixed(1)}`, 74, h / 2 + 66);
-  x.fillText(`R ${fmt(Math.max(0, s.agl))}`, w - 74, h / 2 + 42);
+  x.font = '700 27px ui-monospace, monospace';
+  x.fillText(`M ${(s.kmh / 1224).toFixed(2)}`, 74, h / 2 + 50);
+  x.fillText(`G ${s.g.toFixed(1)}`, 74, h / 2 + 82);
+  x.fillText(`R ${fmt(Math.max(0, s.agl))}`, w - 74, h / 2 + 50);
   heading(x, w / 2, 32, w * 0.52, s.hdg, c);
 }

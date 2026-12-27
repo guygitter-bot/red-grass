@@ -315,7 +315,7 @@ export class Country {
           }
         }
         // עצי רחוב
-        const nt = house ? 5 : 4;
+        const nt = house ? 7 : type === 1 ? 5 : 9;
         for (let k = 0; k < nt; k += 1) {
           const [x, z] = fromStreet(m, lerp(u0, u1, r()), r() < 0.5 ? v0 - 1.5 : v1 + 1.5);
           if (T.shore(x, z) > 45 && this.roadDist(x, z) > 6 && this.runwayDist(x, z) > 200) trees.push([x, T.height(x, z), z, 0.55 + r() * 0.45, r()]);

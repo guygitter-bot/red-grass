@@ -251,6 +251,7 @@ export class Stage {
     this.scene.environmentIntensity = 0.95 * e;
     this.pScene.environmentIntensity = 1.05 * e;
     this.post.u.uCloud.value.set(w.base, w.top, w.cover, 0);
+    this.post.u.uTint.value.set(...(t.tint || [1, 1, 1]));
     this.post.u.uShade.value = t.night ? 0.25 : 0.55;
     this.U.uSunDir.value.copy(this.sky.u.uSun.value);
     this.light(this.s?.y ?? 400);
@@ -330,10 +331,13 @@ export class Stage {
     };
     const wx = x + c.w * 9;
     const wz = z + c.w * 4;
-    const cc = s((wx * 3) / 65536, (wz * 3) / 65536, 0.31, 0) * 0.62 + s((wz * 8) / 65536, (wx * 8) / 65536, 0.77, 0) * 0.38;
-    const cov = smooth(1 - c.z, 1.2 - c.z, cc);
+    const w = (ch) => (s(wx / 2048 + 0.37, y / 1300 + 0.37, wz / 2048 + 0.37, ch) - 0.5) * 1100 * smooth(0, 0.35, h);
+    const cx = wx + w(0);
+    const cz = wz + w(1);
+    const cc = s((cx * 3) / 65536, (cz * 3) / 65536, 0.31, 0) * 0.62 + s((cz * 8) / 65536, (cx * 8) / 65536, 0.77, 0) * 0.38;
+    const cov = smooth(1 - c.z, 1.2 - c.z, cc) * (1 - 0.28 * h);
     const prof = smooth(0, 0.1, h) * (1 - smooth(0.22 + 0.55 * cov, 0.45 + 0.55 * cov, h));
-    return clamp((cov * prof - (1 - s(wx / 4096, y / 3000, wz / 4096, 0)) * 0.72) * 2.6, 0, 1);
+    return clamp((cov * prof - (1 - s(wx / 4096, y / 1900, wz / 4096, 0)) * 0.72) * 2.6, 0, 1);
   }
 
   loop = () => {
@@ -462,7 +466,7 @@ export class Stage {
     const li = V().setFromColor(this.sun.color).multiplyScalar(this.t.night ? 0.03 : 0.75).addScalar(this.t.night ? 0.008 : 0.22);
     this.fx.update(s, obj, world, O, this.time, li, this.t.night);
     this.fx.group.visible = !inside;
-    post.render(cam, world, dt, { blur: this.fxOn.motion ? 0.35 + 0.65 * fast : 0, atm: this.fxOn.atm, clouds: this.fxOn.clouds, exp: this.t.exp * (this.t.night ? 9 : 1), cut: this.t.night ? 0.1 : 2.6 }, this.fx.scene);
+    post.render(cam, world, dt, { blur: this.fxOn.motion ? 0.35 + 0.65 * fast : 0, atm: this.fxOn.atm, clouds: this.fxOn.clouds, exp: this.t.exp * (this.t.night ? 2.3 : 1), cut: this.t.night ? 0.35 : 2.6 }, this.fx.scene);
     if (inside) this.drawCockpit(s, dt);
     this.project(cam, O, world);
     this.on.hud?.(this);
@@ -503,13 +507,12 @@ export class Stage {
     m.projectionMatrixInverse.copy(p).invert();
     const auto = this.r.shadowMap.autoUpdate;
     this.r.shadowMap.autoUpdate = false;
-    const cars = this.world.cars.visible;
-    this.world.cars.visible = false;
+    const back = this.world.mirrorMode();
     U.uRefl.value = this.U.uNoise.value;
     this.r.setRenderTarget(this.refl);
     this.r.render(this.scene, m);
     U.uRefl.value = this.refl.texture;
-    this.world.cars.visible = cars;
+    back();
     this.r.shadowMap.autoUpdate = auto;
     U.uReflOn.value = 1;
     this.hadRefl = true;
@@ -610,13 +613,13 @@ export class Stage {
       const d = Math.hypot(p.x - w.x, p.z - w.z);
       if (d > (p.mark ? 7000 : p.air ? 16000 : 26000) || d < 350) continue;
       v.set(p.x - O.x, p.y, p.z - O.z).project(cam);
-      if (v.z > 1 || Math.abs(v.x) > 0.96 || v.y > 0.8 || v.y < -0.7) continue;
+      if (v.z > 1 || Math.abs(v.x) > 1 - 150 / this.wh[0] || v.y > 0.8 || v.y < -0.7) continue;
       near.push({ name: p.name, d, kind: p.mark ? 'mark' : p.air ? 'air' : 'city', x: (v.x * 0.5 + 0.5) * this.wh[0], y: (0.5 - v.y * 0.5) * this.wh[1] });
     }
     near.sort((a, b) => a.d * (a.kind === 'mark' ? 0.7 : 1) - b.d * (b.kind === 'mark' ? 0.7 : 1));
     for (const n of near) {
       if (this.labels.length >= 7) break;
-      if (this.labels.some((q) => Math.abs(q.x - n.x) < 110 && Math.abs(q.y - n.y) < 34)) continue;
+      if (this.labels.some((q) => Math.abs(q.x - n.x) < 150 && Math.abs(q.y - n.y) < 34)) continue;
       this.labels.push(n);
     }
   }

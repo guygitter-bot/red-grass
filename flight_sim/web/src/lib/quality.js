@@ -2,8 +2,8 @@
 // px = תקרת נקודות על המסך · city = עד כמה רחוק העיר מפורטת · cloud = חלק מהרזולוציה, צעדים · refl = גודל תמונת ההשתקפות במים
 export const TIERS = [
   { id: 'low', name: 'קל', px: 0.55e6, ratio: 1, msaa: 0, shadow: 0, city: 0.45, trees: 0, cloud: 0.25, steps: 14, refl: 0, blur: 5, cars: 60, view: 45000, res: 24, aniso: 2 },
-  { id: 'phone', name: 'רגיל', px: 1.15e6, ratio: 1.6, msaa: 2, shadow: 1024, city: 0.65, trees: 700, cloud: 0.33, steps: 22, refl: 256, blur: 6, cars: 140, view: 60000, res: 32, aniso: 4 },
-  { id: 'full', name: 'גבוה', px: 3.2e6, ratio: 2, msaa: 4, shadow: 3072, city: 1, trees: 2600, cloud: 0.5, steps: 44, refl: 640, blur: 12, cars: 320, view: 80000, res: 40, aniso: 8 },
+  { id: 'phone', name: 'רגיל', px: 1.15e6, ratio: 1.6, msaa: 2, shadow: 1024, city: 0.65, trees: 900, cloud: 0.33, steps: 22, refl: 256, blur: 6, cars: 140, view: 60000, res: 32, aniso: 4 },
+  { id: 'full', name: 'גבוה', px: 3.2e6, ratio: 2, msaa: 4, shadow: 3072, city: 1, trees: 3200, cloud: 0.5, steps: 44, refl: 640, blur: 12, cars: 320, view: 80000, res: 36, aniso: 8 },
 ];
 
 export const STEPS = { start: 'פותחים את המשחק', land: 'טוענים את הארץ', sky: 'מציירים את השמיים', city: 'בונים את העיר', plane: 'מכינים את המטוס', first: 'יוצאים לדרך', lost: 'הגרפיקה נעצרה' };

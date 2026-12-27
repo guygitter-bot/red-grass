@@ -1,0 +1,331 @@
+// מסך הטיסה: מחבר את המנוע (three/stage.js) לכפתורים, למקלדת וללוח הנתונים
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { EFFECTS, Stage, VIEWS } from '../three/stage.js';
+import { planeById } from '../lib/planes.js';
+import { STARTS } from '../lib/places.js';
+import { ACTIONS, axes, isAxis } from '../lib/controls.js';
+import { STEPS, isTouch, mark } from '../lib/quality.js';
+import { clamp } from '../lib/geo.js';
+import { makeSound } from '../lib/sound.js';
+import { StickPad, ThrottlePad } from '../components/Pads.jsx';
+import { EffectsSheet, EndSheet, LostSheet, PauseSheet } from '../components/Sheets.jsx';
+
+const ORDER = ['start', 'land', 'sky', 'plane', 'city', 'first'];
+const ALL = Object.fromEntries(EFFECTS.map((e) => [e.id, true]));
+const NONE = Object.fromEntries(EFFECTS.map((e) => [e.id, false]));
+const VIEW_NAME = { out: 'מבחוץ', in: 'מתא הטייס', side: 'מהצד' };
+const DIRS = ['צפון', 'צפון־מזרח', 'מזרח', 'דרום־מזרח', 'דרום', 'דרום־מערב', 'מערב', 'צפון־מערב'];
+const nf = new Intl.NumberFormat('he-IL');
+
+export default function Flight({ set, change, tier, onHome }) {
+  const [phase, setPhase] = useState('start'); // שלב טעינה או fly / end / lost / fail
+  const [left, setLeft] = useState(0);
+  const [why, setWhy] = useState(null);
+  const [paused, setPaused] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [fx, setFxState] = useState(ALL);
+  const [view, setViewState] = useState('out');
+  const [thr, setThr] = useState(0.62);
+  const [flags, setFlags] = useState({ ab: false, brake: false, gear: false, stall: false, low: false, ground: false });
+  const [toast, setToast] = useState(null);
+  const [touch] = useState(isTouch);
+  const canvas = useRef(null);
+  const stage = useRef(null);
+  const sound = useRef(null);
+  const keys = useRef(new Set());
+  const pad = useRef({ roll: 0, pitch: 0 });
+  const num = useRef({});
+  const tags = useRef([]);
+  const spec = planeById(set.plane);
+  const place = STARTS.find((p) => p.id === set.place);
+
+  // נקרא בכל תמונה: מספרים ותוויות נכתבים ישר למסך, בלי לצייר מחדש את React
+  const onHud = useEffectEvent((s) => {
+    const k = axes(keys.current, set.invert);
+    s.input.pitch = clamp(pad.current.pitch + k.pitch, -1, 1);
+    s.input.roll = clamp(pad.current.roll + k.roll, -1, 1);
+    s.input.yaw = k.yaw;
+    if (k.thr) {
+      s.ctl.throttle = clamp(s.ctl.throttle + k.thr * 0.012, 0, 1);
+      if (s.frames % 6 === 0) setThr(s.ctl.throttle);
+    }
+    tags.current.forEach((el, i) => {
+      if (!el) return;
+      const l = set.labels && phase === 'fly' ? s.labels[i] : null;
+      el.style.opacity = l ? '1' : '0';
+      if (!l) return;
+      el.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -100%)`;
+      const t = `${l.name}  ${l.d < 1000 ? `${Math.round(l.d / 50) * 50} מ׳` : `${(l.d / 1000).toFixed(l.d < 10000 ? 1 : 0)} ק״מ`}`;
+      if (el.firstChild.textContent !== t) el.firstChild.textContent = t;
+    });
+    if (s.frames % 5) return;
+    const i = s.info();
+    const n = num.current;
+    if (n.kmh) n.kmh.textContent = Math.round(i.kmh);
+    if (n.alt) n.alt.textContent = nf.format(Math.max(0, Math.round(i.agl)));
+    if (n.hdg) n.hdg.textContent = `${DIRS[Math.round(i.hdg / 45) % 8]} ${Math.round(i.hdg) % 360}°`;
+    if (n.vs) n.vs.textContent = Math.abs(i.vs) < 1.5 ? '' : i.vs > 0 ? '▲' : '▼';
+    sound.current?.update(s.s, s.view === 'in', s.paused);
+    const c = s.ctl;
+    const f = { ab: c.ab, brake: c.brake, gear: c.gear, stall: i.stall, low: !i.ground && i.vs < -6 && i.agl < -i.vs * 6 && !s.ended, ground: i.ground };
+    setFlags((o) => (Object.keys(f).every((q) => o[q] === f[q]) ? o : f));
+    if (s.s.landed) {
+      s.s.landed = false;
+      setToast('נחיתה מצוינת');
+    }
+  });
+  const onEnd = useEffectEvent((w) => {
+    sound.current?.crash();
+    navigator.vibrate?.(180);
+    setWhy(w);
+    setSheet(false);
+    setTimeout(() => setPhase((p) => (p === 'fly' ? 'end' : p)), 700);
+  });
+
+  useEffect(() => {
+    let dead = false;
+    let s = null;
+    (async () => {
+      await mark('start');
+      try {
+        s = new Stage(canvas.current, {
+          tier,
+          onStep: (p, n) => {
+            if (dead) return;
+            setPhase(p);
+            setLeft(n || 0);
+          },
+          onHud, onEnd,
+          onLost: () => {
+            mark('lost');
+            setPhase('lost');
+          },
+        });
+        stage.current = s;
+        if (import.meta.env.DEV) window.__stage = s;
+        if (dead) return;
+        await s.load();
+        if (dead) return;
+        Object.assign(s.ctl, { assist: set.assist, solid: set.solid });
+        await s.start({ place: set.place, plane: set.plane, time: set.time, weather: set.weather, ground: set.ground });
+        if (dead) return;
+        setThr(s.ctl.throttle);
+        try {
+          sound.current = makeSound(spec);
+          sound.current.mute(!set.sound);
+        } catch {
+          sound.current = null;
+        }
+        setPhase('fly');
+        setToast(set.ground ? (touch ? 'גז עד הסוף, ובמהירות הנכונה למשוך את המקל' : 'Shift לגז, ואז חץ למעלה') : null);
+      } catch (e) {
+        console.error(e);
+        if (!dead) setPhase('fail');
+      }
+    })();
+    const size = () => s?.r && s.cam && s.resize();
+    window.addEventListener('resize', size);
+    let lock = null;
+    navigator.wakeLock?.request('screen').then((l) => {
+      lock = l;
+    }).catch(() => {});
+    return () => {
+      dead = true;
+      window.removeEventListener('resize', size);
+      lock?.release().catch(() => {});
+      sound.current?.stop();
+      s?.dispose();
+      stage.current = null;
+    };
+    // המנוע נבנה פעם אחת לכל טיסה; שינוי הגדרות מטופל למטה
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (stage.current) Object.assign(stage.current.ctl, { assist: set.assist, solid: set.solid });
+    sound.current?.mute(!set.sound);
+  }, [set.assist, set.solid, set.sound]);
+  useEffect(() => {
+    if (stage.current) stage.current.paused = paused;
+    if (paused && stage.current) sound.current?.update(stage.current.s, false, true);
+  }, [paused]);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 4200);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [toast]);
+
+  const setFx = (f) => {
+    setFxState(f);
+    stage.current?.setEffects(f);
+  };
+  const again = () => {
+    stage.current?.respawn();
+    if (stage.current) setThr(stage.current.ctl.throttle);
+    setWhy(null);
+    setPaused(false);
+    setPhase('fly');
+  };
+  const act = useEffectEvent((a) => {
+    const s = stage.current;
+    if (!s) return;
+    if (phase === 'end') {
+      if (a === 'again') again();
+      return;
+    }
+    if (phase !== 'fly') return;
+    if (a === 'pause') setPaused((p) => !p);
+    if (paused) return;
+    if (a === 'view') {
+      const v = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+      s.setView(v);
+      setViewState(v);
+      setToast(VIEW_NAME[v]);
+    } else if (a === 'ab') {
+      if (!spec.ab) return;
+      s.ctl.ab = !s.ctl.ab;
+      if (s.ctl.ab) {
+        s.ctl.throttle = 1;
+        setThr(1);
+      }
+    } else if (a === 'brake') s.ctl.brake = !s.ctl.brake;
+    else if (a === 'gear') {
+      if (spec.fixed || s.s.onGround) return;
+      s.autoGear = false;
+      s.ctl.gear = !s.ctl.gear;
+    } else if (a === 'fx') setSheet((v) => !v);
+    else if (a === 'before') setFx(EFFECTS.every((e) => fx[e.id]) ? NONE : ALL);
+    else if (a === 'again') again();
+  });
+  useEffect(() => {
+    const down = (e) => {
+      if (e.metaKey || (e.ctrlKey && e.code !== 'ControlLeft')) return;
+      if (isAxis(e.code)) {
+        keys.current.add(e.code);
+        if (e.code.startsWith('Arrow')) e.preventDefault();
+      } else if (ACTIONS[e.code] && !e.repeat) {
+        if (e.code === 'Space' && e.target.closest?.('[role="dialog"]')) return;
+        e.preventDefault();
+        act(ACTIONS[e.code]);
+      }
+    };
+    const up = (e) => {
+      keys.current.delete(e.code);
+    };
+    const hide = () => {
+      keys.current.clear();
+      if (document.hidden) setPaused(true);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', hide);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', hide);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, []);
+
+  // גרירה על השמיים = להסתכל מסביב
+  const drag = useRef(null);
+  const look = {
+    onPointerDown: (e) => {
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      if (stage.current) stage.current.look.hold = true;
+    },
+    onPointerMove: (e) => {
+      const d = drag.current;
+      const l = stage.current?.look;
+      if (!d || d.id !== e.pointerId || !l) return;
+      const sg = view === 'in' ? 1 : -1;
+      l.x += (e.clientX - d.x) * 0.0055 * (view === 'side' ? 0.6 : sg);
+      l.y += (e.clientY - d.y) * 0.0045 * (view === 'in' ? 1 : view === 'side' ? 0.4 : -1);
+      l.t = 0;
+      d.x = e.clientX;
+      d.y = e.clientY;
+    },
+    onPointerUp: () => {
+      drag.current = null;
+      if (stage.current) stage.current.look.hold = false;
+    },
+  };
+  look.onPointerCancel = look.onPointerUp;
+
+  const loading = STEPS[phase] && phase !== 'lost';
+  const fly = phase === 'fly';
+  const key = (a, children, on) => (
+    <button key={a} type="button" className="key" aria-pressed={on} onPointerDown={(e) => e.stopPropagation()} onClick={() => act(a)}>{children}</button>
+  );
+
+  return (
+    <div className="flight" onContextMenu={(e) => e.preventDefault()}>
+      <canvas ref={canvas} className="absolute inset-0 h-full w-full" {...look} />
+      <div dir="ltr" aria-hidden="true" className="hud pointer-events-none absolute inset-0">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} ref={(el) => { tags.current[i] = el; }} className="absolute left-0 top-0 flex flex-col items-center opacity-0 transition-opacity duration-300">
+            <span dir="rtl" className="whitespace-nowrap text-[13px] font-semibold" />
+            <span className="h-4 w-px bg-white/80" />
+          </div>
+        ))}
+      </div>
+
+      {fly && (
+        <>
+          <div dir="ltr" className="hud pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-4 pt-[max(.7rem,env(safe-area-inset-top))]">
+            <div><div className="text-3xl font-bold leading-none lg:text-4xl" ref={(e) => { num.current.kmh = e; }}>0</div><div className="text-[13px]">קמ״ש</div></div>
+            <div dir="rtl" className="pt-1 text-center text-[15px] font-semibold" ref={(e) => { num.current.hdg = e; }} />
+            <div className="text-right"><div className="text-3xl font-bold leading-none lg:text-4xl"><span className="me-1 align-middle text-sm text-lime" ref={(e) => { num.current.vs = e; }} /><span ref={(e) => { num.current.alt = e; }}>0</span></div><div dir="rtl" className="text-[13px]">מטר מעל הקרקע</div></div>
+          </div>
+          <div className="hud pointer-events-none absolute inset-x-0 top-[17%] flex flex-col items-center gap-2" role="status">
+            {flags.stall && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">הזדקרות: להוריד אף ולתת גז</span>}
+            {!flags.stall && flags.low && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">למשוך למעלה</span>}
+            {toast && <span className="rounded-lg bg-glass px-4 py-1.5 text-[17px] font-semibold">{toast}</span>}
+          </div>
+          {!sheet && (
+            <div dir="ltr" className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 portrait:flex-wrap pb-[max(.9rem,env(safe-area-inset-bottom))] portrait:pb-[max(1.6rem,env(safe-area-inset-bottom))] *:pointer-events-auto">
+              <ThrottlePad value={thr} onChange={(v) => { setThr(v); if (stage.current) { stage.current.ctl.throttle = v; if (v < 0.9) stage.current.ctl.ab = false; } }} />
+              <div dir="rtl" className="flex flex-wrap justify-center gap-2 portrait:order-first portrait:mb-1 portrait:basis-full portrait:gap-1.5">
+                {key('view', 'מבט')}
+                {spec.ab && key('ab', 'מבער', flags.ab)}
+                {key('brake', 'בלם', flags.brake)}
+                {!spec.fixed && key('gear', 'גלגלים', flags.gear)}
+                {key('fx', <>לפני<br />ואחרי</>)}
+                {key('pause', 'הפסקה')}
+              </div>
+              {touch ? <StickPad invert={set.invert} onMove={(v) => { pad.current = v; }} /> : <div className="w-[62px]" />}
+            </div>
+          )}
+          {sheet && !paused && <EffectsSheet fx={fx} setFx={setFx} onClose={() => setSheet(false)} />}
+          {paused && <PauseSheet set={set} change={change} onResume={() => setPaused(false)} onAgain={again} onHome={onHome} />}
+        </>
+      )}
+      {phase === 'end' && <EndSheet why={why} onAgain={again} onHome={onHome} />}
+      {phase === 'lost' && <LostSheet onHome={onHome} />}
+      {phase === 'fail' && (
+        <div className="absolute inset-0 grid place-items-center bg-[#0b1620] p-6 text-center">
+          <div>
+            <p className="mb-1 text-xl font-bold">הטיסה לא נפתחה</p>
+            <p className="mb-4">כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.</p>
+            <button type="button" className="go min-h-12 px-6" onClick={onHome}>חזרה</button>
+          </div>
+        </div>
+      )}
+      {loading && (
+        <div className="absolute inset-0 bg-[#0b1620]">
+          <img src={`img/${set.plane}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-55" />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b1620] to-transparent px-6 pb-[max(2.4rem,env(safe-area-inset-bottom))] pt-28">
+            <div className="mx-auto max-w-md" role="status">
+              <p className="text-3xl font-bold">{place.name}</p>
+              <p className="mb-4">{STEPS[phase]}{phase === 'city' && left > 0 ? `, נשארו ${left} אזורים` : ''}</p>
+              <div className="h-1.5 overflow-hidden rounded bg-white/25"><div className="h-full rounded bg-white transition-[width] duration-300" style={{ width: `${((ORDER.indexOf(phase) + 1) / ORDER.length) * 100}%` }} /></div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

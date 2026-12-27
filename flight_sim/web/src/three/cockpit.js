@@ -88,6 +88,9 @@ export function buildCockpit(spec, map, env) {
   let stick;
   let lever;
 
+  // מחיצה מתחת ללוח: במסך לאורך רואים גם את הרצפה
+  box(3, 2, 0.03, M.black, 0, -1.6, -0.88);
+
   if (kind === 'fighter') {
     // לוח קדמי: שלושה מסכים מתחת לגגון ותצוגה עילית
     box(0.86, 0.46, 0.05, M.panel, 0, -0.50, -0.80, -0.14);
@@ -171,8 +174,8 @@ export function buildCockpit(spec, map, env) {
       }, cx + 0.38, top - 0.1, zP + 0.03, -0.08, 0, 8);
       knobs(22, 0.8, 0.03, cx, top - 0.345, zP + 0.02, -0.08);
       // מכסה המנוע שרואים קדימה
-      add(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.52, 0.30, 1.75), new THREE.MeshStandardMaterial({ color: 0xdadcda, roughness: 0.3, envMap: env }), cx, -0.55, -1.45);
-      add(new THREE.CylinderGeometry(0.62, 0.62, 0.4, 28, 1, true, Math.PI * 0.64, Math.PI * 0.72).rotateX(Math.PI / 2).scale(1, 0.3, 1), new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.95, side: THREE.DoubleSide }), cx, top - 0.13, zP - 0.12);
+      add(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.52, 0.30, 1.75), new THREE.MeshStandardMaterial({ color: 0xdadcda, roughness: 0.3, envMap: env }), cx, -0.56, -2.72);
+      add(new THREE.CylinderGeometry(0.62, 0.62, 0.4, 28, 1, true, Math.PI * 0.64, Math.PI * 0.72).rotateX(Math.PI / 2).scale(1, 0.3, 1), new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.95, side: THREE.DoubleSide }), cx, top - 0.172, zP - 0.12);
     } else {
       const n = kind === 'cargo' ? 4 : 2;
       const P = (x, w, h, s) => pfd(x, w, h, s);
@@ -213,8 +216,8 @@ export function buildCockpit(spec, map, env) {
     const yt = ga ? 0.27 : 0.40;
     const zb = zP - (ga ? 0.12 : 0.2);
     const zt = zP + (ga ? 0.32 : 0.36);
-    const fr = ga ? 0.018 : 0.034;
-    const posts = ga ? [-1, 1] : kind === 'cargo' ? [-1, -0.52, 0, 0.52, 1] : [-0.94, 0, 0.94];
+    const fr = ga ? 0.013 : 0.021;
+    const posts = ga ? [-1, 1] : kind === 'cargo' ? [-1, -0.7, 0, 0.7, 1] : [-0.94, 0, 0.94];
     for (const p of posts) {
       const bend = 1 - Math.abs(p) * 0.25;
       bar([cx + p * W, yb, zb * bend + (1 - bend) * -0.3], [cx + p * W * 0.9, yt, zt * bend + (1 - bend) * -0.1], fr, M.wall, 1.6);
@@ -292,7 +295,7 @@ export function buildCockpit(spec, map, env) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.generateMipmaps = false;
     t.minFilter = THREE.LinearFilter;
-    hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3333), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, toneMapped: false }));
+    hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3333), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.95, depthTest: true, depthWrite: false, toneMapped: false }));
     hudMesh.position.set(0, 0.0, -0.975);
     root.add(hudMesh);
     // פיקסלים לרדיאן: מרחק הזכוכית / רוחב

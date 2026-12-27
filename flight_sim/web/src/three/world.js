@@ -76,7 +76,7 @@ function roofKit() {
   };
   add(new THREE.BoxGeometry(3.4, 2.5, 3), 0, 1.25, 0, [0.6, 0.58, 0.53]);
   for (const [x, z] of [[-4.6, 1.6], [-4.6, -1.9], [4.2, 0.2]]) {
-    add(new THREE.CylinderGeometry(0.34, 0.34, 1.5, 7).rotateZ(Math.PI / 2), x, 1.35, z - 0.7, [0.82, 0.82, 0.82]);
+    add(new THREE.CylinderGeometry(0.36, 0.36, 1.5, 6, 1, true).rotateZ(Math.PI / 2), x, 1.35, z - 0.7, [0.82, 0.82, 0.82]);
     add(new THREE.PlaneGeometry(1.7, 1.5).rotateX(-0.95), x, 0.7, z + 0.2, [0.03, 0.05, 0.09]);
   }
   return mergeGeometries(parts);
@@ -237,7 +237,7 @@ export class World {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(size * 0.71, (hi - lo) / 2 + drop));
     const mesh = new THREE.Mesh(g, this.mat.ground);
     mesh.receiveShadow = this.tier.shadow > 0;
-    mesh.userData = { x: x0, z: z0, size };
+    mesh.userData = { x: x0, z: z0, size, wet: hi < 0.5 };
     mesh.visible = false;
     this.place(mesh);
     this.root.add(mesh);
@@ -270,7 +270,7 @@ export class World {
       const cz = (iz + 0.5) * size;
       const d = Math.hypot(Math.max(0, Math.abs(p.x - cx) - size / 2), Math.max(0, Math.abs(p.z - cz) - size / 2), Math.max(0, p.y - 400) * 0.8);
       if (d > view) return;
-      if (size > LEAF && d < size * (this.tier.id === 'full' ? 1.45 : 1.1)) {
+      if (size > LEAF && d < size * (this.tier.id === 'full' ? 1.3 : 1.05)) {
         for (let k = 0; k < 4; k += 1) walk(size / 2, ix * 2 + (k & 1), iz * 2 + (k >> 1));
       } else want.set(`${size}:${ix}:${iz}`, [size, ix, iz, d]);
     };
@@ -329,9 +329,33 @@ export class World {
     this.plain.visible = !on;
     if (!on) {
       for (const q of this.quarters.values()) if (q.group) q.group.visible = false;
-      this.plain.position.set(Math.round(p.x / 400) * 400 - this.origin.x, 0, Math.round(p.z / 400) * 400 - this.origin.z);
+      const gx = Math.round(p.x / 800) * 800;
+      const gz = Math.round(p.z / 800) * 800;
+      if (this.plainAt !== `${gx}:${gz}`) {
+        // רק על היבשה, ובגובה הקרקע; כל קופסה שייכת למשבצת קבועה בעולם
+        this.plainAt = `${gx}:${gz}`;
+        let i = 0;
+        for (let a = -6; a <= 6; a += 1) {
+          for (let b = -6; b <= 6; b += 1) {
+            const u = gx / 800 + a;
+            const v = gz / 800 + b;
+            const x = (u + 0.8 * (ihash(u, v, 1) - 0.5)) * 800;
+            const z = (v + 0.8 * (ihash(u, v, 2) - 0.5)) * 800;
+            const ok = this.t.shore(x, z) > 120;
+            this.d.position.set(x - gx, ok ? this.t.height(x, z) - 3 : -9000, z - gz);
+            this.d.rotation.set(0, 0, 0);
+            this.d.scale.set(45 + 60 * ihash(u, v, 3), 35 + 130 * ihash(u, v, 4), 45 + 60 * ihash(u, v, 5));
+            this.d.updateMatrix();
+            this.plain.setMatrixAt(i, this.d.matrix);
+            i += 1;
+          }
+        }
+        this.plain.instanceMatrix.needsUpdate = true;
+      }
+      this.plain.position.set(gx - this.origin.x, 0, gz - this.origin.z);
       return 0;
     }
+    for (const q of this.quarters.values()) if (q.group) q.group.visible = true;
     const near = 2300 * this.lod;
     const far = 12500 * this.lod;
     const W = BU * CI * SUP;
@@ -378,8 +402,7 @@ export class World {
       const cur = this.quarters.get(q.key);
       if (cur && cur.detail === detail && !cur.next) {
         const dd = Math.hypot(q.x - p.x, q.z - p.z, p.y - this.origin.y);
-        if (cur.kit) cur.kit.visible = dd < 1900 * this.lod + 500;
-        if (cur.trees) cur.trees.visible = dd < 2600 * this.lod + 500;
+        this.thin(cur, dd);
         continue;
       }
       left += 1;
@@ -395,6 +418,39 @@ export class World {
       }
     }
     return left;
+  }
+
+  /** ככל שהרובע רחוק יותר – פחות עצים ומתקני גג (הסדר שלהם מעורבב, אז הדילול אחיד) */
+  thin(v, dd) {
+    const part = (o, near, far, all) => {
+      if (!o) return;
+      const k = 1 - smooth(near, far, dd);
+      o.visible = k > 0.02;
+      o.count = Math.max(1, Math.ceil(all * k));
+    };
+    part(v.kit, 700 * this.lod + 250, 1700 * this.lod + 300, v.kit?.userData.n);
+    part(v.trees, 650 * this.lod + 250, 2500 * this.lod + 300, v.trees?.userData.n);
+  }
+
+  /** לפני ציור ההשתקפות מסתירים את מה שלא רואים במים; מחזיר פונקציה שמחזירה הכול */
+  mirrorMode() {
+    const off = [];
+    const hide = (o) => {
+      if (o?.visible) {
+        o.visible = false;
+        off.push(o);
+      }
+    };
+    hide(this.cars);
+    for (const q of this.quarters.values()) {
+      hide(q.kit);
+      hide(q.trees);
+    }
+    for (const r of this.roads.values()) hide(r);
+    for (const c of this.chunks.values()) if (c?.userData.wet) hide(c);
+    return () => {
+      for (const o of off) o.visible = true;
+    };
   }
 
   drop(v) {
@@ -453,7 +509,7 @@ export class World {
     let kit = null;
     let trees = null;
     if (detail) {
-      const flat = nx.B.filter((b) => b.shape === 0 && b.style !== 3 && b.w > 11 && b.d > 9 && b.h < 45);
+      const flat = nx.B.filter((b) => b.shape === 0 && b.style !== 3 && b.w > 11 && b.d > 9 && b.h < 45).sort((a, b) => a.seed - b.seed);
       if (flat.length) {
         kit = new THREE.InstancedMesh(this.kit, this.mat.kit, flat.length);
         flat.forEach((b, i) => {
@@ -468,10 +524,11 @@ export class World {
         g.add(kit);
       }
       if (nx.trees.length && this.tier.trees) {
+        nx.trees.sort((a, b) => ((a[4] * 97) % 1) - ((b[4] * 97) % 1));
         const max = Math.min(nx.trees.length, this.tier.trees);
         trees = new THREE.InstancedMesh(this.tree, this.mat.tree, max);
         for (let i = 0; i < max; i += 1) {
-          const [x, y, z, s, r] = nx.trees[Math.floor((i * nx.trees.length) / max)];
+          const [x, y, z, s, r] = nx.trees[i];
           o.position.set(x - q.x, y - 0.2, z - q.z);
           o.rotation.set(0, r * 6.28, 0);
           o.scale.set(s * 1.25, s * (1 + r * 0.35), s * 1.25);
@@ -485,8 +542,14 @@ export class World {
       }
     }
     // הגאומטריה המשותפת של הגג והעצים לא נמחקת עם הרובע
-    if (kit) kit.geometry = this.kit.clone();
-    if (trees) trees.geometry = this.tree.clone();
+    if (kit) {
+      kit.geometry = this.kit.clone();
+      kit.userData.n = kit.count;
+    }
+    if (trees) {
+      trees.geometry = this.tree.clone();
+      trees.userData.n = trees.count;
+    }
     this.place(g);
     this.root.add(g);
     this.drop(cur);
@@ -693,15 +756,7 @@ export class World {
 
   /** "לפני": קופסאות אפורות בודדות על משטח ירוק, כמו בתחילת הסרטון */
   plainBoxes() {
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xa9a9b2 }), 160);
-    const r = rng(11);
-    const o = new THREE.Object3D();
-    for (let i = 0; i < 160; i += 1) {
-      o.position.set((r() - 0.5) * 5200, 0, (r() - 0.5) * 5200);
-      o.scale.set(40 + r() * 60, 30 + r() * 130, 40 + r() * 60);
-      o.updateMatrix();
-      im.setMatrixAt(i, o.matrix);
-    }
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x9a9aa4, emissive: 0x74747e }), 169);
     im.frustumCulled = false;
     im.visible = false;
     return im;
