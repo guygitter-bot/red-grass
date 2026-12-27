@@ -5,6 +5,11 @@ export function makeSound(spec) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return { update() {}, crash() {}, mute() {}, stop() {} };
   const a = new Ctx();
+  // באייפון הקול נפתח רק מתוך נגיעה, והמנוע מוכן רק אחרי הטעינה – לכן פותחים בנגיעה הבאה
+  const wake = () => {
+    a.resume().catch(() => {});
+  };
+  ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach((e) => window.addEventListener(e, wake));
   const out = a.createGain();
   out.gain.value = 0;
   out.connect(a.destination);
@@ -48,7 +53,6 @@ export function makeSound(spec) {
   const to = (p, v, k = 0.08) => p.setTargetAtTime(v, a.currentTime, k);
   return {
     update(s, inside, paused) {
-      if (a.state === 'suspended') a.resume().catch(() => {});
       const on = !muted && !paused;
       to(out.gain, on ? 0.5 : 0, 0.12);
       if (!on) return;
@@ -94,6 +98,7 @@ export function makeSound(spec) {
       muted = v;
     },
     stop() {
+      ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach((e) => window.removeEventListener(e, wake));
       a.close().catch(() => {});
     },
   };

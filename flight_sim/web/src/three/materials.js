@@ -247,7 +247,7 @@ export function buildingMaterial(U) {
         float on_ = step(st==1.0||st==4.0||st==5.0?0.62:0.58, h12(vec2(cell*3.1+sd*97.0, fl*1.7))); vec3 lc = mix(vec3(1.0,0.62,0.28), vec3(0.75,0.88,1.0), step(0.72,room)*step(0.5,st));
         gE = uNight*g*mix(on_,0.42,far)*lc*(0.35+0.9*room)*0.85;
       }
-      c = mix(mix(vec3(0.86,0.82,0.74), sd<0.33?vec3(0.72,0.80,0.88):sd<0.66?vec3(0.93,0.80,0.66):vec3(0.80,0.84,0.80), 0.65), c, uPbr); gE *= uPbr;
+      c = mix(mix(vec3(0.86,0.82,0.74), sd<0.33?vec3(0.72,0.80,0.88):sd<0.66?vec3(0.93,0.80,0.66):vec3(0.80,0.84,0.80), 0.65)*0.52, c, uPbr); gE *= uPbr;
       if(uGeo<0.5) c = vec3(0.62,0.62,0.65);
       diffuseColor.rgb = c;`,
     rough: 'roughnessFactor = mix(1.0, gR, uPbr);',

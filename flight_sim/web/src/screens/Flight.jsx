@@ -4,7 +4,7 @@ import { EFFECTS, Stage, VIEWS } from '../three/stage.js';
 import { planeById } from '../lib/planes.js';
 import { STARTS } from '../lib/places.js';
 import { ACTIONS, axes, isAxis } from '../lib/controls.js';
-import { STEPS, isTouch, mark } from '../lib/quality.js';
+import { STEPS, allGood, isTouch, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { makeSound } from '../lib/sound.js';
 import { StickPad, ThrottlePad } from '../components/Pads.jsx';
@@ -131,6 +131,7 @@ export default function Flight({ set, change, tier, onHome }) {
     }).catch(() => {});
     return () => {
       dead = true;
+      allGood(); // יצאו מרצון – זו לא קריסה
       window.removeEventListener('resize', size);
       lock?.release().catch(() => {});
       sound.current?.stop();

@@ -26,7 +26,10 @@ export default function App() {
   if (flying) {
     return (
       <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
-        <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: crash?.crashed || flying === 'low', pref: set.quality })} onHome={() => setFlying(false)} />
+        <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: crash?.crashed || flying === 'low', pref: set.quality })} onHome={() => {
+          setFlying(false);
+          setCrash(null);
+        }} />
       </Suspense>
     );
   }
