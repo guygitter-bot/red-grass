@@ -152,7 +152,8 @@ export default function Sail({ set, sound: loud, setSound, tier, onEnd, onMenu }
         await s.load();
         if (dead) return;
         try {
-          sound.current = seaSound();
+          sound.current = seaSound({ night: set.time === 'night' });
+          if (import.meta.env.DEV) window.__snd = sound.current;
           sound.current.mute(!loud);
         } catch {
           sound.current = null;
