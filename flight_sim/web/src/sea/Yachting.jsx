@@ -1,4 +1,4 @@
-// סימולטור היאכטה הנסתר: מפה והפלגה. נפתח מהמפרשית הקטנה שבחלון של תא הטייס
+// סימולטור היאכטה: מפה והפלגה. נפתח ממסך הבחירה, וגם מהמפרשית הקטנה שבחלון של תא הטייס
 import { useEffect, useState } from 'react';
 import { isTouch, pickTier } from '../lib/quality.js';
 import { LESSONS } from './voyage.js';

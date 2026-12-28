@@ -64,7 +64,7 @@ export default function SeaMenu({ set, change, onBack, onSail }) {
     <main className="home sea-menu">
       <Chart set={set} rt={rt} change={change} />
       <header className="home-head">
-        <button type="button" className="home-back" onClick={onBack}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" /></svg>לתא הטייס</button>
+        <button type="button" className="home-back" onClick={onBack}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" /></svg>חזרה</button>
         <div className="home-mode" role="radiogroup" aria-label="מה עושים">
           {MODES.map(([id, name]) => <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => change({ mode: id })}>{name}</button>)}
         </div>

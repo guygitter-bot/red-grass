@@ -23,8 +23,8 @@ const Radar = () => (
   </svg>
 );
 
-/** מסך הפתיחה: תא הטייס. שלושת המסכים שבלוח הם הכפתורים, ובלחיצה המבט נכנס לתוך המסך */
-export default function Cockpit({ set, crashed, onOpen }) {
+/** הכניסה לסימולטור הטיסה: תא הטייס. שלושת המסכים שבלוח הם הכפתורים, ובלחיצה המבט נכנס לתוך המסך */
+export default function Cockpit({ set, crashed, onOpen, onBack }) {
   const stage = useRef(null);
   const [into, setInto] = useState(null);
   const plane = planeById(set.plane);
@@ -55,8 +55,8 @@ export default function Cockpit({ set, crashed, onOpen }) {
           <source media="(orientation: portrait)" srcSet="img/cockpit-tall.webp" />
           <img src="img/cockpit-wide.webp" alt="" className="cock-img" />
         </picture>
-        <h1 className="display" aria-label="הסימולטור הגדול"><span>הסימולטור</span><span>הגדול</span></h1>
-        {/* הסוד: מפרשית קטנה בים שמעבר לחלון. לחיצה עליה פותחת את סימולטור היאכטה */}
+        <h1 className="display" aria-label="מעל הארץ"><span>מעל</span><span>הארץ</span></h1>
+        {/* קיצור סודי: לחיצה על המפרשית הקטנה שבים פותחת את סימולטור היאכטה */}
         <button type="button" className="cock-yacht" aria-label="מפרשית בים" onClick={press('sea')}>
           <svg viewBox="0 0 40 44" aria-hidden="true"><path fill="#fff" d="M21 3c5 9 8 18 9 28H21z" /><path fill="#e3eef6" d="M19 7c-4 9-8 17-12 24h12z" /><path fill="#fff" stroke="#0b2f50" strokeWidth=".8" d="M4 34h32l-5 6H9z" /></svg>
         </button>
@@ -70,6 +70,12 @@ export default function Cockpit({ set, crashed, onOpen }) {
           <Horizon /><b>טיסה חופשית</b><small>{STARTS.length} מקומות בארץ</small>
         </button>
       </div>
+      {!into && (
+        <button type="button" className="cock-back" onClick={onBack}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+          כל הסימולטורים
+        </button>
+      )}
       {crashed && !into && <p className="cock-note">בפעם הקודמת הטעינה נעצרה באמצע, אז הפעם נפתח בגרפיקה קלה יותר.</p>}
     </main>
   );
