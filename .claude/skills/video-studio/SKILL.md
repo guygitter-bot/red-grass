@@ -22,6 +22,7 @@ description: Video creation playbook - picks the right local tool for a goal (ad
 | הדרכה על מסך של אפליקציה | צילום מסך אמיתי + "זום אל הכפתור" מ-`moves.html` |
 | לערוך צילום קיים (כמה טייקים, שקטים, כתוביות) | סעיף 3 למטה |
 | אפקט סביב אדם שמדבר | `/video-effects` |
+| אדם אמיתי שמדבר, במקום אחר ובבגדים אחרים | `/teleport-video` (מילת הקוד "טלפורט") – עולה קרדיטים |
 | חיתוך לפי מוזיקה / צבע / לפני-אחרי / ציור | `/beats-and-cuts` · `/color-grade` · `/before-and-after` · `/hand-drawn` |
 | משחק כדורגל / סיפור תיעודי / נדל"ן / לקוח סמוי | `/match-video` · `/story-video` · `/nadlan-video` · `/mystery-video` |
 | צילום שלא קיים (אדם, מקום, מוצר בתנועה) | מחולל וידאו (Creative Claw) – עולה קרדיטים, תבניות ב-`prompts.md` |
