@@ -1,10 +1,4 @@
 // המשחקים בקזינו. משחק חדש = שורה כאן + מסך ב-SCREENS שב-App.jsx.
 export const GAMES = [
-  {
-    id: 'nefer',
-    name: 'נֶפֶר והירח המתמלא',
-    kind: 'מכונת מזל',
-    text: '5 גלגלים, 20 קווים, וירח שמתמלא בסיבובי החינם ומגדיל את הזכיות עד פי 5.',
-    art: ['cat', 'queen', 'moon'],
-  },
+  { id: 'nefer', name: "Nefer's Gold", kind: 'Slot machine', text: '5 reels, 20 lines, free spins with a multiplier up to ×5.', logo: 'logo', hero: 'queen', symbols: ['bird', 'scarab', 'collar'] },
 ];

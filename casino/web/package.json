@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@fontsource-variable/assistant": "^6.0.0",
-    "@fontsource/suez-one": "^6.0.0",
+    "@fontsource/cinzel": "^6.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

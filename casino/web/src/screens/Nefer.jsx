@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { LINE_BETS, MAX_MULT, playRound, gridAt, totalBet } from '../lib/slot';
+import { LINE_BETS, MAX_MULT, gridAt, playRound, totalBet } from '../lib/slot';
 import { isBroke, money } from '../lib/store';
+import { NAMES, art, preload } from '../lib/art';
 import { sounds, wakeSound } from '../lib/sound';
-import { MoonPhase, NAMES, Sym } from '../components/Symbols';
 import Reels from '../components/Reels';
-import Sheet from '../components/Sheet';
 import Paytable from '../components/Paytable';
+import { BigWin, BonusEnd, BonusIntro, tierOf } from '../components/Splash';
 
 const START = gridAt([3, 11, 20, 8, 29]);
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -14,21 +14,25 @@ function rng() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 }
 
-export default function Nefer({ wallet, update, setHeld, refill }) {
+export default function Nefer({ wallet, shownBalance, update, setHeld, refill }) {
   const { balance, nefer } = wallet;
   // מה שמוצג בזמן שהגלגלים עוד מסתובבים (הכסף עצמו כבר עודכן ונשמר)
   const [view, setView] = useState({ free: nefer.free });
-  const [phase, setPhase] = useState(nefer.free ? 'intro' : 'idle'); // idle | spin | intro | outro
+  const [phase, setPhase] = useState(nefer.free ? 'intro' : 'idle'); // idle | spin | wait | bigwin | intro | outro
   const [result, setResult] = useState(null);
   const [help, setHelp] = useState(false);
   const reels = useRef(null);
   const alive = useRef(true);
   const busy = useRef(false);
+  const afterWin = useRef(null);
 
   useEffect(() => {
     alive.current = true;
+    const images = preload();
     return () => {
       alive.current = false;
+      images.length = 0;
+      sounds.quiet();
       setHeld(0);
     };
   }, [setHeld]);
@@ -53,23 +57,31 @@ export default function Nefer({ wallet, update, setHeld, refill }) {
     sounds.spin();
     await reels.current.spin(r.grid);
     if (!alive.current) return;
+    setPhase('wait');
     setHeld(0);
     setResult(r);
-    if (r.total >= r.cost && r.total > 0) sounds.win(r.total / totalBet(r.wasFree ? nefer.free.lineBet : nefer.lineBet));
     if (r.wasFree && !r.ended) setView({ free: state.free });
+    if (tierOf(r.total, bet)) {
+      // זכייה גדולה: רגע לראות את הלוח, ואז החגיגה עד שלוחצים
+      sounds.win(5);
+      await wait(1100);
+      if (!alive.current) return;
+      setPhase('bigwin');
+      await new Promise((go) => { afterWin.current = go; });
+      setPhase('wait');
+    } else if (r.total > 0 && r.total >= r.cost) sounds.win(r.total / bet);
+    if (!alive.current) return;
     if (r.spins && !r.wasFree) {
       sounds.bonus();
-      await wait(1500);
+      await wait(1900);
       if (!alive.current) return;
       setView({ free: state.free });
       setPhase('intro');
     } else if (r.ended) {
-      await wait(1500);
+      await wait(1300);
       if (!alive.current) return;
       setPhase('outro');
-    } else {
-      setPhase('idle');
-    }
+    } else setPhase('idle');
     busy.current = false;
   }
 
@@ -82,7 +94,7 @@ export default function Nefer({ wallet, update, setHeld, refill }) {
   // סיבובי חינם ממשיכים לבד. עוצרים כשטבלת התשלומים פתוחה.
   useEffect(() => {
     if (phase !== 'idle' || !free || help) return undefined;
-    const timer = setTimeout(() => { spin(); }, result?.total ? 1700 : 650);
+    const timer = setTimeout(() => { spin(); }, result?.total ? 1900 : 700);
     return () => clearTimeout(timer);
   });
 
@@ -106,85 +118,77 @@ export default function Nefer({ wallet, update, setHeld, refill }) {
 
   const locked = phase !== 'idle' || !!free;
   const at = LINE_BETS.indexOf(lineBet);
+  const broke = phase === 'idle' && !free && isBroke(balance);
+  const won = free || result?.ended ? (free?.won ?? result.ended.won) : result?.total || 0;
 
   return (
     <main className={`slot ${free ? 'bonus' : ''}`}>
-      <div className="sky" aria-hidden="true" />
-      <header className="slot-head">
-        <Sym id="queen" className="portrait" />
-        <div>
-          <h1 className="font-display">נֶפֶר והירח המתמלא</h1>
-          <div className="phases" aria-label={free ? `זכיות פי ${free.mult}` : 'הירח מתמלא בסיבובי החינם'}>
-            {Array.from({ length: MAX_MULT }, (_, i) => (
-              <span key={i} className={free && free.mult === i + 1 ? 'now' : ''}>
-                <MoonPhase phase={i + 1} /><b dir="ltr">×{i + 1}</b>
-              </span>
-            ))}
-          </div>
+      <div className="wall" aria-hidden="true" />
+      <img className="statue left" src={art('statue')} alt="" />
+      <img className="statue right" src={art('statue')} alt="" />
+      <div className="cabinet">
+        <header>
+          <img className="queen" src={art('queen')} alt="" />
+          <h1><img src={art('logo')} alt="Nefer's Gold" /></h1>
+        </header>
+        <div className={`mults ${free ? 'on' : ''}`} aria-label={free ? `Multiplier ${free.mult}` : 'Multipliers in the free spins bonus'}>
+          {Array.from({ length: MAX_MULT }, (_, i) => <span key={i} className={free && free.mult === i + 1 ? 'now' : ''}>×{i + 1}</span>)}
         </div>
-      </header>
-
-      <Reels ref={reels} start={START} result={result} />
-
-      <div className="controls">
-        <p className="says" role="status"><Message phase={phase} result={result} free={free} canPay={canPay} broke={isBroke(balance)} /></p>
-        <div className="row">
-          <div className="bet">
-            <span id="bet-label">הימור לסיבוב</span>
-            <div role="group" aria-labelledby="bet-label">
-              <button type="button" aria-label="להגדיל הימור" disabled={locked || at === LINE_BETS.length - 1} onClick={() => changeBet(1)}>+</button>
-              <strong>{money(bet)}</strong>
-              <button type="button" aria-label="להקטין הימור" disabled={locked || at === 0} onClick={() => changeBet(-1)}>−</button>
+        <Reels ref={reels} start={START} result={result} />
+        <p className="says" role="status"><Message phase={phase} result={result} free={free} canPay={canPay} broke={broke} /></p>
+        <div className="panel">
+          <dl>
+            <div><dt>Balance</dt><dd>{money(shownBalance)}</dd></div>
+            <div className={won ? 'hit' : ''}><dt>{free ? 'Bonus win' : 'Win'}</dt><dd>{money(won)}</dd></div>
+            <div><dt>Total bet</dt><dd>{money(bet)}</dd></div>
+          </dl>
+          <div className="keys">
+            <button type="button" className="key" onClick={() => { wakeSound(); sounds.click(); setHelp(true); }}>Pays</button>
+            {broke
+              ? <button type="button" className="spin" onClick={() => { wakeSound(); sounds.cash(); refill(); }}><span>Refill</span></button>
+              : (
+                <button type="button" className={`spin ${phase === 'spin' ? 'stop' : ''}`} onClick={press} disabled={!(phase === 'spin' || (phase === 'idle' && canPay))}>
+                  <span>{phase === 'spin' ? 'Stop' : 'Spin'}</span>
+                </button>
+              )}
+            <div className="bet" role="group" aria-label="Bet">
+              <button type="button" className="key" aria-label="Lower bet" disabled={locked || at === 0} onClick={() => changeBet(-1)}>−</button>
+              <button type="button" className="key" aria-label="Raise bet" disabled={locked || at === LINE_BETS.length - 1} onClick={() => changeBet(1)}>+</button>
             </div>
           </div>
-          {!canPay && phase === 'idle' && isBroke(balance)
-            ? <button type="button" className="spin refill" onClick={() => { wakeSound(); refill(); }}>ערימה חדשה</button>
-            : (
-              <button type="button" className="spin" onClick={press} disabled={phase === 'intro' || phase === 'outro' || (phase === 'idle' && !canPay)}>
-                {phase === 'spin' ? 'עצירה' : 'סיבוב'}
-              </button>
-            )}
-          <button type="button" className="info" onClick={() => setHelp(true)}>טבלת תשלומים</button>
         </div>
       </div>
 
       {help && <Paytable lineBet={lineBet} onClose={() => setHelp(false)} />}
-      {phase === 'intro' && (
-        <Sheet title={free.left === 1 ? 'סיבוב חינם אחד' : `${free.left} סיבובי חינם`} action="להתחיל" onClose={() => { wakeSound(); setPhase('idle'); }}>
-          <MoonPhase phase={free.mult} className="mx-auto w-28" />
-          <p className="text-center">כל זכייה ממלאת את הירח ומגדילה את הזכיות הבאות, עד פי {MAX_MULT}.</p>
-        </Sheet>
-      )}
+      {phase === 'bigwin' && <BigWin amount={result.total} bet={bet} onClose={() => afterWin.current?.()} />}
+      {phase === 'intro' && <BonusIntro free={free} onClose={() => { wakeSound(); setPhase('idle'); }} />}
       {phase === 'outro' && (
-        <Sheet
-          title="הבונוס נגמר"
-          action="חזרה למשחק"
+        <BonusEnd
+          ended={result.ended}
+          bet={bet}
           onClose={() => {
             setView({ free: null });
             setResult(null);
             setPhase('idle');
           }}
-        >
-          <p className="text-center">ב־{result.ended.total} סיבובי חינם זכית ב־</p>
-          <p className="font-display text-center text-5xl">{money(result.ended.won)}</p>
-        </Sheet>
+        />
       )}
     </main>
   );
 }
 
 function Message({ phase, result, free, canPay, broke }) {
-  const left = free && (['סיבוב החינם האחרון', 'נשאר סיבוב חינם אחד'][free.left] || `נשארו ${free.left} סיבובי חינם`);
-  if (phase === 'spin' && !result) return left || 'בהצלחה!';
-  if (result?.spins) return result.wasFree ? `עוד ${result.spins} סיבובי חינם!` : `${result.moons} ירחים! נפתח הבונוס`;
+  const left = free && (['Last free spin', '1 free spin left'][free.left] || `${free.left} free spins left`);
+  if (phase === 'spin') return left || 'Good luck!';
+  if (result?.spins) return result.wasFree ? `${result.spins} more free spins!` : `${result.scatters} scarabs! Bonus unlocked`;
   if (result?.total) {
     // הפסד חלקי לא מוצג כזכייה
-    if (result.total < result.cost) return `חזרו ${money(result.total)} מתוך ${money(result.cost)}`;
+    if (result.total < result.cost) return `${money(result.total)} back of ${money(result.cost)} bet`;
     const top = result.wins.reduce((a, b) => (b.amount > (a?.amount || 0) ? b : a), null);
-    return <><b>זכית ב־{money(result.total)}</b>{top && ` · ${top.count} × ${NAMES[top.symbol]}`}{result.mult > 1 && ` · פי ${result.mult}`}</>;
+    return <><b>Win {money(result.total)}</b>{top && ` · ${top.count} × ${NAMES[top.symbol]}`}{result.mult > 1 && ` · ×${result.mult}`}</>;
   }
   if (left) return left;
-  if (broke) return 'נגמרו המטבעות. קחו ערימה חדשה, בחינם.';
-  if (!canPay) return 'אין מספיק מטבעות להימור הזה. אפשר להקטין אותו.';
-  return result ? 'הפעם לא. עוד סיבוב?' : 'לוחצים על סיבוב כדי להתחיל';
+  if (broke) return 'Out of coins. Take a new stack, free.';
+  if (!canPay) return 'Not enough coins for this bet. Try a lower one.';
+  return result ? 'No win this time' : '20 lines · 3 scarabs start the bonus';
 }

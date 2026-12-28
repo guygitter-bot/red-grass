@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { START_MONEY, loadState, money, saveState } from './lib/store';
 import { setSound, wakeSound } from './lib/sound';
-import { isDark, toggleTheme } from './lib/theme';
-import { SymbolDefs } from './components/Symbols';
+import { art } from './lib/art';
 import Lobby from './screens/Lobby';
 import Nefer from './screens/Nefer';
 
@@ -13,7 +12,6 @@ export default function App() {
   const [wallet, setWallet] = useState(loadState);
   const [held, setHeld] = useState(0); // זכייה שכבר נשמרה אבל הגלגלים עוד לא הראו אותה
   const [path, setPath] = useState(route);
-  const [dark, setDark] = useState(isDark);
 
   useEffect(() => {
     const onHash = () => {
@@ -36,27 +34,18 @@ export default function App() {
   const refill = () => update({ balance: START_MONEY });
 
   const Screen = SCREENS[path];
+  const shown = wallet.balance - held;
   return (
-    <div className="flex min-h-dvh flex-col bg-page text-ink">
-      <SymbolDefs />
+    <div className="app">
       <nav className="topbar">
-        {Screen
-          ? <a href="#/" className="top-btn">לכל המשחקים</a>
-          : <span className="font-display text-xl">קזינו כאילו</span>}
-        <span className="purse" aria-label={`יתרה ${wallet.balance - held} מטבעות וירטואליים`}>
-          <i aria-hidden="true" />{money(wallet.balance - held)}
-        </span>
-        <span className="flex gap-1">
-          <button type="button" className="top-btn" aria-pressed={wallet.sound} onClick={() => { wakeSound(); update({ sound: !wallet.sound }); }}>
-            {wallet.sound ? 'להשתיק' : 'עם קול'}
-          </button>
-          <button type="button" className="top-btn" onClick={() => setDark(toggleTheme())}>{dark ? 'יום' : 'לילה'}</button>
-        </span>
+        {Screen ? <a href="#/">Lobby</a> : <span />}
+        <span className="note">Virtual coins only</span>
+        <span className="purse"><img src={art('coin')} alt="Balance" /><b>{money(shown)}</b></span>
+        <button type="button" onClick={() => { wakeSound(); update({ sound: !wallet.sound }); }}>{wallet.sound ? 'Sound on' : 'Sound off'}</button>
       </nav>
       {Screen
-        ? <Screen wallet={wallet} update={update} setHeld={setHeld} refill={refill} />
+        ? <Screen wallet={wallet} shownBalance={shown} update={update} setHeld={setHeld} refill={refill} />
         : <Lobby wallet={wallet} refill={refill} />}
-      {Screen && <p className="note">כסף וירטואלי בלבד. אין כאן כסף אמיתי ואין מה למשוך.</p>}
     </div>
   );
 }

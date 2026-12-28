@@ -1,6 +1,6 @@
 name: casino
 
-# קזינו כאילו (casino/):
+# Play Money Palace (casino/):
 # casino/web -> Cloudflare Pages "keilu-casino" -> https://keilu-casino.pages.dev
 on:
   push:

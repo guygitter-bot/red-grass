@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-// חלון שנפתח מעל המסך (הודעות וטבלת תשלומים)
-export default function Sheet({ title, onClose, children, action }) {
+// חלון מידע שנפתח מעל המסך
+export default function Sheet({ title, onClose, children }) {
   const box = useRef(null);
   const button = useRef(null);
   useEffect(() => {
@@ -12,9 +12,9 @@ export default function Sheet({ title, onClose, children, action }) {
   }, []);
   return (
     <dialog ref={box} className="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      <h2 className="font-display text-2xl">{title}</h2>
+      <h2>{title}</h2>
       <div className="sheet-body">{children}</div>
-      <button ref={button} type="button" className="btn-main w-full" onClick={onClose}>{action || 'סגירה'}</button>
+      <button ref={button} type="button" className="btn-gold" onClick={onClose}>Close</button>
     </dialog>
   );
 }

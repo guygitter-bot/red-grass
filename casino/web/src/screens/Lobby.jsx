@@ -1,26 +1,27 @@
 import { GAMES } from '../games';
 import { START_MONEY, isBroke, money } from '../lib/store';
-import { Sym } from '../components/Symbols';
+import { art } from '../lib/art';
 
 export default function Lobby({ wallet, refill }) {
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 lg:pt-12">
-      <h1 className="font-display text-4xl leading-tight lg:text-6xl">מהמרים בכאילו</h1>
-      <p className="mt-2 max-w-prose text-lg text-muted">
-        כל המטבעות כאן וירטואליים. אי אפשר לקנות אותם ואי אפשר להמיר אותם לכסף.
-      </p>
-      {isBroke(wallet.balance) && (
-        <button type="button" className="btn-main mt-5" onClick={refill}>לקבל {money(START_MONEY)} מטבעות חדשים</button>
-      )}
+    <main className="lobby">
+      <div className="wall" aria-hidden="true" />
+      <h1><img src={art('casino')} alt="Play Money Palace" /></h1>
+      <p>Every coin here is virtual. You can't buy them or cash them out.</p>
+      {isBroke(wallet.balance) && <button type="button" className="btn-gold" onClick={refill}>Take {money(START_MONEY)} new coins</button>}
       {GAMES.map((g) => (
         <a key={g.id} href={`#/${g.id}`} className="game">
-          <div className="game-art" aria-hidden="true">{g.art.map((s) => <Sym key={s} id={s} />)}</div>
+          <div className="game-art" aria-hidden="true">
+            <div className="burst" />
+            {g.symbols.map((s) => <img key={s} className="sym" src={art(s)} alt="" />)}
+            <img className="hero" src={art(g.hero)} alt="" />
+          </div>
           <div className="game-text">
-            <h2 className="font-display text-3xl lg:text-4xl">{g.name}</h2>
+            <h2><img src={art(g.logo)} alt={g.name} /></h2>
             <p>{g.kind}. {g.text}</p>
-            {wallet[g.id].free && <p><b>סיבובי חינם שמחכים לך: {wallet[g.id].free.left}</b></p>}
-            {wallet[g.id].best > 0 && <p>הזכייה הגדולה שלך: <b>{money(wallet[g.id].best)}</b></p>}
-            <span className="btn-main mt-4 inline-block">לשחק</span>
+            {wallet[g.id].free && <p><b>Free spins waiting: {wallet[g.id].free.left}</b></p>}
+            {wallet[g.id].best > 0 && <p>Your biggest win: <b>{money(wallet[g.id].best)}</b></p>}
+            <span className="btn-gold">Play</span>
           </div>
         </a>
       ))}

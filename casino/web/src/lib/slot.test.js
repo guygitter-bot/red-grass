@@ -13,8 +13,8 @@ function seeded(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-// עצירות שמראות בדיוק את מספר הירחים המבוקש
-function stopsWithMoons(count) {
+// עצירות שמראות בדיוק את מספר החרפושיות המבוקש
+function stopsWithScatters(count) {
   return STRIPS.map((strip, r) => strip.findIndex((_, i) => {
     const has = [0, 1, 2].some((k) => strip[(i + k) % strip.length] === SCATTER);
     return has === r < count;
@@ -27,23 +27,23 @@ describe('קווים ותשלומים', () => {
     expect(LINES.flat().every((r) => r >= 0 && r < 3)).toBe(true);
   });
   it('רצף נספר רק משמאל, ומשלושה ומעלה', () => {
-    expect(linePay(['cat', 'cat', 'cat', 'sun', 'cat'])).toEqual({ symbol: 'cat', count: 3, pay: PAYS.cat[0] });
-    expect(linePay(['sun', 'cat', 'cat', 'cat', 'cat'])).toBe(null);
-    expect(linePay(['cat', 'cat', 'sun', 'cat', 'cat'])).toBe(null);
+    expect(linePay(['bird', 'bird', 'bird', 'eye', 'bird'])).toEqual({ symbol: 'bird', count: 3, pay: PAYS.bird[0] });
+    expect(linePay(['eye', 'bird', 'bird', 'bird', 'bird'])).toBe(null);
+    expect(linePay(['bird', 'bird', 'eye', 'bird', 'bird'])).toBe(null);
   });
-  it('המלכה מחליפה סמלים אבל לא ירח', () => {
-    expect(linePay(['queen', 'drop', 'queen', 'drop', 'sun'])).toMatchObject({ symbol: 'drop', count: 4 });
-    expect(linePay(['queen', 'moon', 'cat', 'cat', 'cat'])).toBe(null);
-    expect(linePay(['moon', 'moon', 'moon', 'moon', 'moon'])).toBe(null);
+  it('המסכה מחליפה סמלים אבל לא חרפושית', () => {
+    expect(linePay(['mask', 'chalice', 'mask', 'chalice', 'eye'])).toMatchObject({ symbol: 'chalice', count: 4 });
+    expect(linePay(['mask', 'scarab', 'bird', 'bird', 'bird'])).toBe(null);
+    expect(linePay(['scarab', 'scarab', 'scarab', 'scarab', 'scarab'])).toBe(null);
   });
-  it('משולם הטוב מבין רצף מלכות ורצף הסמל', () => {
-    expect(linePay(['queen', 'queen', 'queen', 'drop', 'sun'])).toMatchObject({ symbol: 'queen', count: 3 });
-    expect(linePay(['queen', 'queen', 'queen', 'cat', 'cat'])).toMatchObject({ symbol: 'cat', count: 5 });
-    expect(linePay(Array(5).fill('queen'))).toMatchObject({ symbol: 'queen', count: 5 });
+  it('משולם הטוב מבין רצף מסכות ורצף הסמל', () => {
+    expect(linePay(['mask', 'mask', 'mask', 'chalice', 'eye'])).toMatchObject({ symbol: 'mask', count: 3 });
+    expect(linePay(['mask', 'mask', 'mask', 'bird', 'bird'])).toMatchObject({ symbol: 'bird', count: 5 });
+    expect(linePay(Array(5).fill('mask'))).toMatchObject({ symbol: 'mask', count: 5 });
   });
-  it('ירחים משלמים בכל מקום על הלוח', () => {
-    const g = [['moon', 'drop', 'sun'], ['leaf', 'coral', 'moon'], ['cat', 'moon', 'boat'], ['sun', 'leaf', 'drop'], ['sun', 'leaf', 'drop']];
-    expect(evaluate(g, 5, 2)).toMatchObject({ moons: 3, moonWin: 2 * 100 * 2, spins: 8 });
+  it('חרפושיות משלמים בכל מקום על הלוח', () => {
+    const g = [['scarab', 'chalice', 'eye'], ['ring', 'hippo', 'scarab'], ['bird', 'scarab', 'ram'], ['eye', 'ring', 'chalice'], ['eye', 'ring', 'chalice']];
+    expect(evaluate(g, 5, 2)).toMatchObject({ scatters: 3, scatterWin: 2 * 100 * 2, spins: 8 });
   });
 });
 
@@ -58,16 +58,16 @@ describe('סיבוב', () => {
   it('אי אפשר להמר יותר ממה שיש', () => {
     expect(playRound({ balance: 99, lineBet: 5, free: null }, seeded(1))).toBe(null);
   });
-  it('3 ירחים פותחים 8 סיבובי חינם שלא עולים כסף', () => {
-    const a = playRound({ balance: 100, lineBet: 5, free: null }, seeded(1), stopsWithMoons(3));
+  it('3 חרפושיות פותחים 8 סיבובי חינם שלא עולים כסף', () => {
+    const a = playRound({ balance: 100, lineBet: 5, free: null }, seeded(1), stopsWithScatters(3));
     expect(a.state.free).toMatchObject({ left: 8, total: 8, mult: 1, lineBet: 5, won: 0 });
     const b = playRound({ ...a.state, balance: 0 }, seeded(1));
     expect(b.result.cost).toBe(0);
     expect(b.state.balance).toBe(b.result.total);
   });
-  it('זכייה בסיבוב חינם ממלאת את הירח, עד פי 5', () => {
+  it('זכייה בסיבוב חינם מעלה את המכפיל, עד פי 5', () => {
     const free = { left: 8, total: 8, mult: 4, lineBet: 1, won: 0 };
-    const stops = stopsWithMoons(3);
+    const stops = stopsWithScatters(3);
     const a = playRound({ balance: 0, lineBet: 50, free }, seeded(1), stops);
     expect(a.result.total).toBe(evaluate(gridAt(stops), 1, 4).total);
     expect(a.state.free).toMatchObject({ mult: 5, left: 15, total: 16, won: a.result.total });
@@ -75,7 +75,7 @@ describe('סיבוב', () => {
   });
   it('הבונוס נגמר עם סיכום, ולא עובר את התקרה', () => {
     const last = { left: 1, total: MAX_FREE, mult: 2, lineBet: 1, won: 30 };
-    const { state, result } = playRound({ balance: 0, lineBet: 1, free: last }, seeded(1), stopsWithMoons(3));
+    const { state, result } = playRound({ balance: 0, lineBet: 1, free: last }, seeded(1), stopsWithScatters(3));
     expect(state.free).toBe(null);
     expect(result.ended).toEqual({ won: 30 + result.total, total: MAX_FREE });
   });
