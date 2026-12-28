@@ -347,7 +347,7 @@ export class SeaStage {
     u.uSunScr.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5, sp.z < 1 && Math.abs(sp.x) < 1.2 && Math.abs(sp.y) < 1.2 && !this.t.night ? 0.32 * (1 - s) : 0);
     this.spray(dt);
     this.puffs.update(dt, { x: 0, y: 0, z: 0 }, cam.position);
-    post.render(cam, cam.position, dt, { pbr: true, blur: 0, atm: true, clouds: true, exp: this.t.exp * (this.t.night ? 2.3 : 1) * (1 - 0.12 * s), cut: this.t.night ? 0.35 : 2.6 }, this.fx);
+    post.render(cam, cam.position, dt, { pbr: true, blur: 0, atm: true, clouds: true, exp: this.t.exp * (this.t.night ? 3.3 : 1) * (1 - 0.34 * s), cut: this.t.night ? 0.35 : 2.6 }, this.fx);
     this.on.hud?.(this);
   }
 
@@ -508,7 +508,7 @@ export class SeaStage {
       cam.quaternion.setFromEuler(new THREE.Euler(e.x * 0.72, e.y, e.z * 0.62, 'YXZ')).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(pitch + look.y, -1.2, 0.9), yaw + look.x, 0, 'YXZ')));
     };
     const v = this.view;
-    if (v === 'helm') deck([tall ? 0 : 0.34 * (Math.abs(b.heel) > 0.06 ? Math.sign(-b.heel) : 1), 2.62, 5.2], 0, tall ? -0.13 : -0.09);
+    if (v === 'helm') deck([(tall ? 0.5 : 0.34) * (Math.abs(b.heel) > 0.06 ? Math.sign(-b.heel) : 1), 2.62, 5.2], 0, tall ? -0.13 : -0.09);
     else if (v === 'bow') deck(b.hoist > 0.3 ? [0.95 * b.side, 2.7, -4.3] : [0.35, 2.75, -4.4], b.hoist > 0.3 ? -0.3 * b.side : 0, -0.16);
     else if (v === 'aft') deck([0, 2.7, 4.0], Math.PI, -0.2);
     else if (v === 'dock') {

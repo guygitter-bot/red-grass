@@ -87,8 +87,8 @@ export class Water {
             #endif
             sky = mix(sky, c.rgb, c.a*e); }
           // גוף המים: כחול עמוק בים, ירקרק במעגן ובים סוף, ואור שעובר דרך ראש הגל
-          vec3 deep = mix(vec3(0.0045,0.030,0.052), vec3(0.003,0.040,0.066), uWarm), harb = mix(vec3(0.012,0.052,0.056), vec3(0.008,0.085,0.098), uWarm);
-          vec3 body = mix(harb, deep, sh);
+          vec3 deep = mix(vec3(0.0045,0.030,0.052), vec3(0.003,0.040,0.066), uWarm), harb = mix(vec3(0.012,0.043,0.058), vec3(0.007,0.074,0.100), uWarm);
+          vec3 body = mix(harb, deep, sh)*(1.0+1.1*nv); // מלמעלה רואים יותר לתוך המים
           float sun = max(uSunDir.y,0.05); float thin = clamp(wv.x*0.32+0.12,0.0,1.0)*sh;
           float back = pow(max(dot(-V,normalize(uSunDir*vec3(1.0,0.35,1.0))),0.0),3.0);
           vec3 lit = uSunRgb*sun*0.75+uAmbient;
@@ -99,7 +99,7 @@ export class Water {
           // קצף: ראשי גלים שנשברים ברוח, פסי רוח בסערה, וסביב היאכטה
           float fn = texture2D(uWave, p/17.0-w*0.02).b*0.55+texture2D(uWave, p.yx/6.3+0.3).b*0.45; float fn2 = texture2D(uNoise, p/3.4).b;
           float crest = wv.x/(0.25+0.9*uAmp[3]+uAmp[4]+0.8*uAmp[5]) + (length(big)*2.2-0.25);
-          float cap = smoothstep(0.75-0.55*uGloomS,1.35-0.45*uGloomS, crest+(fn-0.45)*1.7+(gust-1.0)*0.4)*smoothstep(0.32,0.62,uWind)*sh*(1.0-smoothstep(900.0,3500.0,D));
+          float cap = smoothstep(0.75-0.22*uGloomS,1.35-0.15*uGloomS, crest+(fn-0.45)*1.7+(gust-1.0)*0.4)*smoothstep(0.32,0.62,uWind)*sh*(1.0-smoothstep(900.0,3500.0,D));
           float cr = dot(p,vec2(uWindDir.y,-uWindDir.x)), al = dot(p,uWindDir);
           float streak = smoothstep(0.56,0.80, texture2D(uNoise, vec2(cr/7.0, al/110.0)).r)*smoothstep(0.75,1.0,uWind)*0.42*sh*(1.0-smoothstep(120.0,900.0,D));
           float go = clamp(uGo*0.27,0.0,1.4), arm = (6.0-L.x);

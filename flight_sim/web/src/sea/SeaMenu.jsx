@@ -5,7 +5,7 @@ import { LESSONS, WX } from './voyage.js';
 import { frame, inside, project } from './chart.js';
 import { Switch } from '../components/Sheets.jsx';
 
-const MODES = [['trip', 'הפלגה'], ['lesson', 'שיעורי עגינה'], ['free', 'שייט חופשי']];
+const MODES = [['trip', 'הפלגה'], ['lesson', 'שיעורים'], ['free', 'שייט חופשי']];
 const TIMES = [['morning', 'בוקר'], ['noon', 'צהריים'], ['sunset', 'שקיעה'], ['night', 'לילה']];
 const nf = new Intl.NumberFormat('he-IL');
 const Stars = ({ n }) => (n ? <span dir="ltr" className="text-sm" aria-label={`${n} כוכבים מתוך 3`}>{'★'.repeat(n)}{'☆'.repeat(3 - n)}</span> : null);
@@ -25,12 +25,14 @@ function Chart({ set, rt, change }) {
   const f = useMemo(() => maps && frame(maps, trip ? rt.pts : HOME.filter((p) => p.id !== 'eilat').map((p) => [p.lat, p.lon])), [maps, rt, trip]);
   if (!f) return <div className="sea-map" />;
   const { m, u, view } = f;
-  const seen = [...HOME, ...WORLD].filter((p) => inside(m, [p.lat, p.lon]));
   const show = (p) => p.id === set.from || (trip && p.id === set.to);
+  // הנבחרים אחרונים, כדי שיהיו מעל השכנים
+  const seen = [...HOME, ...WORLD].filter((p) => inside(m, [p.lat, p.lon])).sort((a, b) => show(a) - show(b));
   return (
     <div className="sea-map">
       <svg viewBox={view.join(' ')} aria-hidden="true">
-        <path d={m.d} fill="#d5e8f6" stroke="#fff" strokeWidth={u * 0.35} />
+        {m === maps.near && <path d={`M-3000-3000H4000V4000H0V${m.h}H${m.w}V0H-3000Z`} fill="#d5e8f6" />}
+        <path d={m.d} fill="#d5e8f6" />
         {trip && <path d={`M${f.xy.map((p) => p.join(' ')).join('L')}`} fill="none" stroke="#fff" strokeWidth={u * 0.9} strokeDasharray={`${u * 2.4} ${u * 1.8}`} strokeLinejoin="round" strokeLinecap="round" />}
         {seen.map((p) => {
           const [x, y] = project(m, [p.lat, p.lon]);
@@ -68,7 +70,7 @@ export default function SeaMenu({ set, change, onBack, onSail }) {
         </div>
       </header>
       <section className="sea-panel">
-        <h1 className="display">{mode === 'trip' ? <>{portById(set.from).name}<br />{to.name}</> : mode === 'lesson' ? L.name : `סביב ${portById(set.from).name}`}</h1>
+        <h1 className="display">{mode === 'trip' ? <>{portById(set.from).name} <br />{to.name}</> : mode === 'lesson' ? L.name : `סביב ${portById(set.from).name}`}</h1>
         <p className="sea-note">
           {mode === 'trip' && <>{nf.format(rt.nm)} מייל ימי, {howLong(rt.nm)} בים. במשחק זה כמה דקות{rt.suez ? '. הדרך עוברת בתעלת סואץ' : ''}. <Stars n={set.ports[set.to]} /></>}
           {mode === 'lesson' && <>{L.text}. <Stars n={set.lessons[set.lesson]} /></>}

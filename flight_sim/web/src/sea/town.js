@@ -329,9 +329,9 @@ export class Town {
       cliff: () => {},
       palms: () => {},
       arch: () => {
-        // גשר קשת מפלדה מאחורי העיר, מעל המים שמצד שמאל
-        const x0 = -920;
-        const z = -150;
+        // גשר קשת מפלדה מעל המים, משמאל למעגן
+        const x0 = -760;
+        const z = 40;
         const o = { c: [0.17, 0.18, 0.19], r: 0.7 };
         const top = (t) => 62 + 74 * (1 - (2 * t - 1) ** 2);
         const low = (t) => 12 + 104 * (1 - (2 * t - 1) ** 2);
@@ -343,12 +343,12 @@ export class Town {
           K.tube([[X(a), top(a), z + s], [X(b), top(b), z + s]], 1.7, o).tube([[X(a), low(a), z + s], [X(b), low(b), z + s]], 1.7, o).tube([[X(a), top(a), z + s], [X(b), low(b), z + s]], 0.8, o).tube([[X(b), top(b), z + s], [X(b), low(b), z + s]], 0.8, o);
           if (low(b) > 52) K.tube([[X(b), low(b), z + s], [X(b), 52, z + s]], 0.5, o);
         }
-        K.box(760, 4, 42, x0 + 250, 50, z, o);
+        K.box(620, 4, 42, x0 + 250, 50, z, o);
         for (const x of [x0 - 8, x0 + 508]) for (const s of [-18, 18]) K.box(17, 90, 13, x, 44, z + s, st);
       },
       shells: () => {
-        const X = -330;
-        const Z = 26;
+        const X = 335;
+        const Z = 30;
         K.box(150, 9, 96, X, 2.5, Z, { c: [0.42, 0.33, 0.28], k: KIND.concrete });
         const shell = (x, z, s, d) => {
           for (const q of [-1, 1]) {
@@ -395,7 +395,7 @@ export class Town {
   boats(H) {
     const tint = (r) => (r < 0.62 ? [1, 1, 1] : r < 0.74 ? [0.2, 3.5, 1.2] : r < 0.82 ? [18, 0.8, 0.3] : r < 0.93 ? [-0.02, -0.05, -0.14] : [-0.25, -0.03, -0.03]);
     this.fleet = [];
-    for (const [kind, geo] of [['sail', moored()], ['motor', motor()]]) {
+    for (const [kind, geo] of [['sail', moored(this.tier.id !== 'full')], ['motor', motor()]]) {
       const list = H.boats.filter((b) => b.kind === kind);
       const im = this.instances(geo, list.map((b) => {
         const k = b.len / 12.4;

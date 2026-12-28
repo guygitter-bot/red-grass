@@ -185,16 +185,19 @@
   }
 
   /* היאכטה: מפת ים מאחור, ולוח הבחירות עליה */
-  .sea-menu { overflow: hidden; background: #1f7fc4; }
-  .sea-map { position: fixed; inset: 64px 12px 54dvh; z-index: -1; }
+  .sea-menu { height: 100dvh; overflow: hidden; background: #1f7fc4; }
+  .sea-menu .home-head { order: -1; }
+  .sea-menu .home-back { padding: 0 12px 0 14px; border-radius: 10px; background: rgb(9 58 102 / .72); }
+  @media (max-width: 480px) { .sea-menu .home-head { flex-wrap: nowrap; gap: 6px; } .sea-menu .home-back { padding: 0 8px; gap: 2px; font-size: 15px; white-space: nowrap; } .sea-menu .home-mode button { padding: 0 8px; font-size: 14px; } }
+  .sea-map { position: relative; flex: 1; min-height: 0; z-index: -1; }
   .sea-map svg { width: 100%; height: 100%; overflow: visible; }
   .sea-map g { cursor: pointer; }
-  .sea-panel { margin-top: auto; display: grid; gap: 10px; margin-inline: -16px; margin-bottom: calc(-1 * max(14px, env(safe-area-inset-bottom))); padding: 14px 16px max(14px, env(safe-area-inset-bottom)); background: rgb(9 58 102 / .96); }
+  .sea-panel { flex: none; display: grid; gap: 10px; margin-inline: -16px; margin-bottom: calc(-1 * max(14px, env(safe-area-inset-bottom))); padding: 14px 16px max(14px, env(safe-area-inset-bottom)); background: rgb(9 58 102 / .96); }
   .sea-panel h1 { font-size: 40px; }
   .sea-note { font-size: 15px; line-height: 1.35; min-height: 2.7em; }
   .sea-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sea-easy > button { border: 0; padding-block: 0; }
-  .sea-easy span { color: #fff; }
+  .sea-easy span { color: #fff !important; }
   .sea-easy button > span:last-child { background: rgb(255 255 255 / .3); }
   .sea-easy button[aria-checked="true"] > span:last-child { background: #fff; }
   .sea-easy button[aria-checked="true"] > span:last-child span { background: #0b63b4; }
@@ -202,8 +205,15 @@
   .sea-lessons button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 10px; border-radius: 8px; text-align: start; font-weight: 600; font-size: 14px; line-height: 1.15; background: rgb(255 255 255 / .14); }
   .sea-lessons button span:first-of-type { flex: 1; }
   .sea-lessons button[aria-checked="true"] { background: #fff; color: #0b2f50; }
-  @media (min-width: 700px) {
-    .sea-map { inset: 80px 40px 40px 440px; }
+  @media (orientation: portrait) and (max-height: 760px) {
+    .sea-panel { gap: 7px; }
+    .sea-panel h1 { font-size: 30px; }
+    .sea-panel h1 br { display: none; }
+    .sea-note { min-height: 0; font-size: 14px; }
+    .sea-easy span > span:not(:first-child) { display: none; }
+  }
+  @media (min-width: 700px) and (orientation: landscape) {
+    .sea-map { position: fixed; inset: 90px min(480px, 52vw) 50px 60px; }
     .sea-panel { margin: auto 0 0; width: min(400px, 46vw); border-radius: 14px; padding: 18px; }
   }
   @media (min-width: 900px) and (min-height: 560px) {
@@ -219,11 +229,12 @@
     .sea-opts select { min-height: 40px; }
     .sea-lessons button { min-height: 38px; font-size: 13px; }
     .sea-panel .go { min-height: 46px; }
-    .sea-map { inset: 60px 20px 20px min(420px, 50vw); }
+    .sea-map { position: fixed; inset: 60px min(430px, 52vw) 20px 20px; }
   }
 
   /* מסך ההפלגה */
   .sea-top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: start; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+  .sea-top > div:first-child { padding: 6px 10px; border-radius: 10px; background: var(--color-glass); }
   .sea-dial { width: 86px; height: 86px; }
   .sea-say { position: absolute; top: max(12px, env(safe-area-inset-top)); inset-inline: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none; }
   .sea-task { display: flex; align-items: center; gap: 8px; max-width: 460px; padding: 6px 12px; border-radius: 10px; background: var(--color-glass); font-size: 16px; font-weight: 600; line-height: 1.25; }
@@ -242,6 +253,7 @@
   .sea-keys { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; pointer-events: none; }
   .sea-keys button { pointer-events: auto; }
   .sea-row { display: flex; justify-content: center; gap: 7px; }
+  .sea-row .key:not([aria-pressed='true']) { background: rgb(9 48 82 / .74); }
   .sea-row .key { min-width: 58px; touch-action: manipulation; }
   .sea-tie { min-height: 52px; padding: 0 22px; border-radius: 12px; background: #fff; color: #0b2f50; font-size: 18px; font-weight: 700; }
   @media (orientation: portrait) {

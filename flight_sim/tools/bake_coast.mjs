@@ -37,6 +37,10 @@ function path(res, box, k, min) {
       pts.push(p);
       last = p;
     }
+    // פיג׳י חוצה את קו התאריך ונמרחת לפס לרוחב כל המפה
+    const w = Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0]));
+    const h = Math.max(...pts.map((p) => p[1])) - Math.min(...pts.map((p) => p[1]));
+    if (w > 1000 && h < 20) continue;
     if (pts.length > 2) d += `M${pts.map((p) => p.join(' ')).join('L')}Z`;
   }
   return { box, k, w: Math.round((box[2] - box[0]) * k), h: Math.round((my(box[3]) - my(box[1])) * k), d };

@@ -25,11 +25,11 @@ const steel = { c: C.steel, r: 0.22, m: 0.95 };
 const wire = { c: C.steel, r: 0.35, m: 0.8, seg: 5 };
 
 /** גוף וסיפון. low = יאכטה עוגנת: בלי תא הגה פתוח */
-export function hullKit(K, low) {
+export function hullKit(K, low, lean) {
   const st = [];
-  const N = low ? 14 : 34;
+  const N = lean ? 9 : low ? 14 : 34;
   for (let i = 0; i <= N; i += 1) st.push(6.2 - 12.4 * (i / N) ** 0.92);
-  const M = low ? 7 : 16;
+  const M = lean ? 5 : low ? 7 : 16;
   const ribs = st.map((f) => {
     const w = wide(f);
     const y = sheer(f);
@@ -72,13 +72,14 @@ export function hullKit(K, low) {
   const deck = { c: [0.66, 0.67, 0.66], k: KIND.deck };
   const L = (f, w) => -w;
   const R = (f, w) => w;
-  if (low) strip(6.18, -6.2, L, R, deck, 12);
+  if (low) strip(6.18, -6.2, L, R, deck, lean ? 6 : 12);
   else {
     strip(6.18, -WELL.z0, L, R, deck, 22);
     strip(-WELL.z0, -WELL.z1, L, () => -WELL.w, { ...deck }, 12);
     strip(-WELL.z0, -WELL.z1, () => WELL.w, R, { ...deck }, 12);
     strip(-WELL.z1, -6.2, L, R, { k: KIND.teak }, 3);
   }
+  if (lean) return;
   // שפת הסיפון (פס טיק)
   const n = low ? 10 : 30;
   for (const s of [-1, 1]) {
@@ -244,12 +245,13 @@ function cockpit(K) {
   K.box(0.07, 0.07, 0.07, 0.75, 1.75, 6.12, { c: [0.9, 0.85, 0.7], k: KIND.lamp });
 }
 
-export function moored() {
+/** מפרשית עוגנת. lean = לטלפון, בלי מעקות */
+export function moored(lean) {
   const K = new Kit();
-  hullKit(K, true);
+  hullKit(K, true, lean);
   cabin(K, true);
   mast(K, true);
-  rails(K, true);
+  if (!lean) rails(K, true);
   K.tube([[0, BOOM_Y, MAST_Z + 0.1], [0, BOOM_Y + 0.12, MAST_Z + BOOM_L]], 0.07, { c: C.alu, r: 0.4, m: 0.6 });
   K.tube([[0, BOOM_Y + 0.26, MAST_Z + 0.1], [0, BOOM_Y + 0.22, MAST_Z + BOOM_L * 0.95]], 0.17, { c: [0.03, 0.10, 0.29], r: 0.95, seg: 8 });
   K.box(2.1, 0.5, 2.6, 0, 1.25, 2.9, { c: [0.55, 0.55, 0.53], r: 0.6 });
