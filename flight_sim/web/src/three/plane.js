@@ -526,7 +526,7 @@ export function buildPlane(spec, U) {
       const rpm = 14 + 60 * s.throttle;
       spin += dt * rpm;
       for (const p of fx.props) {
-        if (p.axis) p.group.rotation.y = -s.time * (p.axis === 'x' ? 47 : 29); // הרוטור תמיד באותה מהירות
+        if (p.axis) p.group.rotation.y = -s.time * (p.axis === 'x' ? 37 : 29); // הרוטור תמיד באותה מהירות
         else p.group.rotation.z = p.fan ? spin * 0.7 : spin;
       }
       if (out.gun) out.gun.rotation.y += ((s.gunAim || 0) - out.gun.rotation.y) * (1 - Math.exp(-dt * 8));

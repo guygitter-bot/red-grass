@@ -92,7 +92,7 @@ export class Action {
     if (m.arena) {
       m.arena.units.forEach((u) => {
         const o = new THREE.Mesh(this.g(u.kind, GEO[u.kind]), this.paint);
-        o.rotation.y = u.kind === 'hangar' ? -Math.PI / 2 : u.kind === 'truck' ? 1.2 : u.loop ? -u.hdg : 0.3 + u.x % 1;
+        o.rotation.y = u.kind === 'hangar' ? -Math.PI / 2 : u.kind === 'truck' ? 1.2 : u.loop ? -u.hdg : u.kind === 'flak' ? 0.3 + (u.x % 1) : 0.3;
         if (u.kind === 'sam') {
           // המשגר מסתובב אל המטוס
           const top = new THREE.Mesh(this.g('launcher', () => boxes([[0, 0.3, 0, 2.2, 0.8, 2.2, GREEN], ...[-0.8, 0.8].flatMap((x) => [0.9, 2].map((y) => [x, y, 0.4, 0.95, 0.95, 5.4, SAND]))]).rotateX(-0.42)), this.paint);
