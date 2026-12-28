@@ -10,6 +10,8 @@
 
 בנק תמונות (צילומים אמיתיים שהמשתמש מעלה, לכל עמוד):
   python3 library.py photos [page]                         # רשימת התמונות (JSON: id, page, name, kind, key, w, h), חדשות קודם
+  # used = מתי הופיעה לאחרונה בסרטון. הסדר: אלה שלא הופיעו קודם, ואז מהישנות לחדשות – לבחור מלמעלה
+  python3 library.py photo-used <item-id> <photo-id> [...]  # לרשום אילו תמונות מהבנק הופיעו בסרטון (הראשונה = ההוק)
   python3 library.py photo <id|שם> <dest_dir> [page]       # מוריד תמונה לתיקייה ומדפיס את הנתיב (לפי id, אחרת שם שמכיל את הטקסט)
   python3 library.py photo-add <file> <שם> <kind> <page>  # מעלה תמונה (jpg/png/webp, עד 8MB)
   kind: player / coach / stadium / crest / fans / moment / other · page: united / haifa
@@ -32,6 +34,7 @@ order חסר – אחרי הפריט האחרון. פריט עם אותו id מ�
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -113,8 +116,36 @@ def photos(page=''):
     return [{k: p.get(k) for k in keep} for p in request('POST', '/photos', body)['photos']]
 
 
+def used_dates(items):
+    # לכל תמונה: התאריך האחרון שהופיעה, לפי השורה "תמונות: <id>, <id>" בתקציר של הפריט
+    out = {}
+    for it in items:
+        m = re.search(r'תמונות: ([0-9a-f, ]+)', it.get('summary') or '')
+        for i in re.findall(r'[0-9a-f]{16}', m.group(1)) if m else []:
+            out[i] = max(out.get(i, ''), it.get('created') or '')
+    return out
+
+
 def photo_list(page=''):
-    print(json.dumps(photos(page), ensure_ascii=False, indent=1))
+    used = used_dates(request('POST', '/get', {})['items'])
+    rows = [{**p, 'used': used.get(p['id'], '')} for p in photos(page)]
+    rows.sort(key=lambda p: p['used'])
+    print(json.dumps(rows, ensure_ascii=False, indent=1))
+
+
+def photo_used(item_id, *ids):
+    known = {p['id'] for p in photos()}
+    bad = [i for i in ids if i not in known]
+    if bad:
+        sys.exit(f"אין בבנק: {', '.join(bad)}")
+    item = next((i for i in request('POST', '/get', {})['items'] if i['id'] == item_id), None)
+    if not item:
+        sys.exit(f'אין פריט {item_id}')
+    text = re.sub(r'\s*תמונות: [0-9a-f, ]+', '', item.get('summary') or '').strip()
+    line = f"תמונות: {', '.join(ids)}"
+    item['summary'] = f'{text[:1000 - len(line) - 1]}\n{line}'  # השרת חותך ב-1000 תווים
+    request('POST', '/item', {'item': item})
+    print(f'נרשמו {len(ids)} תמונות: {item_id}')
 
 
 def photo_get(query, dest, page=''):
@@ -159,6 +190,8 @@ def main():
         photo_list(*sys.argv[2:])
     elif cmd == 'photo' and len(sys.argv) in (4, 5):
         photo_get(*sys.argv[2:])
+    elif cmd == 'photo-used' and len(sys.argv) > 3:
+        photo_used(*sys.argv[2:])
     elif cmd == 'photo-add' and len(sys.argv) == 6:
         photo_add(*sys.argv[2:])
     elif cmd == 'get':
