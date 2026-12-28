@@ -56,6 +56,10 @@ export default function Cockpit({ set, crashed, onOpen }) {
           <img src="img/cockpit-wide.webp" alt="" className="cock-img" />
         </picture>
         <h1 className="display" aria-label="מעל הארץ"><span>מעל</span><span>הארץ</span></h1>
+        {/* הסוד: מפרשית קטנה בים שמעבר לחלון. לחיצה עליה פותחת את סימולטור היאכטה */}
+        <button type="button" className="cock-yacht" aria-label="מפרשית בים" onClick={press('sea')}>
+          <svg viewBox="0 0 40 44" aria-hidden="true"><path fill="#fff" d="M21 3c5 9 8 18 9 28H21z" /><path fill="#e3eef6" d="M19 7c-4 9-8 17-12 24h12z" /><path fill="#fff" stroke="#0b2f50" strokeWidth=".8" d="M4 34h32l-5 6H9z" /></svg>
+        </button>
         <button type="button" className="cock-screen cock-missions" onClick={press('missions')}>
           <Radar /><b>משימות</b><small>{stars ? `${stars} מתוך ${MISSIONS.length * 3} כוכבים` : `${MISSIONS.length} משימות מחכות`}</small>
         </button>

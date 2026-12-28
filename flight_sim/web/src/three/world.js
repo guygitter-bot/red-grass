@@ -131,7 +131,7 @@ function plant() {
 }
 
 /** עץ רחב: כרטיסי עלים סביב צמרת לא סימטרית */
-function treeGeo(cards) {
+export function treeGeo(cards) {
   const p = plant();
   const r = rng(5);
   p.trunk(0.24, 0.13, 3.4);
@@ -164,7 +164,7 @@ function treeGeo(cards) {
 }
 
 /** דקל: גזע דק וכפות שנופלות החוצה */
-function palmGeo() {
+export function palmGeo() {
   const p = plant();
   const r = rng(9);
   const H = 8.2;

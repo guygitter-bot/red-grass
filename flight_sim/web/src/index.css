@@ -75,10 +75,15 @@
   .cock-screen b { font-size: max(17px, 2.25cqw); line-height: 1.1; white-space: nowrap; }
   .cock-screen small { font-size: max(12px, 1.12cqw); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cock-screen:hover, .cock-screen:focus-visible { outline: 3px solid #fff; outline-offset: 0; }
+  /* המפרשית הנסתרת: שטה לאט על הים שבחלון. אזור הלחיצה גדול מהציור */
+  .cock-yacht { position: absolute; left: 32%; top: 31%; width: 48px; height: 48px; margin: -24px; display: grid; place-items: center; animation: drift 46s ease-in-out infinite alternate; }
+  .cock-yacht svg { width: max(15px, 1.5cqw); opacity: .92; filter: drop-shadow(0 1px 1px rgb(8 48 88 / .35)); animation: bob 5s ease-in-out infinite alternate; }
   .cock-note { position: absolute; inset-inline: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: 460px; margin-inline: auto; padding: 10px 14px; border-radius: 8px; font-size: 15px; background: rgb(9 58 102 / .95); }
   @media (orientation: portrait) {
     .cock-zoom { width: max(100vw, calc(100dvh * 1000 / 1890)); aspect-ratio: 1000 / 1890; }
     .cock h1 span { top: 13.2%; font-size: 13cqw; }
+    .cock-yacht { left: 20%; top: 32%; }
+    .cock-yacht svg { width: max(16px, 4.4cqw); }
     .cock h1 span:first-child { left: 74%; }
     .cock h1 span:last-child { left: 26%; }
     .cock-screen { top: 45.5%; width: 37.29%; height: 15.44%; padding: 0 2.4cqw 2cqw; }
@@ -178,6 +183,74 @@
     .home-text { min-height: 0; font-size: 14px; line-height: 1.3; }
     .home-opts label { font-size: 0; }
   }
+
+  /* היאכטה: מפת ים מאחור, ולוח הבחירות עליה */
+  .sea-menu { overflow: hidden; background: #1f7fc4; }
+  .sea-map { position: fixed; inset: 64px 12px 54dvh; z-index: -1; }
+  .sea-map svg { width: 100%; height: 100%; overflow: visible; }
+  .sea-map g { cursor: pointer; }
+  .sea-panel { margin-top: auto; display: grid; gap: 10px; margin-inline: -16px; margin-bottom: calc(-1 * max(14px, env(safe-area-inset-bottom))); padding: 14px 16px max(14px, env(safe-area-inset-bottom)); background: rgb(9 58 102 / .96); }
+  .sea-panel h1 { font-size: 40px; }
+  .sea-note { font-size: 15px; line-height: 1.35; min-height: 2.7em; }
+  .sea-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sea-easy > button { border: 0; padding-block: 0; }
+  .sea-easy span { color: #fff; }
+  .sea-easy button > span:last-child { background: rgb(255 255 255 / .3); }
+  .sea-easy button[aria-checked="true"] > span:last-child { background: #fff; }
+  .sea-easy button[aria-checked="true"] > span:last-child span { background: #0b63b4; }
+  .sea-lessons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sea-lessons button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 10px; border-radius: 8px; text-align: start; font-weight: 600; font-size: 14px; line-height: 1.15; background: rgb(255 255 255 / .14); }
+  .sea-lessons button span:first-of-type { flex: 1; }
+  .sea-lessons button[aria-checked="true"] { background: #fff; color: #0b2f50; }
+  @media (min-width: 700px) {
+    .sea-map { inset: 80px 40px 40px 440px; }
+    .sea-panel { margin: auto 0 0; width: min(400px, 46vw); border-radius: 14px; padding: 18px; }
+  }
+  @media (min-width: 900px) and (min-height: 560px) {
+    .sea-panel h1 { font-size: 58px; }
+    .sea-panel { gap: 14px; }
+  }
+  @media (max-height: 559px) and (orientation: landscape) {
+    .sea-panel { gap: 6px; padding: 10px 14px; }
+    .sea-panel h1 { font-size: 26px; }
+    .sea-panel h1 br { display: none; }
+    .sea-note { font-size: 13px; min-height: 0; }
+    .sea-easy { display: none; }
+    .sea-opts select { min-height: 40px; }
+    .sea-lessons button { min-height: 38px; font-size: 13px; }
+    .sea-panel .go { min-height: 46px; }
+    .sea-map { inset: 60px 20px 20px min(420px, 50vw); }
+  }
+
+  /* מסך ההפלגה */
+  .sea-top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: start; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+  .sea-dial { width: 86px; height: 86px; }
+  .sea-say { position: absolute; top: max(12px, env(safe-area-inset-top)); inset-inline: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none; }
+  .sea-task { display: flex; align-items: center; gap: 8px; max-width: 460px; padding: 6px 12px; border-radius: 10px; background: var(--color-glass); font-size: 16px; font-weight: 600; line-height: 1.25; }
+  .sea-task button { flex: none; min-height: 44px; padding: 0 12px; border-radius: 8px; background: rgb(255 255 255 / .2); pointer-events: auto; font-size: 15px; }
+  .sea-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; display: grid; place-items: center; pointer-events: none; }
+  .sea-pin svg { width: 26px; height: 26px; }
+  .sea-pin span { position: absolute; top: 14px; white-space: nowrap; font-size: 14px; font-weight: 700; direction: rtl; }
+  .sea-deck { position: absolute; inset: auto 0 0; display: flex; align-items: end; justify-content: space-between; gap: 8px; pointer-events: none; padding: 0 max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .sea-deck > * { pointer-events: auto; }
+  .sea-wheel { flex: none; width: 138px; height: 138px; border-radius: 50%; background: rgb(9 48 82 / .38); touch-action: none; }
+  .sea-wheel svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .5)); }
+  .sea-lever { position: relative; flex: none; width: 70px; height: 176px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .35); background: var(--color-glass); touch-action: none; text-align: center; font-size: 13px; font-weight: 600; direction: rtl; }
+  .sea-lever > span, .sea-lever > i { position: absolute; inset-inline: 0; }
+  .sea-lever > i { background: #fff; inset-inline: 8px; }
+  .sea-lever > b { position: absolute; inset-inline: 5px; height: 34px; margin-top: -17px; display: grid; place-items: center; border-radius: 9px; background: #fff; color: #0b2f50; font-size: 14px; }
+  .sea-keys { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; pointer-events: none; }
+  .sea-keys button { pointer-events: auto; }
+  .sea-row { display: flex; justify-content: center; gap: 7px; }
+  .sea-row .key { min-width: 58px; touch-action: manipulation; }
+  .sea-tie { min-height: 52px; padding: 0 22px; border-radius: 12px; background: #fff; color: #0b2f50; font-size: 18px; font-weight: 700; }
+  @media (orientation: portrait) {
+    .sea-say { top: calc(max(10px, env(safe-area-inset-top)) + 116px); inset-inline: 12px; }
+    .sea-deck { flex-wrap: wrap; }
+    .sea-keys { order: -1; flex-basis: 100%; }
+  }
 }
+@keyframes drift { from { transform: translateX(-28px); } to { transform: translateX(28px); } }
+@keyframes bob { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 @keyframes art-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
