@@ -39,7 +39,8 @@ export function StickPad({ onMove, invert }) {
   );
 }
 
-export function ThrottlePad({ value, onChange }) {
+/** spring = במסוק: הידית חוזרת לאמצע כשעוזבים */
+export function ThrottlePad({ value, onChange, name = 'גז', spring = false }) {
   const box = useRef(null);
   const set = (e) => {
     const b = box.current.getBoundingClientRect();
@@ -47,7 +48,7 @@ export function ThrottlePad({ value, onChange }) {
   };
   return (
     <div
-      ref={box} data-pad="throttle" role="slider" tabIndex={0} aria-label="גז" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}
+      ref={box} data-pad="throttle" role="slider" tabIndex={0} aria-label={name} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}
       className="relative shrink-0 h-[168px] w-[62px] overflow-hidden rounded-2xl border border-white/35 bg-glass" style={{ touchAction: 'none' }}
       onPointerDown={(e) => {
         e.stopPropagation();
@@ -57,10 +58,12 @@ export function ThrottlePad({ value, onChange }) {
       onPointerMove={(e) => {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) set(e);
       }}
+      onPointerUp={() => spring && onChange(0.5)} onPointerCancel={() => spring && onChange(0.5)}
     >
       <span className="absolute inset-x-0 bottom-0 bg-white/35" style={{ height: `${14 + value * 140}px` }} />
       <span className="absolute inset-x-1.5 h-2 rounded bg-white" style={{ bottom: `${10 + value * 140}px` }} />
-      <span className="hud absolute inset-x-0 top-2 text-center text-[13px] font-semibold">גז</span>
+      <span className="hud absolute inset-x-0 top-2 text-center text-[13px] font-semibold">{name}</span>
+      {spring && <span className="absolute inset-x-0 top-1/2 h-px bg-white/60" />}
     </div>
   );
 }

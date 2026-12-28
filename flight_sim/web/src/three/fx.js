@@ -35,7 +35,7 @@ export class Fx {
       vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: `varying vec2 vU; uniform float uTime, uRpm; uniform vec3 uLight; ${HEAD} void main(){ if(hid()) discard; vec2 p = vU-0.5; float r = length(p)*2.0; if(r>1.0||r<0.12) discard;
         float a = atan(p.y,p.x); float s = 0.5+0.5*sin(a*2.0+uTime*3.1)*sin(a*3.0-uTime*5.0); float tip = smoothstep(0.93,0.96,r);
-        gl_FragColor = vec4(mix(vec3(0.10),vec3(0.9,0.75,0.2),tip)*uLight*0.7, (0.10+0.10*s+tip*0.10)*uRpm); }`,
+        gl_FragColor = vec4(mix(vec3(0.10),vec3(0.42),tip)*uLight*0.7, (0.10+0.10*s+tip*0.10)*uRpm); }`,
     });
     this.lampMat = new THREE.ShaderMaterial({
       uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
@@ -77,6 +77,8 @@ export class Fx {
       if (p.fan) continue;
       const d = new THREE.Mesh(new THREE.PlaneGeometry(p.r * 2, p.r * 2), this.discMat);
       d.position.set(p.x, p.y, p.z);
+      if (p.axis === 'y') d.rotation.x = -Math.PI / 2;
+      if (p.axis === 'x') d.rotation.y = Math.PI / 2;
       this.group.add(d);
     }
     const L = plane.fx.lights;

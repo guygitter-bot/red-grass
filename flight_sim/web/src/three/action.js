@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boxes } from './airfield.js';
 import { buildPlane } from './plane.js';
+import { GEO_MORE, SHIPS, TOP, burn, carrier, cropMaterial, field, flags, mist, paintField, pour, scorch, skim, wake, wash } from './jobs.js';
 import { planeById } from '../lib/planes.js';
 
 const SAND = 0x8d7d5c;
@@ -25,6 +26,7 @@ const GEO = {
   },
   tank: () => boxes([0, 1, 2, 3, 4, 5].map((i) => [0, 4.5, 0, 17.4, 13, 4.8, i % 2 ? 0xb9b6a6 : 0xaeab9b, (i * Math.PI) / 6]).concat([[0, 11.3, 0, 13, 0.6, 13, 0xa09d8c], [9, 5, 0, 0.6, 12, 1.4, DARK]])),
 };
+Object.assign(GEO, GEO_MORE);
 const missileGeo = () => {
   const g = boxes([[0, 0, 0, 0.32, 0.32, 3.6, 0xe4e4e0], [0, 0, -1.95, 0.2, 0.2, 0.5, 0x8a1d1d], [0, 0, 1.5, 1.3, 0.05, 0.6, 0x44484a], [0, 0, 1.5, 0.05, 1.3, 0.6, 0x44484a]]);
   return g;
@@ -71,6 +73,7 @@ export class Action {
     this.items.forEach((o) => {
       this.group.remove(o);
       if (o.userData.own) o.geometry.dispose();
+      o.userData.free?.();
     });
     this.items = [];
     Object.values(this.pool).forEach((l) => {
@@ -89,7 +92,7 @@ export class Action {
     if (m.arena) {
       m.arena.units.forEach((u) => {
         const o = new THREE.Mesh(this.g(u.kind, GEO[u.kind]), this.paint);
-        o.rotation.y = u.kind === 'hangar' ? -Math.PI / 2 : u.kind === 'truck' ? 1.2 : 0.3;
+        o.rotation.y = u.kind === 'hangar' ? -Math.PI / 2 : u.kind === 'truck' ? 1.2 : u.loop ? -u.hdg : 0.3 + u.x % 1;
         if (u.kind === 'sam') {
           // המשגר מסתובב אל המטוס
           const top = new THREE.Mesh(this.g('launcher', () => boxes([[0, 0.3, 0, 2.2, 0.8, 2.2, GREEN], ...[-0.8, 0.8].flatMap((x) => [0.9, 2].map((y) => [x, y, 0.4, 0.95, 0.95, 5.4, SAND]))]).rotateX(-0.42)), this.paint);
@@ -97,10 +100,35 @@ export class Action {
           o.add(top);
           o.userData.top = top;
         }
+        if (TOP[u.kind]) {
+          const top = new THREE.Mesh(this.g(TOP[u.kind][0], GEO[TOP[u.kind][0]]), this.paint);
+          top.position.y = TOP[u.kind][1];
+          o.add(top);
+          o.userData.top = top;
+        }
         u.mesh = this.put(o, u.x, u.y, u.z);
+        if (SHIPS.includes(u.kind)) {
+          this.foam ||= new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1 });
+          const w = new THREE.Mesh(this.g(`wake-${u.kind}`, () => (u.kind === 'ship' ? wake(100, 7) : wake(38, 4))), this.foam);
+          o.add(w);
+          o.userData.wake = w;
+        }
       });
       if (m.def.strip) this.strip(m.center, T);
     }
+    const h = (x, z) => T.height(x, z);
+    if (m.deck) this.put(carrier(this.paint), m.deck.x, 0, m.deck.z).rotation.y = (-m.deck.hdg * Math.PI) / 180;
+    m.fields?.forEach((f) => {
+      this.crop ||= cropMaterial();
+      f.mesh = this.put(field(f, h, this.crop), f.x, f.y, f.z, { flat: true });
+      f.mesh.receiveShadow = true;
+      const k = this.put(new THREE.Mesh(flags(f, h), this.paint), f.x, f.y, f.z);
+      k.userData.own = true;
+    });
+    m.fires?.forEach((f) => {
+      this.char ||= new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 });
+      this.put(new THREE.Mesh(scorch(f, h), this.char), f.x, f.y, f.z, { flat: true }).userData.own = true;
+    });
     m.rings.forEach((r) => {
       const o = new THREE.Mesh(this.g('ring', () => new THREE.TorusGeometry(42, 1.5, 10, 56)), this.ring[1]);
       o.rotation.y = -r.hdg;
@@ -165,10 +193,21 @@ export class Action {
     this.O = O;
     const { m, st } = this;
     for (const o of this.items) o.position.set(o.userData.at.x - O.x, o.userData.at.y, o.userData.at.z - O.z);
-    if (!m) return;
     this.emit += dt;
     const tick = this.emit > 0.045;
     if (tick) this.emit = 0;
+    const { s } = st;
+    if (tick && s.plane.heli) wash(puffs, s, st.groundAt(s.x, s.z));
+    if (tick && (s.skim || m?.scoop)) skim(puffs, s, s.y - s.plane.gear - s.agl);
+    if (!m) return;
+    if (m.fields) m.fields.forEach((f) => paintField(f.mesh, f, dt));
+    if (tick && m.spraying) mist(puffs, s, new THREE.Vector3(1, 0, 0).applyQuaternion(st.plane.root.quaternion));
+    if (tick && m.fires) {
+      const rate = { low: 0.45, phone: 0.75, full: 1 }[st.tier.id];
+      m.fires.forEach((f) => burn(puffs, f, eye, rate));
+      if (m.blobs.length) pour(puffs, m);
+    }
+    m.splash?.forEach((q) => puffs.add({ ...q, y: q.y + 3, vy: 9, r: 6, grow: 9, life: 2.6, c: [0.86, 0.9, 0.93], a: 0.6, rise: 3 }));
     if (m.arena) this.war(m.arena, puffs, tick, sound, eye);
     m.rings.forEach((r, i) => {
       r.mesh.visible = i >= m.i;
@@ -202,8 +241,22 @@ export class Action {
   }
 
   war(a, puffs, tick, sound, eye) {
+    const wrecks = a.units.filter((u) => u.dead).length;
     a.units.forEach((u) => {
+      const ship = SHIPS.includes(u.kind);
+      if (u.loop || (ship && u.dead)) this.drive(u, ship);
       if (u.mesh.userData.top && u.aim !== undefined) u.mesh.userData.top.rotation.y = u.aim + Math.PI - u.mesh.rotation.y;
+      if (u.dead && !u.gone && (ship || TOP[u.kind])) {
+        u.gone = true;
+        u.mesh.material = this.burnt ||= new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1 });
+        const { top, wake: w } = u.mesh.userData;
+        if (w) w.visible = false;
+        if (top) {
+          top.material = this.burnt; // הצריח עף הצידה
+          top.position.add(new THREE.Vector3(0.7, 0.15, 0.4));
+          top.rotation.z = 0.35;
+        }
+      }
       if (u.dead && !u.gone) {
         // נשאר גל שרוף ועשן
         u.gone = true;
@@ -211,7 +264,7 @@ export class Action {
         u.mesh.material = this.burnt ||= new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1 });
         if (u.mesh.userData.top) u.mesh.userData.top.visible = false;
       }
-      if (u.dead && tick && Math.random() < 0.4 && Math.hypot(u.x - eye.x, u.z - eye.z) < 14000) puffs.add({ x: u.x, y: u.y + 3, z: u.z, vx: 3, vy: 11, vz: 1, r: 5, grow: 6, life: 7, hot: 0.4, c: [0.07, 0.065, 0.06], a: 0.75, rise: 8, drag: 0.3 });
+      if (u.dead && tick && (u.sunk || 0) < 0.7 && Math.random() < 0.8 / Math.max(2, wrecks) && Math.hypot(u.x - eye.x, u.z - eye.z) < 14000) puffs.add({ x: u.x, y: u.y + 3, z: u.z, vx: 3, vy: 11, vz: 1, r: 5, grow: 6, life: 7, hot: 0.4, c: [0.07, 0.065, 0.06], a: 0.75, rise: 8, drag: 0.3 });
     });
     if (a.bandits.length) {
       this.each('bandit', a.bandits.filter((b) => !b.dead), () => this.bandit(), (o, b) => {
@@ -258,6 +311,26 @@ export class Action {
       sound?.(e.type, d, e);
     }
     a.events.length = 0;
+  }
+
+  /** טנק וספינה שזזים: מקום, כיוון, נטייה לפי הקרקע, ושקיעה */
+  drive(u, ship) {
+    const o = u.mesh;
+    const sink = u.sunk || 0;
+    const y = ship ? -sink * sink * (u.kind === 'ship' ? 34 : 15) : u.y;
+    o.userData.at = { x: u.x, y, z: u.z };
+    o.position.set(u.x - this.O.x, y, u.z - this.O.z);
+    o.rotation.order = 'YXZ';
+    if (u.loop) o.rotation.y = -u.hdg;
+    if (ship) o.rotation.set(sink * 0.3, o.rotation.y, sink * 0.42 + Math.sin(this.st.time * 0.7 + u.x) * 0.012);
+    else if (!u.dead) {
+      const T = this.st.country.t;
+      const [f, r] = [[Math.sin(u.hdg), -Math.cos(u.hdg)], [Math.cos(u.hdg), Math.sin(u.hdg)]];
+      const d = (v) => (T.height(u.x + v[0] * 3, u.z + v[1] * 3) - T.height(u.x - v[0] * 3, u.z - v[1] * 3)) / 6;
+      o.rotation.x = Math.atan(d(f));
+      o.rotation.z = Math.atan(d(r));
+      if (Math.random() < 0.12) this.st.fx.puffs.add({ x: u.x - f[0] * 4, y: u.y + 0.6, z: u.z - f[1] * 4, vx: 1, vy: 1, vz: 0, r: 1.2, grow: 2.2, life: 2, c: [0.62, 0.55, 0.43], a: 0.35 });
+    }
   }
 
   /** אורות ירוקים לאורך דרך ההסעה, והגרר שדוחף לאחור */
@@ -365,11 +438,13 @@ export class Action {
     this.foe?.dispose();
     this.items.forEach((o) => {
       if (o.userData.own) o.geometry.dispose();
+      o.userData.free?.();
     });
+    this.crop?.map.dispose();
     Object.values(this.geo).forEach((g) => {
       g.dispose();
     });
-    [this.paint, this.asph, this.guideMat, this.canopy, this.burnt, ...this.ring].forEach((q) => {
+    [this.paint, this.asph, this.guideMat, this.canopy, this.burnt, this.foam, this.crop, this.char, ...this.ring].forEach((q) => {
       q?.dispose();
     });
   }

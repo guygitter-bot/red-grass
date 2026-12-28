@@ -10,7 +10,7 @@ import { makeSound } from '../lib/sound.js';
 import { StickPad, ThrottlePad } from '../components/Pads.jsx';
 import { Marks, drawMarks } from '../components/Marks.jsx';
 import PlaneArt from '../components/PlaneArt.jsx';
-import { missionById } from '../lib/missions.js';
+import { isWar, missionById } from '../lib/missions.js';
 import { MissionHud, WeaponKeys } from '../components/MissionHud.jsx';
 import { DoneSheet, EffectsSheet, EndSheet, LostSheet, PauseSheet } from '../components/Sheets.jsx';
 
@@ -40,30 +40,39 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
   const [jump, setJump] = useState(null);
   const [done, setDone] = useState(null);
   const def = missionById(set.mission);
-  const war = def?.kind === 'strike' || def?.kind === 'air';
+  const war = isWar(def);
+  const job = ['drop', 'fire', 'spray'].includes(def?.kind); // כפתור אחד גדול במקום נשק
   const gun = useRef(false);
   const marks = useRef({ pins: [] });
   const canvas = useRef(null);
   const stage = useRef(null);
   const sound = useRef(null);
   const keys = useRef(new Set());
+  const climb = useRef(false); // במסוק: מחזיקים מקש כדי לעלות או לרדת
   const pad = useRef({ roll: 0, pitch: 0 });
   const num = useRef({});
   const tags = useRef([]);
   const spec = planeById(set.plane);
+  const { heli } = spec;
+  const invert = set.invert && !heli; // במסוק למעלה = קדימה, תמיד
   const place = STARTS.find((p) => p.id === set.place);
 
   // נקרא בכל תמונה: מספרים ותוויות נכתבים ישר למסך, בלי לצייר מחדש את React
   const onHud = useEffectEvent((s) => {
-    const k = axes(keys.current, set.invert);
+    const k = axes(keys.current, invert);
     s.input.pitch = clamp(pad.current.pitch + k.pitch, -1, 1);
     s.input.roll = clamp(pad.current.roll + k.roll, -1, 1);
     s.input.yaw = k.yaw;
-    if (k.thr) {
+    if (heli) {
+      // הידית חוזרת לאמצע כשעוזבים, והמסוק שומר על הגובה
+      if (k.thr) s.ctl.throttle = 0.5 + 0.5 * k.thr;
+      else if (climb.current) s.ctl.throttle = 0.5;
+      climb.current = Boolean(k.thr);
+    } else if (k.thr) {
       s.ctl.throttle = clamp(s.ctl.throttle + k.thr * 0.012, 0, 1);
       if (s.frames % 6 === 0) setThr(s.ctl.throttle);
     }
-    s.gun = war && (gun.current || k.gun);
+    s.gun = (war || def?.kind === 'spray') && (gun.current || k.gun);
     drawMarks(marks.current, phase === 'fly' ? s : null);
     tags.current.forEach((el, i) => {
       if (!el) return;
@@ -91,11 +100,11 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
     const c = s.ctl;
     setThr((o) => (Math.abs(o - c.throttle) > 0.01 ? c.throttle : o)); // הטייס האוטומטי והבלימה מזיזים את הגז
     setLanding(s.land && !s.jumping ? s.land.text : null);
-    const f = { ab: c.ab, brake: c.brake, gear: c.gear, stall: i.stall, low: !i.ground && i.vs < -6 && i.agl < -i.vs * 6 && !s.ended, ground: i.ground, stopped: i.ground && i.kmh < 8, can: s.canLand, auto: Boolean(s.land?.auto) && !i.ground };
+    const f = { ab: c.ab, brake: c.brake, gear: c.gear, stall: i.stall, low: !heli && !m?.low && !i.ground && i.vs < -6 && i.agl < -i.vs * 6 && !s.ended, ground: i.ground, stopped: i.ground && i.kmh < 8, can: s.canLand, auto: Boolean(s.land?.auto) && !i.ground };
     setFlags((o) => (Object.keys(f).every((q) => o[q] === f[q]) ? o : f));
     if (s.s.landed) {
       s.s.landed = false;
-      if (!def && !s.land) setToast('נחיתה מצוינת');
+      if (!def && !s.land) setToast(heli ? 'נחיתה מצוינת. להמראה: להרים את הידית' : 'נחיתה מצוינת');
     }
   });
   const onSay = useEffectEvent((q) => {
@@ -163,7 +172,7 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
           sound.current = null;
         }
         setPhase('fly');
-        setToast(!def && set.ground ? (touch ? 'גז עד הסוף, ובמהירות הנכונה למשוך את המקל' : 'Shift לגז, ואז חץ למעלה') : null);
+        setToast(!def && heli ? (touch ? 'ידית שמאלית: לעלות ולרדת. מקל: קדימה, אחורה ופנייה' : 'Shift ו-Z לעלות ולרדת, חצים קדימה ולפנות, B לריחוף') : !def && set.ground ? (touch ? 'גז עד הסוף, ובמהירות הנכונה למשוך את המקל' : 'Shift לגז, ואז חץ למעלה') : null);
       } catch (e) {
         console.error(e);
         if (!dead) setPhase('fail');
@@ -270,7 +279,7 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
     else if (a === 'skip') {
       s.skip();
       setThr(s.ctl.throttle);
-    } else if (s.m && (war || (a === 'bomb' && def.kind === 'drop'))) s.m.act[a] = true;
+    } else if (s.m && (war || (a === 'bomb' && (def.kind === 'drop' || def.kind === 'fire')))) s.m.act[a] = true;
   });
   useEffect(() => {
     const down = (e) => {
@@ -359,35 +368,35 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
             {flags.stall && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">הזדקרות: להוריד אף ולתת גז</span>}
             {!flags.stall && flags.low && !landing && !(def?.kind === 'flight') && <span className="rounded-lg bg-[#c4161c] px-4 py-1.5 text-lg font-bold">למשוך למעלה</span>}
             {!def && landing && <span className="rounded-lg bg-glass px-3.5 py-1.5 text-center text-[16px] font-semibold leading-snug">{landing}</span>}
-            {def && game && <MissionHud game={landing ? { ...game, text: landing } : game} say={say} touch={touch} onSkip={() => act('skip')} />}
+            {def && game && <MissionHud heli={heli} game={landing ? { ...game, text: landing } : game} say={say} touch={touch} onSkip={() => act('skip')} />}
             {toast && <span className="rounded-lg bg-glass px-4 py-1.5 text-[17px] font-semibold">{toast}</span>}
           </div>
           {!sheet && (
             <div dir="ltr" className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 portrait:flex-wrap pb-[max(.9rem,env(safe-area-inset-bottom))] portrait:pb-[max(1.6rem,env(safe-area-inset-bottom))] *:pointer-events-auto">
-              <ThrottlePad value={thr} onChange={(v) => { setThr(v); if (stage.current) { stage.current.ctl.throttle = v; if (v < 0.9) stage.current.ctl.ab = false; } }} />
-              {(war || def?.kind === 'drop') && game && <WeaponKeys kind={def.kind} game={game} act={act} onGun={(v) => { gun.current = v; }} />}
+              <ThrottlePad value={thr} name={heli ? 'גובה' : 'גז'} spring={Boolean(heli)} onChange={(v) => { setThr(v); if (stage.current) { stage.current.ctl.throttle = v; if (v < 0.9) stage.current.ctl.ab = false; } }} />
+              {(war || job) && game && <WeaponKeys kind={def.kind} game={game} act={act} onGun={(v) => { gun.current = v; }} />}
               <div dir="rtl" className={`flex flex-wrap justify-center gap-2 portrait:order-first portrait:mb-1 portrait:basis-full portrait:gap-1.5 portrait:*:px-1 ${!flags.ground && !spec.fixed && !war ? 'portrait:px-[max(0px,calc(50%-8.4rem))]' : ''}`}>
                 {key('view', 'מבט')}
-                {!flags.ground && key('spin', 'גלגול')}
+                {!flags.ground && !heli && !job && key('spin', 'גלגול')}
                 {flags.can && (!flags.ground || (flags.stopped && !def)) && key('land', flags.ground ? 'המראה' : 'נחיתה', flags.auto)}
                 {spec.ab && key('ab', 'מבער', flags.ab)}
-                {key('brake', 'בלם', flags.brake)}
-                {!spec.fixed && !flags.ground && !war && key('gear', 'גלגלים', flags.gear)}
+                {key('brake', heli ? 'ריחוף' : 'בלם', flags.brake)}
+                {!spec.fixed && !flags.ground && !war && def?.kind !== 'fire' && key('gear', 'גלגלים', flags.gear)}
                 {key('fx', <>לפני<br />ואחרי</>)}
                 {key('pause', 'הפסקה')}
               </div>
-              {touch ? <StickPad invert={set.invert} onMove={(v) => { pad.current = v; }} /> : <div className="w-[62px]" />}
+              {touch ? <StickPad invert={invert} onMove={(v) => { pad.current = v; }} /> : <div className="w-[62px]" />}
             </div>
           )}
           {sheet && !paused && <EffectsSheet fx={fx} setFx={setFx} onClose={() => setSheet(false)} />}
-          {paused && <PauseSheet set={set} change={change} onResume={() => setPaused(false)} onAgain={again} onHome={onHome} />}
+          {paused && <PauseSheet heli={heli} set={set} change={change} onResume={() => setPaused(false)} onAgain={again} onHome={onHome} />}
         </>
       )}
       {done && fly && <DoneSheet done={done} onAgain={again} onMenu={onMenu} />}
       <div className={`pointer-events-none absolute inset-0 z-20 grid place-items-center bg-deep px-6 text-center transition-opacity duration-400 ${jump ? 'opacity-100' : 'opacity-0'}`} role="status">
         {jump && <div><p className="text-4xl font-bold">{jump.text}</p><p className="mt-2 text-lg">{jump.sub}</p></div>}
       </div>
-      {phase === 'end' && <EndSheet why={why} onAgain={again} onHome={onHome} />}
+      {phase === 'end' && <EndSheet why={why} heli={heli} onAgain={again} onHome={onHome} />}
       {phase === 'lost' && <LostSheet onHome={onHome} />}
       {phase === 'fail' && (
         <div className="absolute inset-0 grid place-items-center bg-deep p-6 text-center">

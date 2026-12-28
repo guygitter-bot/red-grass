@@ -1,9 +1,10 @@
-// חמשת המטוסים, בנויים בקוד: גוף מחתכים, כנפיים מפרופיל כנף אמיתי, צביעה עם קווי פנלים, מסמרות, שריטות ולכלוך.
+// חמשת המטוסים הראשונים (השאר ב-plane-more.js), בנויים בקוד: גוף מחתכים, כנפיים מפרופיל כנף אמיתי, צביעה עם קווי פנלים, מסמרות, שריטות ולכלוך.
 // מערכת הצירים: אף = ‎-z, ימין = ‎+x, למעלה = ‎+y
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANES } from '../lib/planes.js';
 import { hook } from './materials.js';
+import { BUILD_MORE, GRID_MORE, PAINT_MORE } from './plane-more.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -148,9 +149,12 @@ const PAINT = {
     return c; }`,
 };
 
+Object.assign(PAINT, PAINT_MORE);
+const SHINY = ['liner', 'light', 'fighter1', 'duster', 'tanker'];
+
 function hull(U, id) {
-  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.38, metalness: 0.05, clearcoat: id === 'liner' || id === 'light' || id === 'fighter1' ? 0.7 : 0.08, clearcoatRoughness: 0.18, side: THREE.DoubleSide });
-  const grid = { light: 0.62, fighter1: 0.95, fighter2: 0.85, cargo: 1.9, liner: 2.1 }[id];
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.38, metalness: 0.05, clearcoat: SHINY.includes(id) ? 0.7 : 0.08, clearcoatRoughness: 0.18, side: THREE.DoubleSide });
+  const grid = { light: 0.62, fighter1: 0.95, fighter2: 0.85, cargo: 1.9, liner: 2.1, ...GRID_MORE }[id];
   return hook(m, `mh-hull-${id}`, U, {
     vHead: 'attribute vec3 aP; varying vec3 vP; varying vec3 vN0;',
     vBody: 'vP = aP; vN0 = normal;',
@@ -220,11 +224,11 @@ export function buildPlane(spec, U) {
     metal: new THREE.MeshStandardMaterial({ color: 0x8d9094, roughness: 0.32, metalness: 1, side: THREE.DoubleSide }),
     burnt: new THREE.MeshStandardMaterial({ color: 0x4a4340, roughness: 0.4, metalness: 0.95, side: THREE.DoubleSide }),
     tire: new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.92 }),
-    strut: new THREE.MeshStandardMaterial({ color: 0xd4d6d6, roughness: 0.42, metalness: 0.15 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xe8ebee, roughness: 0.12, metalness: 1 }),
+    strut: new THREE.MeshStandardMaterial({ color: spec.id === 'gunship' ? 0x4a4d3c : 0xd4d6d6, roughness: 0.42, metalness: 0.15 }),
+    chrome: new THREE.MeshStandardMaterial({ color: spec.id === 'gunship' ? 0x777b7c : 0xe8ebee, roughness: spec.id === 'gunship' ? 0.35 : 0.12, metalness: 1 }),
     rim: new THREE.MeshStandardMaterial({ color: 0xc2c5c7, roughness: 0.4, metalness: 0.55, side: THREE.DoubleSide }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 3 }),
-    door: new THREE.MeshStandardMaterial({ color: { fighter1: 0xb4babe, fighter2: 0x9aa4ab, cargo: 0x6b7067, liner: 0xc9cdd0 }[spec.id] || 0xcccccc, roughness: 0.5 }),
+    door: new THREE.MeshStandardMaterial({ color: { fighter1: 0xb4babe, fighter2: 0x9aa4ab, cargo: 0x6b7067, liner: 0xc9cdd0, gunship: 0x3c4031, navy: 0xb9bfc2 }[spec.id] || 0xcccccc, roughness: 0.5 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x0a1014, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.55, envMapIntensity: 1.6, side: THREE.DoubleSide }),
     suit: new THREE.MeshStandardMaterial({ color: 0x3a4030, roughness: 0.9 }),
     helm: new THREE.MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.3 }),
@@ -358,6 +362,30 @@ export function buildPlane(spec, U) {
     fx.props.push({ group: bl, x, y, z, r });
   };
 
+  /** רוטור של מסוק: axis = 'y' מעל הגוף, 'x' = רוטור הזנב */
+  const rotor = (x, y, z, r, blades, { axis = 'y', chord = 0.5 } = {}) => {
+    const p = new THREE.Group();
+    p.position.set(x, y, z);
+    if (axis === 'x') p.rotation.z = Math.PI / 2;
+    const bl = new THREE.Group();
+    mesh(new THREE.CylinderGeometry(chord * 0.5, chord * 0.62, chord * 0.5, 16), M.metal, bl);
+    for (let i = 0; i < blades; i += 1) {
+      const a = (i / blades) * Math.PI * 2;
+      // להב שמתכופף מעט, וזרוע שמחברת אותו לראש
+      const g = new THREE.BoxGeometry(r * 0.86, chord * 0.1, chord, 6, 1, 1).translate(r * 0.57, 0, 0);
+      const v = g.attributes.position;
+      for (let k = 0; k < v.count; k += 1) v.setY(k, v.getY(k) + (axis === 'y' ? -0.012 * r * (v.getX(k) / r) ** 2 : 0) + v.getZ(k) * 0.09);
+      g.computeVertexNormals();
+      mesh(g.rotateY(a), M.dark, bl);
+      mesh(new THREE.BoxGeometry(r * 0.14, chord * 0.2, chord * 0.32).translate(r * 0.09, 0, 0).rotateY(a), M.metal, bl);
+    }
+    p.add(bl);
+    root.add(p);
+    fx.props.push({ group: bl, x, y, z, r, axis });
+  };
+  const out = {};
+
+  BUILD_MORE[spec.id]?.({ spec, root, M, fx, add, mesh, moving, elev, leg, tyre, contacts, canopy, pilot, prop, rotor, loft, smoothSt, wing, both, out });
   if (spec.id === 'fighter1') {
     add(loft(smoothSt([[-9.1, -0.12, 0.01, 0.01, 0.01], [-8.7, -0.1, 0.13, 0.13, 0.13], [-7.8, -0.04, 0.34, 0.33, 0.33], [-6.6, 0.04, 0.52, 0.5, 0.52], [-5, 0.1, 0.62, 0.66, 0.66], [-3.2, 0.14, 0.68, 0.78, 0.72], [-1, 0.16, 0.86, 0.86, 0.74, 2.3], [2, 0.16, 1.0, 0.74, 0.74, 2.6], [5, 0.16, 0.95, 0.56, 0.66, 2.6], [8, 0.15, 0.3, 0.2, 0.3, 2]])));
     for (const s of [-1, 1]) {
@@ -493,11 +521,15 @@ export function buildPlane(spec, U) {
   let press = 0; // כמה הבולמים לחוצים
   let was = 0;
   return {
-    root, fx, body: main, mat: M, contacts,
+    root, fx, body: main, mat: M, contacts, ...out,
     update(s, ctl, dt) {
       const rpm = 14 + 60 * s.throttle;
       spin += dt * rpm;
-      for (const p of fx.props) p.group.rotation.z = p.fan ? spin * 0.7 : spin;
+      for (const p of fx.props) {
+        if (p.axis) p.group.rotation.y = -s.time * (p.axis === 'x' ? 47 : 29); // הרוטור תמיד באותה מהירות
+        else p.group.rotation.z = p.fan ? spin * 0.7 : spin;
+      }
+      if (out.gun) out.gun.rotation.y += ((s.gunAim || 0) - out.gun.rotation.y) * (1 - Math.exp(-dt * 8));
       elev.forEach((e, i) => {
         const side = i % 2 ? -1 : 1;
         const t = (elev.front ? 1 : -1) * ctl.pitch * 0.3 - (spec.nmax > 5 ? side * ctl.roll * 0.14 : 0);

@@ -1,5 +1,5 @@
 // סימוני המשימה על המסך: מסגרות למטרות, חץ בשוליים למה שלא נראה, כוונת, ונקודת הפגיעה של הפצצה. נכתב ישר ל-DOM בכל תמונה.
-const COLOR = { foe: '#ff5a4d', goal: '#ffd24a', sam: '#ff8a3c', way: '#7dffb0' };
+const COLOR = { foe: '#ff5a4d', goal: '#ffffff', sam: '#ff8a3c', way: '#7dffb0' };
 
 export function Marks({ refs }) {
   const set = (k) => (el) => {
@@ -17,7 +17,7 @@ export function Marks({ refs }) {
         </div>
       ))}
       <svg ref={set('nose')} width="56" height="56" viewBox="-28 -28 56 56" className="absolute -left-7 -top-7 opacity-0" fill="none" stroke="#b9f56b" strokeWidth="2"><circle r="15" /><path d="M0-25v10M0 25v-10M-25 0h10M25 0h-10" /><circle r="1.6" fill="#b9f56b" stroke="none" /></svg>
-      <svg ref={set('pip')} width="60" height="60" viewBox="-30 -30 60 60" className="absolute -left-[30px] -top-[30px] opacity-0" fill="none" stroke="#ffd24a" strokeWidth="2.4"><circle r="20" strokeDasharray="8 5" /><path d="M-6 0h12M0-6v12" /></svg>
+      <svg ref={set('pip')} width="60" height="60" viewBox="-30 -30 60 60" className="absolute -left-[30px] -top-[30px] opacity-0" fill="none" stroke="#ffffff" strokeWidth="2.4"><circle r="20" strokeDasharray="8 5" /><path d="M-6 0h12M0-6v12" /></svg>
     </>
   );
 }
