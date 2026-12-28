@@ -253,8 +253,14 @@
   .sea-keys { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; pointer-events: none; }
   .sea-keys button { pointer-events: auto; }
   .sea-row { display: flex; justify-content: center; gap: 7px; }
-  .sea-row .key:not([aria-pressed='true']) { background: rgb(9 48 82 / .74); }
   .sea-row .key { min-width: 58px; touch-action: manipulation; }
+  .sea-rows { display: flex; flex-direction: column; gap: 7px; }
+  /* טלפון שוכב: שורה אחת, כדי שהכפתורים לא יסתירו את היאכטה */
+  @media (max-height: 500px) and (min-width: 780px) {
+    .sea-rows { flex-direction: row; }
+    .sea-rows .key { min-width: 54px; padding: 0 5px; }
+  }
+  .sea-row .key:not([aria-pressed='true']) { background: rgb(9 48 82 / .74); }
   .sea-tie { min-height: 52px; padding: 0 22px; border-radius: 12px; background: #fff; color: #0b2f50; font-size: 18px; font-weight: 700; }
   @media (orientation: portrait) {
     .sea-say { top: calc(max(10px, env(safe-area-inset-top)) + 116px); inset-inline: 12px; }

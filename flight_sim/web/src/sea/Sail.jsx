@@ -364,6 +364,7 @@ export default function Sail({ set, sound: loud, setSound, tier, onEnd, onMenu }
                 {fenders && ui.near && (
                   <div className="sea-row">{[['r', 'ימין'], ['b', 'ירכתיים'], ['l', 'שמאל']].map(([q, n]) => <button key={q} type="button" className="key" aria-pressed={ui[q]} onClick={() => fend(q)}>{n}</button>)}</div>
                 )}
+                <div className="sea-rows">
                 <div className="sea-row">
                   {ui.near && !ui.sails ? <>{push(1, 'חרטום ימינה')}{key('fend', 'פנדרים', fenders)}{push(-1, 'חרטום שמאלה')}</> : (
                     <>{key('reef', <>צמצום<br />{ui.reef || 'אין'}</>, ui.reef > 0)}{key('in', 'למתוח')}{key('out', 'לשחרר')}{key('auto', <>כיוון<br />לבד</>, ui.auto)}</>
@@ -371,6 +372,7 @@ export default function Sail({ set, sound: loud, setSound, tier, onEnd, onMenu }
                 </div>
                 <div className="sea-row">
                   {key('view', 'מבט')}{key('sails', 'מפרשים', ui.sails)}{key('keep', <>הגה<br />אוטומטי</>, ui.keep)}{key('pause', 'הפסקה')}
+                </div>
                 </div>
               </div>
               <Lever value={ui.lever} rpm={rpm} onChange={lever} />
