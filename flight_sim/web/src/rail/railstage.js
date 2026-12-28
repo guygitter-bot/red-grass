@@ -12,7 +12,7 @@ import { LENGTH, consist } from './trains.js';
 import { DRIVERS, MODEL, driver, rod } from './cars.js';
 import { HERD, doorsOf, heading, makeCrowd, personAt, turn } from './crowd.js';
 import { CLIP, COWS, Folk } from './folk.js';
-import { Cab, EYE } from './cab.js';
+import { Cab, EYE, INSIDE } from './cab.js';
 import { Way } from './way.js';
 import { railMaterial } from './paint.js';
 
@@ -483,6 +483,7 @@ export class RailStage {
     u.uGloom.value = s;
     const wet = (this.m.rain || 0) * (1 - this.eye);
     u.uRain.value = wet;
+    u.uDry.value = this.cab?.root.visible ? INSIDE : 0;
     if (wet > 0.01) {
       const h = g.line.at(g.s).h;
       const v = V(-Math.sin(h) * g.v * 0.8, -9, Math.cos(h) * g.v * 0.8);
