@@ -61,7 +61,7 @@
   .cock[data-into] .cock-zoom { transition: transform .6s cubic-bezier(.6, 0, .35, 1); }
   .cock[data-into]::after { content: ""; position: absolute; inset: 0; background: var(--color-deep); animation: art-in .24s .38s both; }
   .cock-img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .cock h1 span { position: absolute; top: 13.7%; font-size: 5cqw; translate: -50% -50%; text-shadow: 0 1px 14px rgb(8 48 88 / .55); }
+  .cock h1 span { position: absolute; top: 13.7%; font-size: 4.2cqw; white-space: nowrap; translate: -50% -50%; text-shadow: 0 1px 14px rgb(8 48 88 / .55); }
   .cock h1 span:first-child { left: 62%; }
   .cock h1 span:last-child { left: 38%; }
   .cock-screen { position: absolute; top: 55.15%; width: 17.12%; height: 19.95%; overflow: hidden; display: flex; flex-direction: column; justify-content: end; padding: 0 1cqw .8cqw; text-align: start; border-radius: 3px; background: #0a3f6c; }
@@ -81,7 +81,7 @@
   .cock-note { position: absolute; inset-inline: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: 460px; margin-inline: auto; padding: 10px 14px; border-radius: 8px; font-size: 15px; background: rgb(9 58 102 / .95); }
   @media (orientation: portrait) {
     .cock-zoom { width: max(100vw, calc(100dvh * 1000 / 1890)); aspect-ratio: 1000 / 1890; }
-    .cock h1 span { top: 13.2%; font-size: 13cqw; }
+    .cock h1 span { top: 13.2%; font-size: 7.6cqw; }
     .cock-yacht { left: 20%; top: 32%; }
     .cock-yacht svg { width: max(16px, 4.4cqw); }
     .cock h1 span:first-child { left: 74%; }

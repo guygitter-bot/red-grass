@@ -1,9 +1,8 @@
 // קולות הים: הקלטות אמיתיות של גלים, שחפים, חבלים, רוח ומנוע (samples.js).
 // המכות והצלצולים מסונתזים, וכך גם כל שכבה שההקלטה שלה עוד לא נטענה
 import { clamp } from '../lib/geo.js';
-import { GULLS, LOOPS, PAD, SHOTS, engineRate, gullGap, mix } from './samples.js';
-
-const BASE = import.meta.env.BASE_URL || './';
+import { sampler } from '../lib/sampler.js';
+import { GULLS, LOOPS, SHOTS, engineRate, gullGap, mix } from './samples.js';
 
 export function seaSound({ night = false } = {}) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -21,46 +20,7 @@ export function seaSound({ night = false } = {}) {
   lim.threshold.value = -10;
   lim.ratio.value = 6;
   out.connect(lim).connect(a.destination);
-  const quit = new AbortController();
-  const real = {};
-  const shots = {};
-  const pan = (v) => {
-    if (!a.createStereoPanner) return a.createGain();
-    const p = a.createStereoPanner();
-    p.pan.value = v;
-    return p;
-  };
-  const loop = (name, data) => {
-    const g = a.createGain();
-    g.gain.value = 0;
-    g.connect(out);
-    const len = LOOPS[name];
-    // אותה הקלטה פעמיים, מוסטת בזמן, מימין ומשמאל: נשמע רחב. המנוע – פעם אחת, מהאמצע
-    const src = (name === 'engine' ? [0] : [-0.65, 0.65]).map((side, i) => {
-      const s = a.createBufferSource();
-      s.buffer = data;
-      s.loop = true;
-      s.loopStart = PAD;
-      s.loopEnd = PAD + len;
-      s.connect(pan(side)).connect(g);
-      s.start(0, PAD + ((i * 0.43 + Math.random() * 0.1) % 1) * len);
-      return s;
-    });
-    real[name] = { g, src };
-  };
-  // נטען ברקע. אם אין רשת, נשארים עם הקולות המסונתזים
-  for (const name of [...Object.keys(LOOPS), ...SHOTS]) {
-    fetch(`${BASE}snd/${name}.mp3`, { signal: quit.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(name))))
-      .then((d) => new Promise((ok, no) => {
-        a.decodeAudioData(d, ok, no);
-      }))
-      .then((data) => {
-        if (quit.signal.aborted) return;
-        if (LOOPS[name]) loop(name, data);
-        else shots[name] = data;
-      })
-      .catch(() => {});
-  }
+  const { real, shots, shot, quit } = sampler(a, out, { loops: LOOPS, shots: SHOTS, mono: ['engine'] });
   const buf = a.createBuffer(1, a.sampleRate * 3, a.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
@@ -131,21 +91,6 @@ export function seaSound({ night = false } = {}) {
     o.connect(g).connect(out);
     o.start(t);
     o.stop(t + len + 0.02);
-  };
-  /** הקלטה אחת. far = מרחק 0..1: חלש יותר ועמום יותר */
-  const shot = (name, vol, { side = 0, far = 0, rate = 1, wait = 0 } = {}) => {
-    if (!shots[name]) return false;
-    const s = a.createBufferSource();
-    s.buffer = shots[name];
-    s.playbackRate.value = rate;
-    const b = a.createBiquadFilter();
-    b.type = 'lowpass';
-    b.frequency.value = 14000 * (1 - far) ** 2 + 1400;
-    const g = a.createGain();
-    g.gain.value = vol * (1 - 0.8 * far);
-    s.connect(b).connect(g).connect(pan(side)).connect(out);
-    s.start(a.currentTime + wait);
-    return true;
   };
   let nextGull = 0;
   let last = '';
@@ -218,7 +163,7 @@ export function seaSound({ night = false } = {}) {
       muted = v;
     },
     stop() {
-      quit.abort();
+      quit();
       EV.forEach((e) => window.removeEventListener(e, wake));
       a.close().catch(() => {});
     },

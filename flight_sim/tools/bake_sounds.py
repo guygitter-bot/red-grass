@@ -1,6 +1,6 @@
-"""אופה את קולות הים של היאכטה מהקלטות אמיתיות.
+"""אופה את הקולות של הסימולטורים (ים, מטוסים, מסוקים, קרב) מהקלטות אמיתיות.
 המקור: FSD50K (הקלטות מ-Freesound), רק קבצים ברישיון CC0 (נחלת הכלל).
-https://huggingface.co/datasets/Fhrozen/FSD50k  ->  clips/dev/<מספר>.wav
+https://huggingface.co/datasets/Fhrozen/FSD50k  ->  clips/dev/<מספר>.wav או clips/eval/<מספר>.wav
 
 python3 flight_sim/tools/bake_sounds.py <תיקיית ההקלטות> flight_sim/web/public/snd   (צריך numpy ו-ffmpeg)
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 SR = 32000
-PAD = 0.2  # ל-mp3 נוסף שקט בהתחלה; הלופ מתנגן מ-PAD עד PAD + האורך (LOOPS ב-sea/samples.js)
+PAD = 0.2  # ל-mp3 נוסף שקט בהתחלה; הלופ מתנגן מ-PAD עד PAD + האורך (LOOPS ב-sea/samples.js וב-lib/airsamples.js)
 
 # שם: (הקלטה, מ-, עד, סינון, עוצמה ממוצעת ב-dB, חיבור הסוף להתחלה)
 LOOPS = {
@@ -25,6 +25,14 @@ LOOPS = {
     'flap': (371717, 1.0, 12.8, 'highpass=f=180', -21, 0.8),      # בד ברוח
     'rain': (244028, 0.5, 15.0, 'highpass=f=150', -24, 1.5),      # גשם
     'engine': (55055, 0.1, 3.5, 'highpass=f=30', -18, 0.5),       # מנוע של יאכטה, נמל גנואה
+    # תיקיית air: הטיסה
+    'air/jet': (420560, 14.5, 29.4, 'highpass=f=55', -19, 2.0),        # זוג מטוסי קרב, קמבריה
+    'air/burner': (276291, 6.6, 12.0, 'highpass=f=45', -17, 1.0),      # F-16 ממריא, בסיס בהולנד
+    'air/cabin': (418385, 0.3, 12.5, 'highpass=f=50', -21, 1.5),       # בתוך מטוס נוסעים
+    'air/piston': (325845, 0.3, 20.3, 'highpass=f=60,equalizer=f=1200:t=o:w=3:g=16,volume=8dB,asoftclip=type=tanh:oversample=4', -17, 1.0),  # מנועי בוכנה, ססנה 414 בטיסה
+    'air/turboprop': (330816, 6.6, 12.4, 'highpass=f=50', -19, 1.4),   # הרקולס C-130
+    'air/rotor': (181071, 0.8, 20.5, 'highpass=f=45', -19, 1.5),       # מסוק משטרה מרחף מלמעלה, בריטניה
+    'air/blades': (172667, 0, 9, 'highpass=f=45', -19, 0),             # להבים של מסוק צבאי, מוקלט כלופ
 }
 SHOTS = {
     'gull1': (166703, 1.15, 6.9, 'highpass=f=500'),
@@ -37,13 +45,22 @@ SHOTS = {
     'thunder2': (194849, 2.1, 14.5, 'highpass=f=25'),
     'horn': (420716, 0.1, 5.9, 'highpass=f=60'),
     'splash': (212143, 0.0, 2.0, 'highpass=f=60'),
+    'air/gun': (67585, 0.0, 0.36, 'highpass=f=70'),             # מקלע, חומר של צבא ארה"ב בנחלת הכלל
+    'air/launch': (33943, 2.95, 6.9, 'highpass=f=60'),          # להבה שניצתת בבת אחת
+    'air/flare': (348767, 0.0, 2.2, 'highpass=f=400'),          # אבוקה ניצתת
+    'air/boom1': (14742, 4.85, 6.55, 'highpass=f=35'),          # פגזי זיקוקים גדולים מקרוב
+    'air/boom2': (14742, 6.6, 8.85, 'highpass=f=35'),
+    'air/boom3': (14742, 9.25, 10.6, 'highpass=f=35'),
+    'air/far': (383220, 4.15, 6.7, 'highpass=f=30'),            # פיצוץ רחוק
+    'air/debris': (367622, 0.0, 5.1, 'highpass=f=40'),          # פיצוץ ושברים
+    'air/tires': (104026, 0.05, 1.5, 'highpass=f=150'),         # צמיגים חורקים
 }
 
 
 def read(src, n, a, b, flt):
     r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(src / f'{n}.wav'), '-af', flt, '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     x = np.frombuffer(r, np.float32).astype(np.float64)
-    assert len(x) > SR * 0.5, n
+    assert len(x) > SR * 0.3, n
     return x[int(a * SR):int(b * SR)].copy()
 
 
@@ -61,17 +78,19 @@ def write(x, path, rate):
 
 def main(src, out):
     out.mkdir(parents=True, exist_ok=True)
+    (out / 'air').mkdir(exist_ok=True)
     for name, (n, a, b, flt, db, fade) in LOOPS.items():
         x = read(src, n, a, b, flt)
         k = int(fade * SR)
         t = np.linspace(0, np.pi / 2, k)
         # הזנב מתערבב לתוך ההתחלה, כך שהסוף ממשיך ישר אליה
-        head = x[:k] * np.sin(t) + x[-k:] * np.cos(t)
-        x = np.concatenate([head, x[k:-k]])
+        if k:
+            head = x[:k] * np.sin(t) + x[-k:] * np.cos(t)
+            x = np.concatenate([head, x[k:-k]])
         x = limit(x * 10 ** (db / 20) / np.sqrt((x ** 2).mean()))
         p = int(PAD * SR)
-        write(np.concatenate([x[-p:], x, x[:p * 2]]), out / f'{name}.mp3', '64k')
-        print(f"  {name}: {len(x) / SR:.4f},")
+        write(np.concatenate([x[-p:], x, np.resize(x, p * 2)]), out / f'{name}.mp3', '64k')
+        print(f"  {name}: {len(x) / SR:.6f},")
     for name, (n, a, b, flt) in SHOTS.items():
         x = read(src, n, a, b, flt)
         i = int(0.012 * SR)

@@ -1,8 +1,6 @@
 // ההקלטות האמיתיות של הים (public/snd, נאפות ב-tools/bake_sounds.py) ומה שומעים בכל רגע. בלי דפדפן, עם בדיקות
 import { clamp } from '../lib/geo.js';
 
-/** ההקלטה מתחילה אחרי PAD, כדי שהשקט שה-mp3 מוסיף בהתחלה לא יישמע בחיבור */
-export const PAD = 0.2;
 /** אורך הלופ בשניות (מה ש-bake_sounds.py מדפיס) */
 export const LOOPS = { sea: 21.9, surf: 17.8, wash: 6.3, dock: 18, rig: 8.8, wind: 16.5, howl: 9.2, flap: 11, rain: 4.712, engine: 2.9 };
 export const GULLS = ['gull1', 'gull2', 'gull3', 'gull4', 'gull5', 'gull6'];
