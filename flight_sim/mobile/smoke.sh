@@ -6,6 +6,8 @@ A=app.hasimulator
 shot() { adb exec-out screencap -p > "smoke/$1.png"; }
 alive() { adb shell pidof $A > /dev/null || { echo "::error::the app is not running ($1)"; adb logcat -d -t 300 > smoke/log.txt; exit 1; }; }
 adb install -r "$RUNNER_TEMP/simulator.apk" || exit 1
+# ההסבר של אנדרואיד על מסך מלא (מופיע פעם אחת) בולע את הלחיצה הראשונה על "אחורה"
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n $A/.MainActivity
 sleep 15; alive open; shot 1-open

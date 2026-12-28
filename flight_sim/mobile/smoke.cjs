@@ -32,6 +32,8 @@ const shot = (n) => fs.writeFileSync(`smoke/${n}.png`, adb('exec-out screencap -
     }
     shot('failed');
     console.log('screen:', await run('document.body.innerText.slice(0,400)'));
+    console.log('window:', String(adb('shell dumpsys window')).match(/mCurrentFocus[^\n]*/)?.[0]);
+    console.log('back from js:', await run('window.appBack&&window.appBack()'));
     throw new Error(`did not happen: ${what}`);
   };
   const back = () => adb('shell input keyevent 4');
