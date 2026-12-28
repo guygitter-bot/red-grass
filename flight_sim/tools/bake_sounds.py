@@ -1,8 +1,8 @@
-"""אופה את הקולות של הסימולטורים (ים, מטוסים, מסוקים, קרב) מהקלטות אמיתיות.
+"""אופה את הקולות של הסימולטורים (ים, מטוסים, מסוקים, קרב, רכבות) מהקלטות אמיתיות.
 המקור: FSD50K (הקלטות מ-Freesound), רק קבצים ברישיון CC0 (נחלת הכלל).
 https://huggingface.co/datasets/Fhrozen/FSD50k  ->  clips/dev/<מספר>.wav או clips/eval/<מספר>.wav
 
-python3 flight_sim/tools/bake_sounds.py <תיקיית ההקלטות> flight_sim/web/public/snd   (צריך numpy ו-ffmpeg)
+python3 flight_sim/tools/bake_sounds.py <תיקיית ההקלטות> flight_sim/web/public/snd [תחילת שם, למשל rail/]   (צריך numpy ו-ffmpeg)
 """
 import subprocess
 import sys
@@ -33,6 +33,14 @@ LOOPS = {
     'air/turboprop': (330816, 6.6, 12.4, 'highpass=f=50', -19, 1.4),   # הרקולס C-130
     'air/rotor': (181071, 0.8, 20.5, 'highpass=f=45', -19, 1.5),       # מסוק משטרה מרחף מלמעלה, בריטניה
     'air/blades': (172667, 0, 9, 'highpass=f=45', -19, 0),             # להבים של מסוק צבאי, מוקלט כלופ
+    # תיקיית rail: הרכבת
+    'rail/roll': (346957, 0.3, 9.1, 'highpass=f=50', -20, 1.2),        # גלגלים על פסים, בתנועה
+    'rail/cab': (341264, 3.4, 15.0, 'highpass=f=45', -22, 1.5),        # בתוך קרון נוסע
+    'rail/diesel': (186940, 0, 3.7, 'highpass=f=35', -19, 0.3),        # מנוע דיזל בסרק
+    'rail/chuff': (204416, 0.4, 9.6, 'highpass=f=45', -19, 1.0),       # קטר קיטור נכנס לתחנה
+    'rail/hiss': (125848, 2.0, 12.5, 'highpass=f=120', -23, 1.5),      # קיטור משתחרר, ניו זילנד
+    'rail/squeal': (400093, 5.0, 14.6, 'highpass=f=300', -22, 1.5),    # בלמים חורקים בתחנה
+    'rail/bell': (263395, 0.3, 13.0, 'highpass=f=250', -22, 1.0),      # פעמון של מפגש רכבת וכביש
 }
 SHOTS = {
     'gull1': (166703, 1.15, 6.9, 'highpass=f=500'),
@@ -54,6 +62,14 @@ SHOTS = {
     'air/far': (383220, 4.15, 6.7, 'highpass=f=30'),            # פיצוץ רחוק
     'air/debris': (367622, 0.0, 5.1, 'highpass=f=40'),          # פיצוץ ושברים
     'air/tires': (104026, 0.05, 1.5, 'highpass=f=150'),         # צמיגים חורקים
+    'rail/horn': (278176, 11.4, 13.3, 'highpass=f=80'),         # צופר של קטר דיזל
+    'rail/whistle': (71778, 0.2, 3.1, 'highpass=f=150'),        # שריקת קיטור
+    'rail/air': (140036, 0.1, 3.4, 'highpass=f=120'),           # אוויר של בלמים
+    'rail/open': (232442, 1.0, 3.6, 'highpass=f=90'),           # דלת אוויר נפתחת
+    'rail/close': (232443, 4.6, 7.2, 'highpass=f=90'),          # דלת אוויר נסגרת
+    'rail/pass': (254778, 0.0, 14.0, 'highpass=f=45'),          # רכבת חולפת
+    'rail/cow1': (233127, 0.6, 2.4, 'highpass=f=80'),
+    'rail/cow2': (233133, 0.5, 2.2, 'highpass=f=80'),
 }
 
 
@@ -76,10 +92,13 @@ def write(x, path, rate):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', rate, str(path)], input=x.astype(np.float32).tobytes(), check=True)
 
 
-def main(src, out):
+def main(src, out, only=''):
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'air').mkdir(exist_ok=True)
+    for d in ('air', 'rail'):
+        (out / d).mkdir(exist_ok=True)
     for name, (n, a, b, flt, db, fade) in LOOPS.items():
+        if not name.startswith(only):
+            continue
         x = read(src, n, a, b, flt)
         k = int(fade * SR)
         t = np.linspace(0, np.pi / 2, k)
@@ -92,6 +111,8 @@ def main(src, out):
         write(np.concatenate([x[-p:], x, np.resize(x, p * 2)]), out / f'{name}.mp3', '64k')
         print(f"  {name}: {len(x) / SR:.6f},")
     for name, (n, a, b, flt) in SHOTS.items():
+        if not name.startswith(only):
+            continue
         x = read(src, n, a, b, flt)
         i = int(0.012 * SR)
         o = int(min(0.4, len(x) / SR * 0.25) * SR)
@@ -100,4 +121,4 @@ def main(src, out):
         write(x * 0.85 / np.abs(x).max(), out / f'{name}.mp3', '64k')
 
 
-main(Path(sys.argv[1]), Path(sys.argv[2]))
+main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:4])

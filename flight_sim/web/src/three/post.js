@@ -94,7 +94,7 @@ void main(){ vec2 c = texture2D(uTex,vUv).rg; float s = 0.0, w = 0.0;
 const COMPOSE = /* glsl */ `
 precision highp float; precision highp sampler3D;
 varying vec2 vUv;
-uniform sampler2D uScene, uSky, uClouds, uAoTex; uniform float uAoOn; uniform vec3 uSun, uSunCol; uniform float uNear, uIn, uAtm, uCloudOn, uNight, uShade, uGloom, uFlash; uniform vec3 uFogCol;
+uniform sampler2D uScene, uSky, uClouds, uAoTex; uniform float uAoOn; uniform vec3 uSun, uSunCol; uniform float uNear, uIn, uAtm, uCloudOn, uNight, uShade, uGloom, uFlash, uFog; uniform vec3 uFogCol;
 ${HASH}${SKYUV}${AIR}${CLOUD}${RAY}
 void main(){
   float z = texture2D(uDepth, vUv).r;
@@ -138,6 +138,8 @@ void main(){
   }
   if(uCloudOn>0.5 && dist>uNear){ vec4 c = texture2D(uClouds, vUv); float w = dot(c.rgb,vec3(0.33)); vec3 k = mix(c.rgb, vec3(w*0.6+w*w*0.5)*vec3(0.26,0.30,0.36), uGloom); float far = uGloom*exp(-abs(rd.y)*11.0); k = mix(k*(1.0+uFlash*3.0), murk*(1.0-c.a), far); col = col*c.a + k; }
   if(dist>uNear) col += uFlash*vec3(0.30,0.36,0.55)*(z>=1.0 ? 0.5 : mix(0.15, 0.5, smoothstep(4000.0,40000.0,dist)));
+  // ערפל על הקרקע: סמיך למטה, ודליל קצת כלפי מעלה
+  if(uFog>0.0){ float D = z>=1.0 ? mix(2600.0, 420.0, smoothstep(0.0,0.7,rd.y)) : dist; vec3 f = texture2D(uSky, skyUv(normalize(vec3(rd.x,0.12,rd.z)))).rgb; col = mix(mix(f, vec3(dot(f,vec3(0.33))), 0.75)*0.92, col, exp(-D*uFog)); }
   gl_FragColor = vec4(min(col, vec3(120.0)), 1.0);
 }`;
 
@@ -221,7 +223,7 @@ export class Post {
     this.u = {
       uDepth: v(null), uInvProj: v(new THREE.Matrix4()), uRot: v(new THREE.Matrix3()), uCamY: v(0), uHaze: sky.u.uHaze, uSky: v(sky.rt.texture), uSun: sky.u.uSun, uSunCol: v(new THREE.Vector3()),
       uN3: v(n3), uCloud: v(new THREE.Vector4(1150, 2500, 0.5, 0)), uCamMod: v(new THREE.Vector2()), uTick: v(0), uNear: v(0), uPrevVP: v(new THREE.Matrix4()), uMove: v(new THREE.Vector3()), uNight: sky.u.uNight,
-      uHist: v(null), uKeep: v(0.86), uAmb: v(1), uScene: v(null), uClouds: v(null), uIn: v(0), uAtm: v(1), uCloudOn: v(1), uShade: v(0.5), uFogCol: v(new THREE.Vector3(1, 1, 1)),
+      uHist: v(null), uKeep: v(0.86), uAmb: v(1), uScene: v(null), uClouds: v(null), uIn: v(0), uFog: v(0), uAtm: v(1), uCloudOn: v(1), uShade: v(0.5), uFogCol: v(new THREE.Vector3(1, 1, 1)),
       uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uAoR: v(9), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uGloom: v(0), uFlash: v(0), uRain: v(0), uRainAt: v(0), uRainDir: v(new THREE.Vector4(0, -1, 0, 0)), uCut: v(2.2), uAoTex: v(null), uAoOn: v(0), uDir: v(new THREE.Vector2()),
     };
     const mat = (fs, defines) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, fragmentShader: fs, ...(defines ? { defines } : {}), depthTest: false, depthWrite: false });

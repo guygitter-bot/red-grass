@@ -1,0 +1,14 @@
+[
+  { "id": "f1", "src": "Adults/Female_Adult_01", "sex": "f", "idle": "idle_neutral_01", "walk": "walk_neutral", "text": true },
+  { "id": "f2", "src": "Adults/Female_Adult_02", "sex": "f", "idle": "idle_neutral_02", "walk": "walk_neutral_01" },
+  { "id": "f3", "src": "Adults/Female_Adult_05", "sex": "f", "idle": "idle_breathe_01", "walk": "walk_neutral" },
+  { "id": "f4", "src": "Adults/Female_Adult_09", "sex": "f", "idle": "idle_neutral_01", "walk": "walk_neutral_01" },
+  { "id": "f5", "src": "Adults/Female_Adult_06", "sex": "f", "idle": "idle_neutral_02", "walk": "walk_neutral" },
+  { "id": "m1", "painted": true, "src": "Adults/Male_Adult_03", "sex": "m", "idle": "idle_neutral_01", "walk": "walk_neutral" },
+  { "id": "m2", "painted": true, "src": "Adults/Male_Adult_08", "sex": "m", "idle": "idle_neutral_02", "walk": "walk_neutral_01", "text": true },
+  { "id": "m3", "src": "Adults/Male_Adult_10", "sex": "m", "idle": "idle_breathe_01", "walk": "walk_neutral" },
+  { "id": "m4", "src": "Adults/Male_Adult_16", "sex": "m", "idle": "idle_neutral_01", "walk": "walk_neutral_01", "text": true },
+  { "id": "m5", "src": "Professions/Business_Male_02", "sex": "m", "idle": "idle_neutral_02", "walk": "walk_neutral" },
+  { "id": "c1", "src": "Cow_Brown_01", "cow": true },
+  { "id": "c2", "src": "Cow_Black_01", "cow": true }
+]

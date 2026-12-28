@@ -9,13 +9,14 @@ import { isTouch, lastRun, pickTier } from './lib/quality.js';
 
 const Flight = lazy(() => import('./screens/Flight.jsx'));
 const Yachting = lazy(() => import('./sea/Yachting.jsx'));
+const Railway = lazy(() => import('./rail/Railway.jsx'));
 
 /** המסך שרשום בהיסטוריה של הדפדפן */
 const here = () => (PARENT[history.state?.at] ? history.state.at : 'sims');
 
 export default function App() {
   const [set, setSet] = useState(load);
-  const [at, setAt] = useState(here); // sims = בחירת סימולטור, cockpit, menu, sea
+  const [at, setAt] = useState(here); // sims = בחירת סימולטור, cockpit, menu, sea, train
   const [flying, setFlying] = useState(false);
   const [crash, setCrash] = useState(null);
   useEffect(() => {
@@ -85,6 +86,13 @@ export default function App() {
     return (
       <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
         <Yachting sound={set.sound} setSound={(sound) => change({ sound })} quality={set.quality} crashed={crash?.crashed} onBack={back} />
+      </Suspense>
+    );
+  }
+  if (at === 'train') {
+    return (
+      <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
+        <Railway sound={set.sound} setSound={(sound) => change({ sound })} quality={set.quality} crashed={crash?.crashed} onBack={back} />
       </Suspense>
     );
   }
