@@ -43,6 +43,7 @@ export class SeaStage {
     r.info.autoReset = false;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      if (this.dead) return; // יצאנו לתפריט ושחררנו את הגרפיקה בעצמנו
       this.running = false;
       this.on.lost?.();
     });
@@ -87,7 +88,7 @@ export class SeaStage {
     this.scene.add(this.sun, this.sun.target);
     if (this.tier.shadow) {
       this.sun.castShadow = true;
-      const s = this.tier.id === 'full' ? 3072 : 1536;
+      const s = this.tier.shadow;
       this.sun.shadow.mapSize.set(s, s);
       this.sun.shadow.bias = -0.0004;
       this.sun.shadow.normalBias = 0.05;
@@ -245,15 +246,18 @@ export class SeaStage {
   start() {
     this.running = true;
     this.last = performance.now();
-    const watch = makeWatch(3);
+    const watch = makeWatch();
     const loop = (now) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
-      if (this.frames > 40 && !document.hidden && !this.manual && watch.add(dt) === 'down') {
-        this.scale *= 0.8;
-        this.resize();
+      if (this.frames > 40 && !document.hidden && !this.manual && !this.paused) {
+        const k = watch.add(dt);
+        if (k) {
+          this.scale = k;
+          this.resize();
+        }
       }
       if (this.frames === 20) allGood();
       if (!this.manual) this.tick(this.paused ? 0 : dt);
@@ -448,7 +452,7 @@ export class SeaStage {
     const c = this.cam;
     U.uReflOn.value = 0;
     if (!this.refl || g.sea.h * shelter(c.position.z, g.sea.port) > 0.75) return;
-    if (this.tier.id !== 'full' && this.frames % 2 && this.had) {
+    if (this.tier.lite && this.frames % 2 && this.had) {
       U.uReflOn.value = 1;
       return;
     }

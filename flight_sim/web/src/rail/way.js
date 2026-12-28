@@ -593,7 +593,7 @@ export class Way {
     this.floor.position.set(eye.x, this.line.sea ? -0.7 : this.line.height(s) - 26, eye.z);
     const far = this.full ? 3000 : this.low ? 1500 : 2100;
     for (const c of this.chunks) c.visible = c.s0 < s + far && c.s0 + CH > s - (this.full ? 1500 : 900);
-    this.slDim.value = this.line.inTunnel(s + 20) ? 0.12 : 1;
+    this.slDim.value = this.line.inTunnel(s + 20) ? 0.12 : this.night ? 0.45 : 1; // ליד הפנס האדנים לא נשרפים ללבן
     if (this.sl) {
       const k = Math.floor((s - 14) / 0.6);
       if (k !== this.slAt) {

@@ -77,7 +77,7 @@ export default function App() {
   if (flying) {
     return (
       <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
-        <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: crash?.crashed || flying === 'low', pref: set.quality })} onHome={() => land(toCockpit)} onMenu={() => land(() => go('menu'))} />
+        <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: flying === 'low' || crash?.crashed, pref: set.quality })} onHome={() => land(toCockpit)} onMenu={() => land(() => go('menu'))} />
       </Suspense>
     );
   }
@@ -96,6 +96,6 @@ export default function App() {
       </Suspense>
     );
   }
-  if (at === 'cockpit') return <Cockpit set={set} crashed={crash?.crashed} onOpen={open} onBack={back} />;
+  if (at === 'cockpit') return <Cockpit set={set} crashed={(crash?.crashed ?? null) !== null} onOpen={open} onBack={back} />;
   return <Home set={set} change={change} onBack={back} onFly={() => setFlying(true)} />;
 }

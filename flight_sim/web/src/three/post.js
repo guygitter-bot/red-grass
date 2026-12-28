@@ -229,7 +229,7 @@ export class Post {
     };
     const mat = (fs, defines) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, fragmentShader: fs, ...(defines ? { defines } : {}), depthTest: false, depthWrite: false });
     this.m = {
-      clouds: mat(CLOUDS, { STEPS: tier.steps, LIGHT: tier.id === 'full' ? 5 : 3 }),
+      clouds: mat(CLOUDS, { STEPS: tier.steps, LIGHT: tier.lite ? 3 : 5 }),
       shade: mat(SHADE, { TAPS: tier.ao || 1 }), soft: mat(SOFT), compose: mat(COMPOSE), bright: mat(BRIGHT), blur: mat(BLUR), final: mat(FINAL, { TAPS: tier.blur, RAIN: tier.id === 'full' ? 4 : tier.id === 'phone' ? 3 : 2 }),
     };
     const hf = (extra) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...extra });

@@ -45,6 +45,7 @@ export class RailStage {
     r.info.autoReset = false;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      if (this.dead) return; // יצאנו לתפריט ושחררנו את הגרפיקה בעצמנו
       this.running = false;
       this.on.lost?.();
     });
@@ -88,7 +89,7 @@ export class RailStage {
     this.scene.add(this.sun, this.sun.target);
     if (this.tier.shadow) {
       this.sun.castShadow = true;
-      const s = full ? 3072 : 1536;
+      const s = this.tier.shadow;
       this.sun.shadow.mapSize.set(s, s);
       this.sun.shadow.bias = -0.0004;
       this.sun.shadow.normalBias = 0.05;
@@ -334,15 +335,18 @@ export class RailStage {
   start() {
     this.running = true;
     this.last = performance.now();
-    const watch = makeWatch(3);
+    const watch = makeWatch();
     const loop = (now) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
-      if (this.frames > 40 && !document.hidden && !this.manual && watch.add(dt) === 'down') {
-        this.scale *= 0.8;
-        this.resize();
+      if (this.frames > 40 && !document.hidden && !this.manual && !this.paused) {
+        const k = watch.add(dt);
+        if (k) {
+          this.scale = k;
+          this.resize();
+        }
       }
       if (this.frames === 20) allGood();
       if (!this.manual) this.tick(this.paused ? 0 : dt);
@@ -439,6 +443,7 @@ export class RailStage {
     this.place(dt);
     this.camera(dt);
     U.uEye.value.copy(cam.position);
+    this.way.night = Boolean(this.t.night);
     this.way.update(cam.position, g.s, this.time, g);
     for (const q of this.way.signals) {
       if (Math.abs(q.s - g.s) > 2200) continue;

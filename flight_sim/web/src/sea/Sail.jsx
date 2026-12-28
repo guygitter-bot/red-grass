@@ -7,7 +7,7 @@ import { canSkip, cast, compass, tie } from './voyage.js';
 import { portById } from './ports.js';
 import { speedKn } from './yacht.js';
 import { depthAt } from './harbor.js';
-import { allGood, isTouch, mark } from '../lib/quality.js';
+import { allGood, isTouch, lost, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { Sheet, Switch } from '../components/Sheets.jsx';
 
@@ -135,7 +135,7 @@ export default function Sail({ set, sound: loud, setSound, tier, onEnd, onMenu }
     let dead = false;
     let s = null;
     (async () => {
-      await mark('start');
+      await mark('start', tier);
       try {
         s = new SeaStage(canvas.current, {
           tier, time: set.time, opts: { mode: set.mode, from: set.from, to: set.to, wx: set.wx, lesson: set.lesson, easy: set.easy }, onHud: hud, onEvent: event,
@@ -143,7 +143,7 @@ export default function Sail({ set, sound: loud, setSound, tier, onEnd, onMenu }
             if (!dead) setPhase(i);
           },
           onLost: () => {
-            mark('lost');
+            lost();
             setPhase('lost');
           },
         });
