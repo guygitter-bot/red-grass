@@ -1,0 +1,15 @@
+{
+  "name": "קזינו כאילו",
+  "short_name": "קזינו כאילו",
+  "description": "משחקי קזינו בכסף וירטואלי בלבד",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b1238",
+  "theme_color": "#1b1238",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
