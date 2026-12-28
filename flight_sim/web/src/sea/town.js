@@ -401,12 +401,37 @@ export class Town {
         const k = b.len / 12.4;
         return { p: [b.x, 0, b.z], q: [0, -b.h, 0], s: [b.beam / (kind === 'sail' ? 4 : 3.8), k * (0.94 + 0.12 * b.tint), k], t: tint(b.tint) };
       }), this.mat.inst);
-      if (im) this.fleet.push({ im, list });
+      if (!im) continue;
+      const f = { im, list, tint, near: list.length };
+      // לצל מציירים רק את היאכטות שליד היאכטה שלנו (הן ראשונות ברשימה)
+      im.onBeforeShadow = () => {
+        im.count = f.near;
+      };
+      im.onAfterShadow = () => {
+        im.count = f.list.length;
+      };
+      this.fleet.push(f);
+    }
+  }
+
+  /** הקרובות קודם. near = כמה מהן יכולות להטיל צל בתוך התחום של seastage.shadows */
+  sortBoats(at) {
+    this.at = { x: at.x, z: at.z };
+    const reach = this.tier.id === 'full' ? 200 : 130;
+    for (const f of this.fleet) {
+      const d = (b) => Math.hypot(b.x - at.x, b.z - at.z);
+      f.list.sort((a, b) => d(a) - d(b));
+      const far = f.list.findIndex((b) => d(b) > reach);
+      f.near = far < 0 ? f.list.length : far;
+      const t = f.im.geometry.attributes.aTint;
+      f.list.forEach((b, i) => t.set(f.tint(b.tint), i * 3));
+      t.needsUpdate = true;
     }
   }
 
   /** היאכטות העוגנות מתנדנדות מעט */
-  update(t) {
+  update(t, at) {
+    if (!this.at || Math.hypot(at.x - this.at.x, at.z - this.at.z) > 10) this.sortBoats(at);
     const o = new THREE.Object3D();
     o.rotation.order = 'YXZ';
     for (const { im, list } of this.fleet) {

@@ -313,7 +313,7 @@ export class SeaStage {
     if (this.frames % 20 === 1 || g.storm > 0.02) this.lit();
     U.uTime.value = this.time % 3600;
     this.yacht.update(b, g.c, dt, this.frames, { kn: speedKn(b), depth: depthAt(g.H, b.x, b.z), hdg: compass(g, b.h), wind: b.aw / 0.5144, awa: b.awa });
-    this.town?.update(this.time);
+    this.town?.update(this.time, b);
     this.camera(dt);
     U.uEye.value.copy(cam.position);
     this.water.update(cam.position, b, g.sea, g.wind, { gloom: this.gloom, warm: g.port?.red ? 1 : 0.35 }, dt);
