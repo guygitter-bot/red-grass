@@ -1,0 +1,12 @@
+{
+  "name": "Play Money Palace",
+  "short_name": "Play Palace",
+  "description": "Casino games with virtual coins only",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0405",
+  "theme_color": "#0d0405",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

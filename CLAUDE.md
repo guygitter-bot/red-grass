@@ -255,6 +255,13 @@
 - **מכה, טכניקה והתקדמות:** אזורי הקשה לפי מקום המגע (`lib/zones.js`; בתלת־ממד `pick` מחזיר `{ id, r }`), עוצמה מלחץ / גודל מגע (`lib/velocity.js`), רטט (`lib/haptics.js`) – `playPiece(id, voice, strength, when, { vel, zone })`, ניפוי עם `?debug`; תרגילי רודימנטס ב-`web/src/data/rudiments.js` (R/L/r/l/x, בדיקה מוודאת סטיקינג) ומסך "אימון" (`screens/TrainScreen.jsx`, מסלול נוטות `components/Highway.jsx`); התקדמות (כוכבים, רצף, דקות) ב-`lib/progress.js` עם `safeProgress` (`mf_progress`); דוח פערים מול אפליקציות אחרות: `drums/GAP-REPORT.md`. אין לשנות קובצי דגימות.
 - סקיל `reverse-engineer-anything-self-learning-loop` (MIT) הותקן לשיטת "רשימת פערים": רק מידע ציבורי על אפליקציות אחרות, בלי פירוק קבצים ובלי העתקת קוד/צלילים/עיצוב.
 
+### Play Money Palace – קזינו בכסף וירטואלי (`casino/`)
+- תיאור: `casino/README.md`; עיצוב: `casino/DESIGN.md`. **הממשק באנגלית** (המשתמש ביקש), ההערות בקוד בעברית. לובי, ארנק משותף, ומכונת המזל "Nefer's Gold" (מקורית; לא להעתיק מכונות קיימות).
+- `casino/web` → https://keilu-casino.pages.dev (בלי שרת). עלייה: `casino.yml` אחרי מיזוג ל-main.
+- בדיקה: `cd casino/web && npm test && npm run build`. טלפון + מחשב (המראה כהה תמיד), `useEffect` עם סוגריים.
+- **רמת קזינו אמיתי, לא איור** (המשתמש ביקש): צילומים אמיתיים בלבד (CC0, המטרופוליטן) וקולות מוקלטים (CC0) – נאפים ב-`casino/tools/`. חומר חדש – רק אחרי בדיקת רישיון, ולרשום מקור.
+- **כסף וירטואלי בלבד** – בלי קנייה, המרה או משיכה. משחק חדש: `src/games.js` + `SCREENS` ב-`App.jsx` + ברירת מחדל ב-`safeState`. התוצאה נשמרת לפני האנימציה.
+
 ### חנוכה לילדים (`hanukkah/`)
 - תיאור: `hanukkah/README.md`. אפליקציה בעברית לילדים בני 9-11: סיפור החג, מנהגים, חידון, 5 משחקים ותוספות. בלי שרת, ההתקדמות ב-localStorage.
 - `hanukkah/web` → https://chanuka-yeladim.pages.dev. עלייה: `hanukkah.yml` אחרי מיזוג ל-main (בודק ובונה גם ב-PR).
