@@ -30,7 +30,8 @@ export class GroundShadow {
     if (!this.mesh.visible) return 0;
     const sd = st.sky.u.uSun.value;
     const L = Math.max(spec.span, spec.len) * 0.62;
-    const y = st.world.ground(s.x, s.z).h;
+    const on = st.groundAt(s.x, s.z);
+    const y = on.h;
     // לאן הצל נופל: המשך של קרן השמש עד הקרקע
     const f = Math.min((s.y - y) / Math.max(0.09, sd.y), L * 7);
     const cx = obj.position.x - sd.x * f;
@@ -41,7 +42,7 @@ export class GroundShadow {
     for (let i = 0; i < p.count; i += 1) {
       const x = ((i % (N + 1)) / N - 0.5) * size;
       const z = (Math.floor(i / (N + 1)) / N - 0.5) * size;
-      p.setXYZ(i, x, st.world.ground(cx + x + O.x, cz + z + O.z).h + 0.03, z);
+      p.setXYZ(i, x, (on.deck ? y + 0.05 : st.world.ground(cx + x + O.x, cz + z + O.z).h) + 0.03, z);
     }
     p.needsUpdate = true;
     const sh = st.pSun.shadow;

@@ -1,5 +1,5 @@
 // לוח המשימה בזמן טיסה: מה עושים עכשיו, הודעות בקשר, מצב המטוס, וכפתורי הנשק
-export function MissionHud({ game, say, touch, onSkip }) {
+export function MissionHud({ game, say, touch, heli, onSkip }) {
   return (
     <>
       <div className="flex max-w-full items-center gap-2">
@@ -8,7 +8,7 @@ export function MissionHud({ game, say, touch, onSkip }) {
       </div>
       {game.hp !== null && (
         <div className="flex items-center gap-2 text-[13px] font-semibold">
-          <span>מצב המטוס</span>
+          <span>{heli ? 'מצב המסוק' : 'מצב המטוס'}</span>
           <span className="h-2 w-28 overflow-hidden rounded bg-white/25"><span className={`block h-full ${game.hp > 50 ? 'bg-lime' : game.hp > 25 ? 'bg-[#ffd24a]' : 'bg-[#ff5a4d]'}`} style={{ width: `${game.hp}%` }} /></span>
         </div>
       )}
@@ -25,17 +25,23 @@ export function WeaponKeys({ kind, game, act, onGun }) {
       <span>{name}<br /><b className="text-lime">{n}</b></span>
     </button>
   );
+  if (kind === 'fire') return <div dir="rtl" className="grid w-[104px] shrink-0">{one('bomb', 'להטיל מים', game.left > 25 ? `${game.left}%` : 0)}</div>;
   if (kind === 'drop') return <div dir="rtl" className="grid w-[104px] shrink-0">{one('bomb', 'להטיל', game.left)}</div>;
   const hold = (v) => (e) => {
     stop(e);
     if (v) e.currentTarget.setPointerCapture(e.pointerId);
     onGun(v);
   };
+  if (kind === 'spray') return (
+    <div dir="rtl" className="grid w-[104px] shrink-0" style={{ touchAction: 'none' }}>
+      <button type="button" aria-label={`לרסס, נשאר ${game.left}%`} className="key min-h-[76px] text-[16px]" onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerCancel={hold(false)}><span>לרסס<br /><b className="text-lime">{game.left}%</b></span></button>
+    </div>
+  );
   return (
     <div dir="rtl" className="grid w-[132px] shrink-0 grid-cols-2 gap-1.5" style={{ touchAction: 'none' }}>
       <button type="button" disabled={!game.shells} aria-label="תותח" className="key min-h-[60px] text-[15px] disabled:opacity-40" onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerCancel={hold(false)}><span>תותח<br /><b className="text-lime">{game.shells}</b></span></button>
       {one('missile', 'טיל', game.missiles, !game.lock)}
-      {kind === 'strike' ? one('bomb', 'פצצה', game.bombs) : <span />}
+      {kind === 'air' ? <span /> : one('bomb', kind === 'strike' ? 'פצצה' : 'רקטות', game.bombs)}
       {one('flare', 'נורים', game.flares)}
     </div>
   );

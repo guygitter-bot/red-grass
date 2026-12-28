@@ -94,7 +94,7 @@ export function buildCockpit(spec, map, env) {
   if (kind === 'fighter') {
     // לוח קדמי: שלושה מסכים מתחת לגגון ותצוגה עילית
     box(0.86, 0.46, 0.05, M.panel, 0, -0.50, -0.80, -0.14);
-    screen(0.2, 0.2, 384, 384, (x, w, h, s) => engine(x, w, h, s, spec.id === 'fighter1' ? 2 : 1, true), -0.265, -0.43, -0.755, -0.14, 0.1, 6);
+    screen(0.2, 0.2, 384, 384, (x, w, h, s) => engine(x, w, h, s, spec.id === 'fighter1' || spec.heli ? 2 : 1, true), -0.265, -0.43, -0.755, -0.14, 0.1, 6);
     screen(0.2, 0.2, 384, 384, (x, w, h, s) => nav(x, w, h, s, map, true), 0.265, -0.43, -0.755, -0.14, -0.1, 6);
     screen(0.23, 0.23, 420, 420, (x, w, h, s) => pfd(x, w, h, s), 0, -0.55, -0.755, -0.14, 0, 4);
     knobs(26, 0.78, 0.05, 0, -0.30, -0.773, -0.14);
@@ -151,6 +151,7 @@ export function buildCockpit(spec, map, env) {
   } else {
     // מטוסים עם הגאים: לוח רחב, מסגרות שמשה, שני מושבים
     const ga = kind === 'ga';
+    const one = ga && !spec.eye[0];           // מטוס ריסוס: טייס אחד באמצע, וכנף נמוכה
     const W = ga ? 0.62 : 1.02;               // חצי רוחב התא
     const cx = -spec.eye[0];                  // מרכז התא ביחס לעין
     const zP = ga ? -0.74 : -0.92;
@@ -166,18 +167,18 @@ export function buildCockpit(spec, map, env) {
           dial(x, w * ((i % 3) + 0.5) / 3, h * (Math.floor(i / 3) + 0.5) / 2, w * 0.142, k, s);
         });
       }, 0, top - 0.165, zP + 0.035, -0.08, 0, 4);
-      screen(0.21, 0.2, 384, 384, (x, w, h, s) => nav(x, w, h, s, map), cx + 0.12, top - 0.13, zP + 0.03, -0.08, 0, 8);
+      screen(0.21, 0.2, 384, 384, (x, w, h, s) => nav(x, w, h, s, map), one ? 0.36 : cx + 0.12, top - 0.13, zP + 0.03, -0.08, 0, 8);
       screen(0.13, 0.13, 256, 256, (x, w, h, s) => {
         x.fillStyle = '#26282a';
         x.fillRect(0, 0, w, h);
         dial(x, 128, 128, 108, 'rpm', s);
-      }, cx + 0.38, top - 0.1, zP + 0.03, -0.08, 0, 8);
+      }, one ? -0.36 : cx + 0.38, top - 0.1, zP + 0.03, -0.08, 0, 8);
       knobs(22, 0.8, 0.03, cx, top - 0.345, zP + 0.02, -0.08);
       // מכסה המנוע שרואים קדימה
       add(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.52, 0.30, 1.75), new THREE.MeshStandardMaterial({ color: 0xdadcda, roughness: 0.3, envMap: env }), cx, -0.56, -2.72);
       add(new THREE.CylinderGeometry(0.62, 0.62, 0.4, 28, 1, true, Math.PI * 0.64, Math.PI * 0.72).rotateX(Math.PI / 2).scale(1, 0.3, 1), new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.95, side: THREE.DoubleSide }), cx, top - 0.172, zP - 0.12);
     } else {
-      const n = kind === 'cargo' ? 4 : 2;
+      const n = spec.engines || (kind === 'cargo' ? 4 : 2);
       const P = (x, w, h, s) => pfd(x, w, h, s);
       const Nv = (x, w, h, s) => nav(x, w, h, s, map);
       screen(0.25, 0.25, 448, 448, P, -0.09, top - 0.19, zP + 0.035, -0.08, 0, 4);
@@ -257,8 +258,8 @@ export function buildCockpit(spec, map, env) {
     if (ga) {
       const wm = new THREE.MeshStandardMaterial({ color: 0xd6d8d6, roughness: 0.4, envMap: env });
       for (const s of [-1, 1]) {
-        box(4.8, 0.14, 1.5, wm, cx + s * 3.05, 0.44, 0.15);
-        bar([cx + s * 0.62, -0.75, 0.1], [cx + s * 2.6, 0.38, 0.1], 0.028, wm, 1.8);
+        box(4.8, 0.14, 1.5, wm, cx + s * 3.05, one ? -1.65 : 0.44, one ? -0.6 : 0.15, 0, 0, one ? s * 0.045 : 0);
+        if (!one) bar([cx + s * 0.62, -0.75, 0.1], [cx + s * 2.6, 0.38, 0.1], 0.028, wm, 1.8);
       }
     }
     const yoke = (x) => {
@@ -301,6 +302,15 @@ export function buildCockpit(spec, map, env) {
     // פיקסלים לרדיאן: מרחק הזכוכית / רוחב
     screens.push({ x: c.getContext('2d'), c, t, draw: (x, w, h, s) => hud(x, w, h, s, (768 / 0.4) * 0.975), every: 2, n: 1 });
   }
+  // להבי הרוטור שעוברים מעל השמשה
+  let blades = null;
+  if (spec.heli) {
+    blades = new THREE.Group();
+    blades.position.set(-spec.eye[0], 1.55, 0.6 - spec.eye[2]);
+    const bm = new THREE.MeshBasicMaterial({ color: 0x0c0d0e, transparent: true, opacity: 0.34, depthWrite: false });
+    for (let i = 0; i < 4; i += 1) add(new THREE.BoxGeometry(7, 0.03, 0.5).translate(3.9, 0, 0).rotateY((i * Math.PI) / 2), bm, 0, 0, 0, 0, 0, 0, blades).castShadow = false;
+    root.add(blades);
+  }
   const sun = new THREE.DirectionalLight(0xffffff, 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -321,6 +331,7 @@ export function buildCockpit(spec, map, env) {
         q.t.needsUpdate = true;
         if (q.m && q.m.material.color) q.m.material.color.setScalar(kind === 'ga' && dark ? 0.5 : dark ? 0.8 : 1.15);
       }
+      if (blades) blades.rotation.y = -s.time * 29;
       if (Array.isArray(stick)) {
         for (const y of stick) {
           y.userData.w.rotation.z = -ctl.roll * 0.9;

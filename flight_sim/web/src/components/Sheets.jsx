@@ -51,7 +51,7 @@ export function EffectsSheet({ fx, setFx, onClose }) {
 
 const QUALITY = [[null, 'אוטומטי'], [0, 'קל'], [1, 'רגיל'], [2, 'גבוה']];
 
-export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
+export function PauseSheet({ heli, set, change, onResume, onAgain, onHome }) {
   return (
     <Sheet title="הפסקה">
       <button type="button" className="go min-h-13 w-full text-lg" onClick={onResume}>להמשיך לטוס</button>
@@ -60,8 +60,8 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
         <button type="button" className="pick min-h-12 font-semibold" onClick={onHome}>למסך הפתיחה</button>
       </div>
       <div className="mt-4">
-        <Switch on={set.assist} onChange={(assist) => change({ assist })} name="עזרה בייצוב" note="המטוס מתיישר לבד ולא מתהפך. גלגול שלם עושים בכפתור. בלי עזרה אפשר גם לולאות" />
-        <Switch on={set.invert} onChange={(invert) => change({ invert })} name="מקל כמו במטוס אמיתי" note="מושכים למטה והאף עולה" />
+        <Switch on={set.assist} onChange={(assist) => change({ assist })} name="עזרה בייצוב" note={heli ? 'המסוק עולה לבד מעל גבעות, ונוגע בקרקע בעדינות' : 'המטוס מתיישר לבד ולא מתהפך. גלגול שלם עושים בכפתור. בלי עזרה אפשר גם לולאות'} />
+        {!heli && <Switch on={set.invert} onChange={(invert) => change({ invert })} name="מקל כמו במטוס אמיתי" note="מושכים למטה והאף עולה" />}
         <Switch on={!set.solid} onChange={(v) => change({ solid: !v })} name="בלי התרסקות" />
         <Switch on={set.sound} onChange={(sound) => change({ sound })} name="קול" />
         <Switch on={set.labels} onChange={(labels) => change({ labels })} name="שמות של מקומות" />
@@ -72,7 +72,7 @@ export function PauseSheet({ set, change, onResume, onAgain, onHome }) {
           {QUALITY.map(([v, n]) => <button key={n} type="button" role="radio" aria-checked={set.quality === v} className="pick min-h-11 text-sm font-semibold" onClick={() => change({ quality: v })}>{n}</button>)}
         </div>
       </div>
-      <p className="mt-4 hidden text-[13px] leading-relaxed text-muted lg:block">מקלדת: חצים להיגוי, Shift ו-Z לגז, רווח למבער, B לבלם, G לגלגלים, J לגלגול שלם, K לנחיתה, C למבט, Q ו-E להגה הכיוון, X ללפני ואחרי. במשימות: F תותח, T טיל, H פצצה או ארגז, N נורים, L לדילוג. גרירה בעכבר מסתכלת מסביב.</p>
+      <p className="mt-4 hidden text-[13px] leading-relaxed text-muted lg:block">{heli ? 'מקלדת: חצים קדימה, אחורה ולפנות, Shift ו-Z לעלות ולרדת, B לריחוף במקום, C למבט, X ללפני ואחרי. במשימות: F תותח, T טיל, H רקטות, N נורים. גרירה בעכבר מסתכלת מסביב.' : 'מקלדת: חצים להיגוי, Shift ו-Z לגז, רווח למבער, B לבלם, G לגלגלים, J לגלגול שלם, K לנחיתה, C למבט, Q ו-E להגה הכיוון, X ללפני ואחרי. במשימות: F תותח או ריסוס, T טיל, H פצצה, ארגז או מים, N נורים, L לדילוג. גרירה בעכבר מסתכלת מסביב.'}</p>
     </Sheet>
   );
 }
@@ -103,8 +103,17 @@ const END = {
   off: ['ירדת מהמסלול', 'המטוס התגלגל לשטח לא ישר. לבלום מוקדם יותר, ולהישאר באמצע המסלול.'],
   building: ['המטוס פגע בבניין', 'אפשר לכבות התרסקויות בהפסקה, ואז לעבור בין המגדלים בלי דאגה.'],
 };
-export function EndSheet({ why, onAgain, onHome }) {
-  const [t, p] = END[why] || END.ground;
+const END_HELI = {
+  shot: ['המסוק הופל', 'להישאר נמוך, מאחורי גבעות או קרוב למים, ולא לעמוד במקום. כשמצפצף – לזרוק נורים.'],
+  water: ['המסוק נגע במים', 'מעל הים הידית לא עוצרת לבד. להרים אותה מעט כשמתקרבים למים.'],
+  hull: ['פגיעה בצד האונייה', 'קודם לעלות מעל הסיפון, ורק אז להתקרב ולרדת עליו.'],
+  fast: ['נחיתה מהירה מדי', 'לפני הנגיעה לעצור באוויר: הכפתור "ריחוף" עושה את זה לבד.'],
+  sink: ['ירידה מהירה מדי', 'להוריד את הידית השמאלית רק קצת כשקרובים לקרקע.'],
+  building: ['המסוק פגע במבנה', 'להאט ליד מבנים. הכפתור "ריחוף" עוצר את המסוק במקום.'],
+  ground: ['המסוק פגע בקרקע', 'לעצור באוויר עם "ריחוף", ואז להוריד לאט את הידית השמאלית.'],
+};
+export function EndSheet({ why, heli, onAgain, onHome }) {
+  const [t, p] = heli ? END_HELI[why] || END_HELI.ground : END[why] || END.ground;
   return (
     <Sheet title={t}>
       <p className="mb-4 text-muted">{p}</p>

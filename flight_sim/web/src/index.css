@@ -102,7 +102,7 @@
   .home-mode { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgb(9 58 102 / .72); }
   .home-mode button { min-height: 44px; padding: 0 14px; border-radius: 8px; font-weight: 700; font-size: 16px; white-space: nowrap; }
   .home-mode button[aria-checked="true"] { background: #fff; color: #0b2f50; }
-  .home-plane { margin-top: auto; padding-top: 34dvh; }
+  .home-plane { margin-top: auto; padding-top: 27dvh; }
   .home-planes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .home-planes button { min-width: 0; text-align: center; font-size: 13px; font-weight: 600; line-height: 1.15; }
   .home-planes img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
@@ -130,7 +130,7 @@
   }
   /* מסך נמוך: הכפתור נשאר תמיד מול העיניים */
   @media (max-height: 759px) and (orientation: portrait) {
-    .home-plane { padding-top: 27dvh; }
+    .home-plane { padding-top: 20dvh; }
     .home-foot { display: contents; }
     .home-foot .go { box-shadow: 0 8px 0 10px rgb(9 58 102); }
   }
@@ -143,9 +143,23 @@
     .home-planes img { aspect-ratio: 16 / 10; }
     .home-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-inline: 0; padding-inline: 0; overflow: visible; }
     .home-card { height: 132px; }
+    .home-many { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .home-many .home-card { height: clamp(74px, 12.5vh, 112px); }
     .home-foot { grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; align-items: end; }
     .home-text { min-height: 0; max-width: 68ch; font-size: 17px; align-self: center; }
     .home-opts { max-width: 560px; }
+  }
+  /* מחשב נייד עם מסך נמוך */
+  @media (min-width: 900px) and (min-height: 560px) and (max-height: 819px) {
+    .home { gap: 14px; padding-block: 18px; }
+    .home-plane h1 { font-size: 58px; white-space: nowrap; }
+    .home-note { margin-bottom: 12px; font-size: 16px; }
+    .home-card { height: 112px; }
+    .home-many .home-card { height: 82px; }
+  }
+  @media (min-width: 900px) and (min-height: 560px) and (max-height: 699px) {
+    .home-planes { display: flex; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+    .home-planes button { flex: 0 0 78px; }
   }
   /* טלפון שוכב */
   @media (max-height: 559px) and (orientation: landscape) {
@@ -155,6 +169,8 @@
     .home-plane { width: min(400px, 48%); padding-top: 0; }
     .home-plane h1 { margin-bottom: 8px; }
     .home-note { display: none; }
+    .home-planes { display: flex; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+    .home-planes button { flex: 0 0 72px; }
     .home-planes img { aspect-ratio: 16 / 8; margin-bottom: 2px; }
     .home-card { height: 74px; flex-basis: 128px; }
     .home-card span { font-size: 15px; padding: 14px 8px 5px; }

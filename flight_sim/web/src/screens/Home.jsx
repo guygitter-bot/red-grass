@@ -15,7 +15,7 @@ function Cards({ label, items, value, onPick }) {
     row.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [value]);
   return (
-    <div ref={row} role="radiogroup" aria-label={label} className="home-cards">
+    <div ref={row} role="radiogroup" aria-label={label} className={`home-cards${items.length > 9 ? ' home-many' : ''}`}>
       {items.map((q) => (
         <button key={q.id} type="button" role="radio" aria-checked={value === q.id} className="home-card" onClick={() => onPick(q)}>
           <img src={`img/${q.img}.webp`} alt="" width="400" height="225" />
@@ -39,6 +39,10 @@ function Pick({ label, items, value, onPick }) {
 }
 
 export default function Home({ set, change, onBack, onFly }) {
+  const planes = useRef(null);
+  useEffect(() => {
+    planes.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [set.plane]);
   const plane = planeById(set.plane);
   const mission = missionById(set.mission);
   // משימה ומטוס תמיד מתאימים: בחירה באחד מחליפה את השני אם צריך
@@ -57,10 +61,10 @@ export default function Home({ set, change, onBack, onFly }) {
           <button type="button" role="radio" aria-checked={Boolean(mission)} onClick={() => !mission && change({ mission: missionsFor(set.plane)[0].id })}>משימות</button>
         </div>
       </header>
-      <section className="home-plane" aria-label="המטוס">
+      <section className="home-plane" aria-label="המטוס או המסוק">
         <h1 className="display">{plane.kind} {plane.name}</h1>
         <p className="home-note">{plane.note}</p>
-        <div role="radiogroup" aria-label="בחירת מטוס" className="home-planes">
+        <div ref={planes} role="radiogroup" aria-label="בחירת מטוס או מסוק" className="home-planes">
           {PLANES.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={plane.id === p.id} aria-label={`${p.kind} ${p.name}`} onClick={() => pickPlane(p)}>
               <img src={`img/${p.id}.webp`} alt="" width="320" height="180" />

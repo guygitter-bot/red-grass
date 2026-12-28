@@ -3,10 +3,16 @@ import { angles, fromAngles } from './flight.js';
 import { clamp, lerp, rng, smooth, toXZ } from './geo.js';
 import { layout, runwayName, stand, taxiRoute, TAXI_V, toLocal, toWorld } from './airport.js';
 import { impact, newArena, stepArena, targetsLeft } from './combat.js';
+import { bearing, clock, finish, flat, radio } from './kit.js';
+import { deckSpot, newDeck, onDeck, SPOTS } from './deck.js';
+import { initSpray, stepSpray } from './spray.js';
+import { initFire, splashAt, stepFire } from './fire.js';
+
+export { clock } from './kit.js';
 
 const WAR = ['fighter1', 'fighter2'];
 const BIG = ['liner', 'cargo'];
-/** kind: strike / air / flight / drop / tour. at = המטרה, from = איפה מתחילים (שניהם קו רוחב, קו אורך) */
+/** kind: strike / air / flight / drop / tour / hunt (טנקים) / naval (ספינות ואז סיפון) / spray / fire. at = המטרה, from = איפה מתחילים (שניהם קו רוחב, קו אורך) */
 export const MISSIONS = [
   {
     id: 'radar', kind: 'strike', planes: WAR, name: 'לשתק את המכ״ם', where: 'רכס הררי בדרום לבנון', time: 'morning', weather: 'fair',
@@ -42,35 +48,49 @@ export const MISSIONS = [
     from: [32.02, 34.728], alt: 260,
     rings: [[32.038, 34.742, 200], [32.055, 34.75, 150], [32.072, 34.758, 130], [32.09, 34.7655, 150], [32.107, 34.773, 230], [32.112, 34.795, 260], [32.098, 34.808, 270], [32.083, 34.797, 280], [32.07, 34.783, 300]],
   },
+  {
+    id: 'spray', kind: 'spray', planes: ['duster'], name: 'ריסוס שדות', where: 'עמק יזרעאל', time: 'morning', weather: 'clear',
+    brief: 'שלושה שדות בעמק מחכים לריסוס. לרדת ממש נמוך, להתיישר עם השדה, ולהחזיק את ״לרסס״ מקצה לקצה. עוברים על שלושתם בשורה, מסתובבים, וחוזרים על הצד השני.',
+    from: [32.612, 35.2278], alt: 60, fields: [[32.598, 35.242, 140], [32.5918, 35.2482, 140], [32.5856, 35.2544, 140]],
+  },
+  {
+    id: 'fire', kind: 'fire', planes: ['tanker'], name: 'כיבוי שריפות', where: 'צפון הכינרת', time: 'noon', weather: 'clear',
+    brief: 'שלוש שריפות בוערות בשדות ליד הכינרת. להטיל מים כשהסימון על האש, ואז לרדת אל האגם, להחליק על המים כדי לשאוב, ולחזור.',
+    from: [32.845, 35.592], alt: 260, lake: [32.862, 35.602], fires: [[32.901, 35.6285], [32.892, 35.651], [32.879, 35.6485]],
+  },
+  {
+    id: 'tanks', kind: 'hunt', planes: ['gunship'], name: 'ציד טנקים', where: 'מישור הבשן, סוריה', time: 'morning', weather: 'fair',
+    brief: 'טור טנקים של האויב נוסע במישור. לטוס נמוך, להינעל ולשגר טילים. התותח מסתובב לבד אל המטרה. להיזהר מתותחי הנ״מ ומסוללת הטילים.',
+    at: [33.03, 35.915], from: [33.0, 35.868], alt: 70, bandits: [],
+    units: [
+      ...[0, 1, 2, 3].map((i) => ['armor', 0, 0, 1, { r: 520, a: i * 0.13, w: 0.014 }]),
+      ['armor', 900, 500, 1], ['armor', 980, 560, 1], ['armor', 930, 640, 1], ['armor', 1040, 470, 1],
+      ['flak', 760, 380, 1], ['flak', -420, -700, 1], ['truck', 880, 430], ['sam', 1500, -500],
+    ],
+  },
+  {
+    id: 'ships', kind: 'naval', planes: ['navy'], name: 'מהים אל הסיפון', where: 'הים הפתוח, מול חיפה', time: 'morning', weather: 'fair',
+    brief: 'ממריאים מהסיפון של נושאת המסוקים, מטביעים את ספינות האויב שמתקרבות, וחוזרים לנחות על הסיפון. טיסה נמוכה מעל המים מסתירה מהטילים.',
+    at: [32.93, 34.55], from: [32.88, 34.58], bandits: [], deck: 350,
+    units: [['ship', 0, 0, 1, { r: 900, a: 0, w: 0.008 }], ['boat', 0, 0, 1, { r: 1500, a: 0.5, w: 0.0075 }], ['boat', 0, 0, 1, { r: 1500, a: 2.4, w: 0.0075 }], ['boat', 0, 0, 1, { r: 1500, a: 4.4, w: 0.0075 }]],
+  },
 ];
 export const missionById = (id) => MISSIONS.find((m) => m.id === id) || null;
 export const missionsFor = (plane) => MISSIONS.filter((m) => m.planes.includes(plane));
 
 const D2R = Math.PI / 180;
-const bearing = (a, b) => (Math.atan2(b.x - a.x, -(b.z - a.z)) / D2R + 360) % 360;
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const KIND = { radar: ['מכ״ם', 24], bunker: ['חדר פיקוד', 26], sam: ['סוללת נ״מ', 26], truck: ['משאית', 12], hangar: ['סככה', 34], tank: ['מכל דלק', 20] };
+const KIND = { radar: ['מכ״ם', 24], bunker: ['חדר פיקוד', 26], sam: ['סוללת נ״מ', 26], truck: ['משאית', 12], hangar: ['סככה', 34], tank: ['מכל דלק', 20], armor: ['טנק', 13], flak: ['תותח נ״מ', 13], boat: ['סירת טילים', 24], ship: ['ספינת קרב', 46] };
+const BIGGER = { tank: 3, hangar: 2.2, ship: 3.4, boat: 2.2 };
 
 /** env: { plane, ground(x, z) → גובה, air = Terrain.air, seed } */
 export function startMission(def, env) {
   const m = {
     def, env, rand: rng(env.seed ?? Math.floor(Math.random() * 1e9)), time: 0, phase: 'go', text: '', radio: null, marks: [], storm: 0, hold: false, result: null, fail: null,
-    arena: null, guide: null, bridge: null, jump: null, crates: [], rings: [], tug: null, say: [], act: {}, canSkip: false,
+    arena: null, guide: null, bridge: null, jump: null, crates: [], rings: [], deck: null, tug: null, say: [], act: {}, canSkip: false,
   };
   RUN[def.kind].init(m);
   return m;
 }
-/** הודעת קשר: מי מדבר ומה */
-function radio(m, who, text) {
-  m.radio = { who, text, at: m.time };
-  m.say.push(m.radio);
-}
-function finish(m, stars, title, lines) {
-  if (m.result || m.fail) return;
-  m.phase = 'done';
-  m.result = { stars, title, lines };
-}
-
 export function stepMission(m, s, ctl, dt) {
   if (m.result || m.fail) {
     if (m.arena && !m.arena.down) stepArena(m.arena, s, {}, dt);
@@ -92,17 +112,23 @@ function initWar(m) {
   const here = { x, z };
   m.home = here;
   m.center = { x: cx, z: cz };
-  const units = def.units.map(([kind, dx, dz, goal]) => {
+  const units = def.units.map(([kind, dx, dz, goal, loop]) => {
     const X = cx + dx;
     const Z = cz + dz;
-    return { kind, name: KIND[kind][0], r: KIND[kind][1], x: X, y: env.ground(X, Z), z: Z, goal: Boolean(goal), big: kind === 'tank' ? 3 : kind === 'hangar' ? 2.2 : 1.6 };
+    return { kind, name: KIND[kind][0], r: KIND[kind][1], x: X, y: env.ground(X, Z), z: Z, goal: Boolean(goal), big: BIGGER[kind] || 1.6, loop: loop && { ...loop, x: X, z: Z } };
   });
-  const y0 = Math.max(def.alt, env.ground(x, z) + 500);
+  const { heli } = env.plane;
+  const y0 = heli ? env.ground(x, z) + (def.alt || 0) : Math.max(def.alt, env.ground(x, z) + 500);
   const bandits = def.bandits.map(([dx, dy, dz]) => ({ name: 'מטוס אויב', x: cx + dx, y: def.kind === 'air' ? y0 + dy : env.ground(cx + dx, cz + dz) + dy, z: cz + dz, d: [x - cx, 0, z - cz] }));
-  m.arena = newArena({ units, bandits, ground: env.ground, rand: m.rand });
+  m.arena = newArena({ units, bandits, ground: env.ground, rand: m.rand, heli });
   m.spawn = { x, y: y0, z, hdg: bearing(here, m.center) };
   m.phase = 'attack';
-  radio(m, 'חמ״ל', def.kind === 'air' ? 'זוהו מטוסי אויב מול החוף. רשאי לפתוח באש.' : 'המטרה מסומנת לפניך. סוללות נ״מ פעילות באזור. נורים מטעים טילים.');
+  if (def.deck !== undefined) {
+    m.deck = newDeck(x, z, def.deck);
+    m.spawn = { ...deckSpot(m.deck, SPOTS[0]), y: m.deck.y, hdg: def.deck, ground: true };
+    radio(m, 'גשר הפיקוד', 'ספינות אויב מתקרבות אלינו. רשאי להמריא מהסיפון.');
+  } else if (def.kind === 'hunt') radio(m, 'חמ״ל', 'טור טנקים לפניך. להישאר נמוך, ולהיזהר מתותחי הנ״מ.');
+  else radio(m, 'חמ״ל', def.kind === 'air' ? 'זוהו מטוסי אויב מול החוף. רשאי לפתוח באש.' : 'המטרה מסומנת לפניך. סוללות נ״מ פעילות באזור. נורים מטעים טילים.');
 }
 function stepWar(m, s, ctl, dt) {
   const a = m.arena;
@@ -112,26 +138,47 @@ function stepWar(m, s, ctl, dt) {
     return;
   }
   const left = targetsLeft(a);
+  const { kind } = m.def;
   m.marks = [
     ...a.bandits.filter((b) => !b.dead && !b.down).map((b) => ({ id: b.id, kind: 'foe', name: b.name, x: b.x, y: b.y, z: b.z })),
-    ...a.units.filter((u) => !u.dead && (u.goal || u.kind === 'sam')).map((u) => ({ id: u.id, kind: u.kind === 'sam' ? 'sam' : 'goal', name: u.name, x: u.x, y: u.y + 14, z: u.z })),
+    ...a.units.filter((u) => !u.dead && (u.goal || u.kind === 'sam')).map((u) => ({ id: u.id, kind: u.kind === 'sam' || u.kind === 'flak' ? 'sam' : 'goal', name: u.name, x: u.x, y: u.y + (u.kind === 'armor' ? 4 : 14), z: u.z })),
   ];
   if (m.phase === 'attack') {
-    m.text = m.def.kind === 'air' ? `להפיל את מטוסי האויב. נשארו ${left}` : `להשמיד את המטרות. נשארו ${left}`;
+    m.text = m.deck && s.onGround ? 'להמריא: להרים את הידית השמאלית' : { air: `להפיל את מטוסי האויב. נשארו ${left}`, naval: `להטביע את ספינות האויב. נשארו ${left}`, hunt: `לצוד את הטנקים. נשארו ${left}` }[kind] || `להשמיד את המטרות. נשארו ${left}`;
     if (left === 0) {
       m.phase = 'home';
-      radio(m, 'חמ״ל', m.def.kind === 'air' ? 'כל המטוסים הופלו. חזור לחוף.' : 'כל המטרות הושמדו. צא מהאזור, חוזרים הביתה.');
+      radio(m, 'חמ״ל', m.deck ? 'כל הספינות טבעו! חוזרים לנחות על הסיפון.' : kind === 'air' ? 'כל המטוסים הופלו. חזור לחוף.' : 'כל המטרות הושמדו. צא מהאזור, חוזרים הביתה.');
     }
+  } else if (m.deck) {
+    stepDeck(m, s, a);
   } else {
     m.text = 'לחזור הביתה, אל הסימון';
     m.marks.unshift({ id: 'home', kind: 'way', name: 'הביתה', x: m.home.x, y: Math.max(s.y, 300), z: m.home.z });
-    if (flat(s, m.home) < 4500) {
-      const used = 6 - a.ammo.missiles + 6 - a.ammo.bombs;
-      finish(m, a.hp > 65 ? 3 : a.hp > 30 ? 2 : 1, 'המשימה הושלמה', [['מצב המטוס', `${Math.round(a.hp)}%`], ['מטרות קרקע', String(a.kills.ground)], ['מטוסים שהופלו', String(a.kills.air)], ['טילים ופצצות', String(used)], ['זמן', clock(m.time)]]);
+    if (flat(s, m.home) < (m.env.plane.heli ? 600 : 4500)) {
+      const used = a.full.missiles - a.ammo.missiles + a.full.bombs - a.ammo.bombs;
+      const { heli } = m.env.plane;
+      finish(m, a.hp > 65 ? 3 : a.hp > 30 ? 2 : 1, 'המשימה הושלמה', [[heli ? 'מצב המסוק' : 'מצב המטוס', `${Math.round(a.hp)}%`], [heli ? 'טנקים ותותחים' : 'מטרות קרקע', String(a.kills.ground)], ...(heli ? [] : [['מטוסים שהופלו', String(a.kills.air)]]), [heli ? 'טילים ורקטות' : 'טילים ופצצות', String(used)], ['זמן', clock(m.time)]]);
     }
   }
 }
-export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+/** אחרי הקרב: לחזור אל האונייה ולהתיישב על הסיפון */
+function stepDeck(m, s, a) {
+  const d = m.deck;
+  const spot = { ...deckSpot(d, SPOTS[0]), y: d.y };
+  const far = flat(s, spot);
+  m.marks.unshift({ id: 'deck', kind: 'way', name: far > 900 ? 'נושאת המסוקים' : 'כאן נוחתים', x: spot.x, y: d.y + (far > 900 ? 25 : 1), z: spot.z });
+  if (!s.onGround) {
+    const fast = Math.hypot(s.vx, s.vz) > 14;
+    m.text = far > 700 ? 'לחזור אל נושאת המסוקים' : far > 150 && fast ? 'להאט: למשוך את המקל לאחור' : far > 25 ? 'לאט אל עיגול הנחיתה' : 'להוריד את הידית השמאלית ולשבת על הסיפון';
+    return;
+  }
+  const [u, v] = onDeck(d, s.x, s.z);
+  if (s.y < d.y || Math.abs(u) > 98 || Math.abs(v) > 16) return;
+  m.text = 'נחתנו!';
+  if (s.speed > 1) return;
+  const off = Math.min(...SPOTS.map((q) => Math.hypot(u - q, v + 3)));
+  finish(m, a.hp > 60 && off < 9 ? 3 : a.hp > 30 ? 2 : 1, 'הספינות טבעו, והמסוק על הסיפון', [['מצב המסוק', `${Math.round(a.hp)}%`], ['ספינות שהוטבעו', String(a.kills.ground)], ['מרחק ממרכז העיגול', `${Math.round(off)} מ׳`], ['זמן', clock(m.time)]]);
+}
 
 // ---------- טיסת נוסעים / מטען לאירופה ----------
 const CALL = { liner: 'כחול־לבן 417', cargo: 'ענק 52' };
@@ -460,12 +507,19 @@ const RUN = {
   flight: { init: initFlight, step: stepFlight, skip: skipFlight },
   drop: { init: initDrop, step: stepDrop },
   tour: { init: initTour, step: stepTour },
+  hunt: { init: initWar, step: stepWar },
+  naval: { init: initWar, step: stepWar },
+  spray: { init: initSpray, step: stepSpray },
+  fire: { init: initFire, step: stepFire },
 };
+/** משימות עם נשק ומצב מטוס */
+export const isWar = (def) => ['strike', 'air', 'hunt', 'naval'].includes(def?.kind);
 
 /** איפה הסימון "כאן ייפול" */
 export function pip(m, s) {
   if (s.onGround) return null;
   if (m.def.kind === 'strike' && m.arena.ammo.bombs > 0 && s.agl < 4000) return impact(s, m.env.ground);
+  if (m.def.kind === 'fire' && m.water > 0.05) return splashAt(m, s);
   if (m.def.kind === 'drop' && m.left > 0) {
     const p = crateSpot(s);
     return { ...p, y: m.env.ground(p.x, p.z) };

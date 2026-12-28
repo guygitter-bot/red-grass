@@ -48,6 +48,22 @@ export function makeSound(spec) {
   const prop = Boolean(spec.prop);
   const t1 = tone('sawtooth', 60, 420);
   const t2 = tone(prop ? 'square' : 'sine', 120, prop ? 300 : 6000);
+  // מסוק: רעש נמוך שנחתך בקצב הלהבים
+  let chop = null;
+  if (spec.heli) {
+    const cut = a.createGain();
+    cut.gain.value = 0.5;
+    const beat = a.createOscillator();
+    beat.type = 'sawtooth';
+    beat.frequency.value = 17;
+    const deep = a.createGain();
+    deep.gain.value = 0.5;
+    beat.connect(deep).connect(cut.gain);
+    beat.start();
+    chop = noise('lowpass', 190, 1.4);
+    chop.g.disconnect();
+    chop.g.connect(cut).connect(out);
+  }
   const beep = tone('square', 620, 2400);
   const rain = noise('highpass', 2600, 0.4);
   const alarm = tone('square', 1150, 3200);
@@ -95,8 +111,17 @@ export function makeSound(spec) {
       const dead = s.crashed ? 0 : 1;
       to(wind.g.gain, (inside ? 0.1 : 0.16) * k ** 1.3 * dead);
       to(wind.b.frequency, 400 + 1500 * k);
-      if (prop) {
-        const f = spec.id === 'light' ? 42 + 48 * th : 62 + 16 * th;
+      if (chop) {
+        const load = 0.75 + 0.5 * Math.abs(th - 0.5) + 0.25 * clamp(s.speed / 70, 0, 1);
+        to(chop.g.gain, 1.15 * load * (inside ? 0.7 : 1) * dead);
+        to(chop.b.frequency, inside ? 150 : 210);
+        to(t1.o.frequency, 86);
+        to(t1.g.gain, 0.05 * dead);
+        to(t2.o.frequency, 1450);
+        to(t2.g.gain, 0.012 * dead);
+        to(roar.g.gain, 0.08 * dead);
+      } else if (prop) {
+        const f = spec.id === 'light' || spec.id === 'duster' ? 42 + 48 * th : 62 + 16 * th;
         to(t1.o.frequency, f);
         to(t2.o.frequency, f * 2.01);
         to(t1.g.gain, (0.1 + 0.16 * th) * dead);

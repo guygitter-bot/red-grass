@@ -15,7 +15,7 @@ describe('פיזיקת הטיסה', () => {
     const a = angles(fromAngles(1.2, 0.3, -0.4));
     expect([a.hdg, a.pitch, a.bank].map((v) => +v.toFixed(4))).toEqual([1.2, 0.3, -0.4]);
   });
-  for (const p of PLANES) {
+  for (const p of PLANES.filter((q) => !q.heli)) {
     it(`${p.name}: מקל באמצע שומר גובה, בכל קצב תמונות`, () => {
       const ys = [20, 60, 144].map((fps) => run(air(p.id), ctl(), 40, fps).y);
       for (const y of ys) expect(Math.abs(y - 1500)).toBeLessThan(170);

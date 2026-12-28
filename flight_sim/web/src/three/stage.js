@@ -18,6 +18,7 @@ import { GroundShadow } from './shadow.js';
 import { buildCockpit } from './cockpit.js';
 import { Fx } from './fx.js';
 import { Action } from './action.js';
+import { deckGround, deckHit } from '../lib/deck.js';
 import { missionById, pip, skipMission, startMission, stepMission } from '../lib/missions.js';
 import { layers, leafTexture, gunzip, noise3D, noiseTexture, waveTexture } from './textures.js';
 
@@ -301,7 +302,7 @@ export class Stage {
   /** גלגול שלם, לכיוון שאליו מטים את המקל. מחזיר סיבה אם אי אפשר */
   spin() {
     const { s } = this;
-    if (this.jumping || this.ended || this.m?.hold) return 'ground';
+    if (this.spec.heli || this.jumping || this.ended || this.m?.hold) return 'ground';
     if (this.land?.auto) return 'landing';
     const b = angles(s.q).bank;
     const way = this.input.roll || (Math.abs(b) > 0.25 ? b : 1);
@@ -310,6 +311,7 @@ export class Stage {
 
   /** אפשר לבקש נחיתה: בטיסה חופשית תמיד, ובטיסה לאירופה כשמתקרבים ליעד */
   get canLand() {
+    if (this.spec.heli) return false; // מסוק נוחת בכל מקום, עם הידית
     return !this.m || (this.m.phase === 'approach' && !this.m.jump);
   }
 
@@ -363,19 +365,19 @@ export class Stage {
     const T = this.country.t;
     const d = this.def;
     this.land = null;
-    this.m = d ? startMission(d, { plane: this.spec, air: T.air, ground: (x, z) => T.height(x, z) }) : null;
+    this.m = d ? startMission(d, { plane: this.spec, air: T.air, ground: (x, z) => T.height(x, z), shore: (x, z) => T.shore(x, z) }) : null;
     this.setSky(d ? d.time : c.time, d ? d.weather : c.weather);
     let low = c.ground;
     if (this.m) {
       low = Boolean(this.m.spawn.ground);
       this.s = newState(this.spec, this.m.spawn);
-      this.ctl.throttle = low ? 0 : this.s.throttle;
+      this.ctl.throttle = low && !this.spec.heli ? 0 : this.s.throttle;
     } else if (c.ground) {
       const id = this.spec.short ? p.port : p.portBig;
       const r = T.air.find((q) => q.air.id === id);
       const k = r.len / 2 - 60;
       this.s = newState(this.spec, { x: r.x - r.dx * k, y: r.y + 0.3, z: r.z - r.dz * k, hdg: r.hdg, ground: true });
-      this.ctl.throttle = 0;
+      this.ctl.throttle = this.spec.heli ? 0.5 : 0;
     } else {
       const [x, z] = toXZ(p.lat, p.lon);
       this.s = newState(this.spec, { x, y: p.alt, z, hdg: p.hdg });
@@ -385,6 +387,7 @@ export class Stage {
     this.autoGear = true;
     this.ctl.ab = false;
     this.ctl.brake = false;
+    this.ctl.low = Boolean(this.m?.low);
     this.ended = false;
     this.camPos = null;
     this.low = null;
@@ -516,6 +519,11 @@ export class Stage {
     }
   };
 
+  /** הקרקע כאן, או הסיפון של נושאת המסוקים */
+  groundAt(x, z) {
+    return deckGround(this.m?.deck, x, z) || this.world.ground(x, z);
+  }
+
   frame(dt, draw = true) {
     if (this.jumping) return;
     this.frames += 1;
@@ -530,8 +538,11 @@ export class Stage {
     if (this.autoGear && !this.spec.fixed) {
       if (ctl.gear && !s.onGround && s.agl > 45 && s.vs > 0) ctl.gear = false;
       if (!ctl.gear && s.agl < 160 && s.speed < this.spec.vRot * 1.45 && s.vs < 0) ctl.gear = true;
+      if (this.spec.sea && ctl.gear && !s.onGround && this.world.ground(s.x, s.z).water) ctl.gear = false; // על המים מחליקים בלי גלגלים
     }
-    if (!m?.hold) {
+    if (this.spec.heli) {
+      if (ctl.brake && this.input.pitch > 0.3) ctl.brake = false; // מקל קדימה משחרר את הריחוף
+    } else if (!m?.hold && !m?.low) {
       const low = s.agl < 150 && !m?.arena ? this.world.ground(s.x, s.z) : null;
       helpLanding(this.country.t.air, s, ctl, this.autoGear, Boolean(low && !low.water && (low.flat || low.runway)));
       if (this.land) this.landing(ctl);
@@ -539,8 +550,10 @@ export class Stage {
     const pad = this.spec.span * 0.16;
     const was = s.onGround;
     const vs = s.vy;
-    if (!m?.hold) advance(s, m?.storm ? this.bumps(ctl, m.storm) : ctl, dt, { ground: (x, z) => this.world.ground(x, z), hit: (x, y, z) => this.world.hit(x, y, z, pad) });
-    if (s.onGround && !was && !s.crashed) {
+    if (!m?.hold) advance(s, m?.storm ? this.bumps(ctl, m.storm) : ctl, dt, { ground: (x, z) => this.groundAt(x, z), hit: (x, y, z) => deckHit(m?.deck, x, y, z, pad) || this.world.hit(x, y, z, pad) });
+    if (this.spec.heli) {
+      if (s.onGround && !was) ctl.brake = false;
+    } else if (s.onGround && !was && !s.crashed) {
       this.touchdown(vs);
       // נגענו עם גז נמוך: בלימה לבד. גז משחרר את הבלם
       if (ctl.assist && ctl.throttle < FULL) Object.assign(ctl, { throttle: 0, ab: false, brake: true });
@@ -608,6 +621,14 @@ export class Stage {
     });
   }
 
+  /** התותח של המסוק מסתובב אל המטרה הנעולה */
+  aimGun(m, s) {
+    const a = m.arena;
+    const t = a?.lock && [...a.units, ...a.bandits].find((u) => u.id === a.lock);
+    const h = t ? Math.atan2(t.x - s.x, -(t.z - s.z)) - angles(s.q).hdg : 0;
+    s.gunAim = clamp(-Math.atan2(Math.sin(h), Math.cos(h)), -1.4, 1.4);
+  }
+
   /** המשימה ביקשה לעבור ליעד: עוברים מיד, לפני שהיא נבדקת שוב במקום הישן */
   leap() {
     const j = this.m.jump;
@@ -620,6 +641,7 @@ export class Stage {
     if (this.ended) return;
     const { s } = this;
     m.act.gun = Boolean(this.gun);
+    if (this.spec.heli) this.aimGun(m, s);
     stepMission(m, s, this.ctl, dt);
     this.leap();
     while (m.say.length) this.on.say?.(m.say.shift());
@@ -835,17 +857,18 @@ export class Stage {
       const h = angles(s.q).hdg;
       const off = V().set(Math.sin(a - h + 1.4) * d, d * (0.16 + this.look.y * 0.9 + 0.12 * Math.sin(this.time * 0.17)), Math.cos(a - h + 1.4) * d);
       cam.position.copy(obj.position).add(off);
-      const gy = this.country.t.height(cam.position.x + O.x, cam.position.z + O.z) + 2;
+      const gy = this.floor(O) + 2;
       cam.position.y = Math.max(cam.position.y, gy);
       cam.up.set(0, 1, 0);
       cam.lookAt(obj.position);
       this.dist = d;
     } else {
+      // במסוק היא גבוהה יותר, כדי שהמטרה שלפניו לא תוסתר
       // מאחור: המצלמה עוקבת אחרי הכיוון ומתעכבת מעט בפנייה
       const d = spec.cam * (1 + 0.1 * s.ab) * (tall ? 1.4 : 1);
       const e = angles(s.q);
       const target = new THREE.Quaternion().copy(q);
-      const level = new THREE.Quaternion().setFromEuler(new THREE.Euler(e.pitch, -e.hdg, s.spin ? 0 : -e.bank * 0.32, 'YXZ'));
+      const level = new THREE.Quaternion().setFromEuler(new THREE.Euler(spec.heli ? e.pitch * 0.3 - 0.06 : e.pitch, -e.hdg, s.spin ? 0 : -e.bank * (spec.heli ? 0.15 : 0.32), 'YXZ'));
       const steep = smooth(1.1, 1.45, Math.abs(e.pitch));
       // בגלגול שלם המצלמה נשארת ישרה, ורואים את המטוס מסתובב
       target.copy(level).slerp(q, s.spin ? 0 : spec.nmax > 5 && !this.ctl.assist ? Math.max(steep, 0.55) : steep);
@@ -854,16 +877,22 @@ export class Stage {
       // על הקרקע המצלמה יורדת וזזה הצידה, כדי שיראו את הגלגלים והמסלול
       this.low = lerp(this.low ?? (s.onGround ? 1 : 0), s.onGround ? 1 : 0, 1 - Math.exp(-dt * 1.1));
       const { low } = this;
-      const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(-0.13 + 0.055 * low + this.look.y, -1.3, 1.2), this.look.x + low * (0.1 + 0.32 * Math.exp(-s.speed / 9)), 0, 'YXZ'));
+      const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp((spec.heli ? -0.15 : -0.13) + 0.055 * low + this.look.y, -1.3, 1.2), this.look.x + low * (0.1 + 0.32 * Math.exp(-s.speed / 9)), 0, 'YXZ'));
       const w = this.camPos.clone().multiply(spin);
       cam.quaternion.copy(w);
-      cam.position.set(0, d * (0.055 + 0.035 * low), d).applyQuaternion(w).add(obj.position);
-      const gy = this.country.t.height(cam.position.x + O.x, cam.position.z + O.z) + 1.6;
+      cam.position.set(0, d * ((spec.heli ? 0.16 : 0.055) + 0.035 * low), d).applyQuaternion(w).add(obj.position);
+      const gy = this.floor(O) + 1.6;
       if (cam.position.y < gy) cam.position.y = gy;
       cam.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(sy, sx, 0)));
       this.dist = d;
     }
     return V().set(cam.position.x + O.x, cam.position.y, cam.position.z + O.z);
+  }
+
+  /** הקרקע (או הסיפון) מתחת למצלמה */
+  floor(O) {
+    const [x, z] = [this.cam.position.x + O.x, this.cam.position.z + O.z];
+    return deckGround(this.m?.deck, x, z)?.h ?? this.country.t.height(x, z);
   }
 
   info() {

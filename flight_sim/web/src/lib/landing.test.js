@@ -39,7 +39,7 @@ const fly = (L, s, c, fps, storm = 0) => {
 };
 
 describe('גלגול שלם', () => {
-  for (const p of PLANES) {
+  for (const p of PLANES.filter((q) => !q.heli)) {
     it(`${p.name}: עושה 360 מעלות לשני הצדדים, ומסיים ישר ובגובה`, () => {
       for (const d of [1, -1]) for (const assist of [true, false]) for (const fps of [15, 60]) {
         const s = newState(p, { x: 0, y: 1500, z: 0, hdg: 90 });
@@ -66,7 +66,7 @@ describe('גלגול שלם', () => {
       }
     });
   }
-  for (const p of PLANES) {
+  for (const p of PLANES.filter((q) => !q.heli)) {
     it(`${p.name}: גם בתנאי הגרוע שעוד מותר, הגלגול לא נוגע בקרקע`, () => {
       for (const d of [1, -1]) for (const b of [0, 1, -1]) for (const vy of [0, -10]) for (const k of [1.61, 2.2]) {
         const v = p.vRot * k;
@@ -91,14 +91,14 @@ describe('גלגול שלם', () => {
 
 describe('נחיתה', () => {
   it('מכל מקום פתיחה, כל מטוס: יש מסלול מתאים בארץ, והדרך אליו פנויה', () => {
-    for (const q of STARTS) for (const p of PLANES) {
+    for (const q of STARTS) for (const p of PLANES.filter((q) => !q.heli)) {
       const [x, z] = toXZ(q.lat, q.lon);
       const r = pickRunway(T.air, newState(p, { x, y: q.alt, z, hdg: q.hdg }), H);
       expect(r.air.region).toBeUndefined();
       expect(clearance(r, H, finalFrom(p) + 400), `${q.id} ${p.id} ${r.air.id} ${r.hdg}`).toBeGreaterThan(12);
     }
   });
-  for (const p of PLANES) {
+  for (const p of PLANES.filter((q) => !q.heli)) {
     it(`${p.name}: הטייס האוטומטי נוחת רך ועוצר על המסלול, בכל שדה`, () => {
       const seen = new Set();
       for (const q of STARTS) for (const hdg of [0, 180]) {
@@ -147,7 +147,7 @@ describe('נחיתה', () => {
       }
     });
   }
-  for (const p of PLANES) {
+  for (const p of PLANES.filter((q) => !q.heli)) {
     it(`${p.name}: "ממשיכים מכאן" עובד גם מהקצה: מהר, עקום, הצידה, גבוה ונמוך`, () => {
       const air = T.air.filter((q) => !q.air.region && q.len >= (p.short ? p.vRot * 20 : 2500));
       const r = air.sort((a, b) => a.len - b.len)[0];

@@ -25,7 +25,9 @@ export class Puffs {
           if(vL>0.0){ vec3 a = m.xyz, b = (viewMatrix*vec4(aAt.xyz+aDir.xyz,1.0)).xyz; vec3 s = cross(b-a, a); s *= max(aAt.w, -a.z*0.0013)/max(length(s),1e-5);
             m.xyz = mix(a,b,position.y*0.5+0.5)+s*position.x; }
           else { float c = cos(vS*6.28), n = sin(vS*6.28); m.xy += mat2(c,n,-n,c)*position.xy*aAt.w; }
-          gl_Position = projectionMatrix*m; }`,
+          gl_Position = projectionMatrix*m;
+          // ענן גדול נבדק מול הקרקע קצת קרוב יותר, כדי שלא ייחתך בקו ישר
+          if(vL==0.0){ float k = min(aCol.a<0.0 ? 0.8 : 0.6, max(0.0, aAt.w-2.0)*(aCol.a<0.0 ? 1.8 : 0.8)/max(1.0,-m.z)); vec4 d = projectionMatrix*vec4(m.xyz*(1.0-k),1.0); gl_Position.z = d.z/d.w*gl_Position.w; } }`,
       fragmentShader: `varying vec2 vU; varying vec4 vC; varying float vS, vL; uniform vec3 uLight; uniform sampler2D uDepth; uniform vec2 uScreen;
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
         float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }

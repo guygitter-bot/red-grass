@@ -2,6 +2,7 @@
 // המקל מבקש עומס (g) וגלגול כמו במטוס "טוס על חוט": מקל באמצע = המטוס שומר על הכיוון.
 // חרטום = ‎-z, למעלה = ‎+y, ימין = ‎+x
 import { clamp, lerp } from './geo.js';
+import { heliStep, lookAhead } from './heli.js';
 
 const G = 9.81;
 const STEP = 1 / 120;
@@ -40,14 +41,14 @@ export function newState(plane, { x, y, z, hdg, ground = false }) {
   const v = ground ? 0 : plane.vStart;
   return {
     plane, x, y: ground ? y + plane.gear : y, z, q: fromAngles(h, ground ? 0 : 0.02), vx: Math.sin(h) * v, vy: 0, vz: -Math.cos(h) * v,
-    throttle: ground ? 0 : 0.62, ab: 0, alpha: 0, beta: 0, g: 1, speed: v, onGround: ground, gear: ground || plane.fixed ? 1 : 0, flaps: ground ? 1 : 0, brake: 0,
+    throttle: plane.heli ? 0.5 : ground ? 0 : 0.62, want: v, ahead: -1e9, skim: false, ab: 0, alpha: 0, beta: 0, g: 1, speed: v, onGround: ground, gear: ground || plane.fixed ? 1 : 0, flaps: ground && !plane.heli ? 1 : 0, brake: 0,
     wp: 0, wr: 0, wy: 0, spin: null, stall: false, crashed: null, why: null, landed: false, flew: !ground, time: 0, acc: 0, agl: 0, vs: 0,
   };
 }
 
 /** גלגול שלם: כמה מהר, וכמה גובה צריך מתחת. הכבדים מתגלגלים כאן מהר יותר מהמציאות, אחרת הם נופלים באמצע */
 export const spinRate = (p) => clamp(p.roll, 1.5, 3.2);
-export const spinRoom = (p) => (p.nmax > 5 ? 100 : p.fixed ? 130 : 230);
+export const spinRoom = (p) => (p.nmax > 5 ? 100 : p.span < 12 ? 130 : 230);
 /** מתחיל גלגול שלם (dir: ‎1 ימינה, ‎-1 שמאלה). מחזיר null, או את הסיבה שאי אפשר: ground / low / slow */
 export function startSpin(s, dir) {
   if (s.crashed || s.onGround) return 'ground';
@@ -76,9 +77,15 @@ export function drag0(p, v, flaps, gear, brake) {
     world: ground(x, z) → { h, water, flat, runway } · hit(x, y, z) → שם המכשול או null */
 export function advance(s, ctl, dt, world) {
   s.acc = Math.min(s.acc + dt, 0.12);
+  if (s.plane.heli) s.ahead = ctl.assist && !s.onGround ? lookAhead(s, world) : -1e9;
+  else if (ctl.low && ctl.assist && !s.onGround) {
+    // משימות נמוכות: מסתכלים על הקרקע שלפנינו, כדי להתחיל לעלות לפני ההר
+    s.rise = -99;
+    for (let t = 1; t <= 8; t += 1) s.rise = Math.max(s.rise, (world.ground(s.x + s.vx * t, s.z + s.vz * t).h + (s.plane.sea ? 1 : 5) - s.y + s.plane.gear) / t);
+  }
   while (s.acc >= STEP && !s.crashed) {
     s.acc -= STEP;
-    step(s, ctl, STEP, world);
+    (s.plane.heli ? heliStep : step)(s, ctl, STEP, world);
   }
   return s;
 }
@@ -168,9 +175,15 @@ function step(s, c, dt, world) {
     if (c.assist && pitch < -0.85 && c.pitch < 0) n = Math.max(n, hold + (-0.85 - pitch) * 4);
     // ריכוך לפני נגיעה: מעל מסלול או שטח ישר, עם גלגלים בחוץ, הירידה נבלמת לבד ככל שמתקרבים
     const above = s.y - p.gear - gr.h;
-    const cushion = c.assist && !s.spin && (s.gear > 0.5 || c.gear) && above < 90 && !gr.water && (gr.runway || gr.flat);
+    const sea = Boolean(p.sea && gr.water && !c.gear); // מטוס הכיבוי יורד על המים כדי לשאוב
+    const cushion = c.assist && !s.spin && above < 90 && (sea || (!c.low && (s.gear > 0.5 || c.gear) && !gr.water && (gr.runway || gr.flat)));
     if (cushion) {
       const sink = -(1.1 + 0.2 * Math.max(0, above));
+      if (s.vy < sink) n = Math.max(n, hold + (sink - s.vy) * 0.35);
+    }
+    // ריסוס: טסים מטרים ספורים מעל השדה, והעזרה לא נותנת לגעת בו
+    if (c.low && c.assist && !sea) {
+      const sink = Math.max(-0.3 * (above - 4), Math.min(14, s.rise ?? -99));
       if (s.vy < sink) n = Math.max(n, hold + (sink - s.vy) * 0.35);
     }
     // בזמן גלגול שלם העומס רק שומר על הגובה: למעלה כשהמטוס ישר, ולמטה כשהוא הפוך
@@ -183,7 +196,7 @@ function step(s, c, dt, world) {
     s.wp += (clamp((aCmd - s.alpha) * 3.2 + pathUp, -maxW, maxW) * clamp(auth * 1.6, 0, 1) - 0.35 * (1 - auth) - s.wp) * (1 - Math.exp(-dt * 7));
     let wr;
     if (s.spin) wr = s.spin.d * Math.min(spinRate(p), 0.35 + s.spin.left * 2.5);
-    else if (c.assist) wr = clamp((c.roll * (cushion ? clamp(above / 25, 0.12, 1) : 1) * p.bank * (Math.PI / 180) - bank) * 2.4, -p.roll, p.roll);
+    else if (c.assist) wr = clamp((c.roll * (cushion ? clamp(above / 25, 0.12, 1) : c.low ? clamp(above / 32, 0.25, 1) : 1) * p.bank * (Math.PI / 180) - bank) * 2.4, -p.roll, p.roll);
     else wr = c.roll * p.roll;
     s.wr += (wr * (s.spin ? 1 : auth) - s.wr) * (1 - Math.exp(-dt * (p.nmax > 5 ? 8 : 4)));
     if (s.spin) {
@@ -210,7 +223,17 @@ function step(s, c, dt, world) {
   s.agl = s.y - p.gear - gr.h;
 
   const low = s.y - (s.gear > 0.8 ? p.gear : p.gear * 0.35);
-  if (low <= gr.h) {
+  s.skim = false;
+  if (low <= gr.h && p.sea && gr.water && !s.onGround && Math.abs(bank) < 0.5 && s.vy > -7.5 && pitch > -0.2) {
+    // מחליקים על המים כמו סירה
+    s.skim = true;
+    s.vy = Math.max(0, s.vy);
+    const k = Math.exp(-dt * (0.03 + (s.speed < p.vRot ? 0.05 : 0)));
+    s.vx *= k;
+    s.vz *= k;
+    s.q = fromAngles(Math.atan2(f[0], -f[2]) + c.roll * dt * 0.25, lerp(pitch, 0.05 + 0.12 * Math.max(0, c.pitch), 1 - Math.exp(-dt * 3)), bank * Math.exp(-dt * 4));
+    s.y = gr.h + (s.y - low);
+  } else if (low <= gr.h) {
     if (!s.onGround) {
       const easy = c.assist ? 1.4 : 1;
       s.why = gr.water ? 'water' : !gr.runway && !gr.flat ? 'rough' : s.gear <= 0.8 ? 'gear' : Math.abs(bank) >= 0.45 ? 'bank' : s.vy <= -5.2 * easy ? 'sink' : pitch <= -0.12 * easy ? 'nose' : null;
