@@ -57,7 +57,7 @@ export function PauseSheet({ heli, set, change, onResume, onAgain, onHome }) {
       <button type="button" className="go min-h-13 w-full text-lg" onClick={onResume}>להמשיך לטוס</button>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" className="pick min-h-12 font-semibold" onClick={onAgain}>מהתחלה</button>
-        <button type="button" className="pick min-h-12 font-semibold" onClick={onHome}>למסך הפתיחה</button>
+        <button type="button" className="pick min-h-12 font-semibold" onClick={onHome}>לתא הטייס</button>
       </div>
       <div className="mt-4">
         <Switch on={set.assist} onChange={(assist) => change({ assist })} name="עזרה בייצוב" note={heli ? 'המסוק עולה לבד מעל גבעות, ונוגע בקרקע בעדינות' : 'המטוס מתיישר לבד ולא מתהפך. גלגול שלם עושים בכפתור. בלי עזרה אפשר גם לולאות'} />
@@ -118,7 +118,7 @@ export function EndSheet({ why, heli, onAgain, onHome }) {
     <Sheet title={t}>
       <p className="mb-4 text-muted">{p}</p>
       <button type="button" className="go min-h-13 w-full text-lg" onClick={onAgain}>לטוס שוב</button>
-      <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onHome}>למסך הפתיחה</button>
+      <button type="button" className="pick mt-2 min-h-12 w-full font-semibold" onClick={onHome}>לתא הטייס</button>
     </Sheet>
   );
 }
