@@ -4,7 +4,7 @@ import { EFFECTS, Stage, VIEWS } from '../three/stage.js';
 import { planeById } from '../lib/planes.js';
 import { STARTS } from '../lib/places.js';
 import { ACTIONS, axes, isAxis } from '../lib/controls.js';
-import { STEPS, allGood, isTouch, mark } from '../lib/quality.js';
+import { STEPS, allGood, isTouch, lost, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { makeSound } from '../lib/sound.js';
 import { StickPad, ThrottlePad } from '../components/Pads.jsx';
@@ -140,7 +140,7 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
     let dead = false;
     let s = null;
     (async () => {
-      await mark('start');
+      await mark('start', tier);
       try {
         s = new Stage(canvas.current, {
           tier, mission: set.mission, onSay, onDone, onJump, onLand,
@@ -152,7 +152,7 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
           },
           onHud, onEnd,
           onLost: () => {
-            mark('lost');
+            lost();
             setPhase('lost');
           },
         });

@@ -46,7 +46,7 @@ export class Water {
   constructor(U, tier) {
     this.u = seaUniforms(U);
     const full = tier.id === 'full';
-    const defines = full ? {} : { LITE: 1 };
+    const defines = tier.lite ? { LITE: 1 } : {};
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.u, defines,
       vertexShader: /* glsl */ `varying vec3 vW; varying float vFade; ${WAVE_GLSL}

@@ -24,7 +24,7 @@ export class Airfield {
       glass: new THREE.MeshStandardMaterial({ color: 0x0d1820, roughness: 0.08, metalness: 0.2 }),
       lamp: new THREE.MeshBasicMaterial({ color: 0xffffff }),
     };
-    if (world.tier.id !== 'full') this.mat.pave.defines = { ...this.mat.pave.defines, LITE: 1 };
+    if (world.tier.lite) this.mat.pave.defines = { ...this.mat.pave.defines, LITE: 1 };
     this.digits = new Map();
     this.bridges = new Map();
     this.open = {}; // מזהה שדה → { gate, k: 0 מחובר .. 1 התרחק }

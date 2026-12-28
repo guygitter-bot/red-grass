@@ -247,7 +247,7 @@ export class World {
     this.tree = treeGeo(tier.id === 'full' ? 28 : 15);
     this.palm = palmGeo();
     this.mat = { ground: groundMaterial(U), building: buildingMaterial(U), road: roadMaterial(U), tree: treeMaterial(U, maps.leaf), kit: kitMaterial(U), car: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3 }) };
-    if (tier.id !== 'full') {
+    if (tier.lite) {
       for (const k of ['ground', 'building', 'road']) this.mat[k].defines = { ...this.mat[k].defines, LITE: 1 };
     }
     // הצל של העצים לפי צורת העלים

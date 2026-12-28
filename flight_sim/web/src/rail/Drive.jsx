@@ -4,7 +4,7 @@ import { RailStage, VIEWS } from './railstage.js';
 import { railSound } from './sound.js';
 import { KMH, advise, canDoors, coal, doors, front, honk, sand, task, turn } from './game.js';
 import { LINES } from './lines.js';
-import { allGood, isTouch, mark } from '../lib/quality.js';
+import { allGood, isTouch, lost, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { Sheet, Switch } from '../components/Sheets.jsx';
 
@@ -103,7 +103,7 @@ export default function Drive({ m, sound: loud, setSound, tier, onEnd, onMenu })
     let dead = false;
     let s = null;
     (async () => {
-      await mark('start');
+      await mark('start', tier);
       try {
         s = new RailStage(canvas.current, {
           tier, mission: m, onHud: hud, onEvent: event,
@@ -111,7 +111,7 @@ export default function Drive({ m, sound: loud, setSound, tier, onEnd, onMenu })
             if (!dead) setPhase(i);
           },
           onLost: () => {
-            mark('lost');
+            lost();
             setPhase('lost');
           },
         });

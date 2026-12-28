@@ -93,6 +93,7 @@ export class Stage {
     r.info.autoReset = false;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      if (this.dead) return; // יצאנו לתפריט ושחררנו את הגרפיקה בעצמנו
       this.running = false;
       this.on.lost?.();
     });
@@ -232,7 +233,7 @@ export class Stage {
     this.post.fresh = true;
     this.running = true;
     this.frames = 0;
-    this.watch = makeWatch(4);
+    this.watch = makeWatch({ max: 4 });
     this.last = performance.now();
     if (!window.__MH_MANUAL) this.loop();
   }
@@ -512,9 +513,10 @@ export class Stage {
     if (this.paused) return;
     this.frame(dt);
     if (this.frames === 60) allGood();
-    if (this.frames > 90 && this.watch.add((performance.now() - now) / 1000 > dt ? dt : dt) === 'down') {
-      this.scale *= 0.84;
-      if (this.scale < 0.75) this.world.lod = this.tier.city * 0.75;
+    const k = this.frames > 90 && this.watch.add(dt);
+    if (k) {
+      this.scale = k;
+      this.world.lod = this.tier.city * (k < 0.75 ? 0.75 : 1);
       this.resize();
     }
   };
@@ -786,7 +788,7 @@ export class Stage {
     U.uReflOn.value = 0;
     if (!near) return;
     // בטלפון – פעם בשתי תמונות
-    if (this.tier.id !== 'full' && this.frames % 2 && this.hadRefl) {
+    if (this.tier.lite && this.frames % 2 && this.hadRefl) {
       U.uReflOn.value = 1;
       return;
     }
