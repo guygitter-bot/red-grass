@@ -6,11 +6,13 @@ import { missionsFor } from './lib/missions.js';
 import { isTouch, lastRun, pickTier } from './lib/quality.js';
 
 const Flight = lazy(() => import('./screens/Flight.jsx'));
+const Yachting = lazy(() => import('./sea/Yachting.jsx'));
 
 export default function App() {
   const [set, setSet] = useState(load);
   const [menu, setMenu] = useState(false);
   const [flying, setFlying] = useState(false);
+  const [sea, setSea] = useState(false); // סימולטור היאכטה הנסתר
   const [crash, setCrash] = useState(null);
   useEffect(() => {
     save(set);
@@ -25,9 +27,12 @@ export default function App() {
       clearTimeout(t);
     };
   }, []);
-  // כפתור "אחורה" של הטלפון מחזיר מהתפריט לתא הטייס
+  // כפתור "אחורה" של הטלפון מחזיר מהתפריט או מהיאכטה לתא הטייס
   useEffect(() => {
-    const back = () => setMenu(false);
+    const back = () => {
+      setMenu(false);
+      setSea(false);
+    };
     addEventListener('popstate', back);
     return () => {
       removeEventListener('popstate', back);
@@ -40,6 +45,7 @@ export default function App() {
   const toCockpit = () => {
     if (history.state?.menu) history.back();
     setMenu(false);
+    setSea(false);
   };
   const change = (p) => setSet((s) => ({ ...s, ...p }));
   const land = (then) => {
@@ -53,6 +59,11 @@ export default function App() {
       setFlying(true);
       return;
     }
+    if (id === 'sea') {
+      if (!history.state?.menu) history.pushState({ menu: true }, '');
+      setSea(true);
+      return;
+    }
     if (id === 'free') change({ mission: null });
     else if (!set.mission) change({ mission: missionsFor(set.plane)[0].id });
     toMenu();
@@ -61,6 +72,13 @@ export default function App() {
     return (
       <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
         <Flight set={set} change={change} tier={pickTier({ touch: isTouch(), crashed: crash?.crashed || flying === 'low', pref: set.quality })} onHome={() => land(toCockpit)} onMenu={() => land(toMenu)} />
+      </Suspense>
+    );
+  }
+  if (sea) {
+    return (
+      <Suspense fallback={<div className="flight grid place-items-center">רגע…</div>}>
+        <Yachting sound={set.sound} setSound={(sound) => change({ sound })} quality={set.quality} crashed={crash?.crashed} onBack={toCockpit} />
       </Suspense>
     );
   }

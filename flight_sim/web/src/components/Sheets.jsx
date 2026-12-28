@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { EFFECTS } from '../three/stage.js';
 
-function Sheet({ title, onClose, children, side }) {
+export function Sheet({ title, onClose, children, side }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current?.focus();
