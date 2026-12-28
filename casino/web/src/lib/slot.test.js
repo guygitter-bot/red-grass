@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LINES, LINE_BETS, MAX_FREE, PAYS, SCATTER, STRIPS, evaluate, gridAt, linePay, playRound, totalBet,
+  LINES, LINE_BETS, MAX_FREE, PAYS, SCATTER, STRIPS, evaluate, gridAt, linePay, liveRun, playRound, totalBet,
 } from './slot';
 import { START_MONEY, isBroke, safeState } from './store';
 
@@ -103,7 +103,7 @@ it('האיזון: בממוצע חוזרים 92%–98% מההימורים (סימ
 
 describe('שמירה במכשיר', () => {
   it('מצב ריק או פגום מקבל ברירות מחדל', () => {
-    expect(safeState(null)).toMatchObject({ balance: START_MONEY, sound: true, nefer: { lineBet: 5, free: null } });
+    expect(safeState(null)).toMatchObject({ balance: START_MONEY, sound: true, music: true, nefer: { lineBet: 5, free: null } });
     expect(safeState({ balance: -5, nefer: { lineBet: 3, free: { left: 'x' } } })).toMatchObject({ balance: START_MONEY, nefer: { lineBet: 5, free: null } });
     expect(safeState({ balance: 1.5 }).balance).toBe(START_MONEY);
     expect(safeState({ balance: 0 }).balance).toBe(0);
@@ -115,5 +115,25 @@ describe('שמירה במכשיר', () => {
   it('ערימה חדשה רק כשאין להימור הקטן ביותר', () => {
     expect(isBroke(totalBet(LINE_BETS[0]) - 1)).toBe(true);
     expect(isBroke(totalBet(LINE_BETS[0]))).toBe(false);
+  });
+});
+
+describe('הרצף החי שמשמיע צליל בעצירת הגלגלים', () => {
+  const col = (mid) => ['ring', mid, 'hippo'];
+  it('ממשיך עם אותו סמל ועם Wild, ונשבר בסמל אחר', () => {
+    const grid = [['bird', 'eye', 'crown'], ['ram', 'mask', 'ram'], ['hippo', 'eye', 'hippo'], col('falcon'), col('eye')];
+    expect(liveRun(grid, 1).has('0-1')).toBe(true);
+    expect([...liveRun(grid, 2)].sort()).toEqual(['0-1', '1-1', '2-1']);
+    expect(liveRun(grid, 3).size).toBe(0);
+  });
+  it('חרפושיות הן לא רצף', () => {
+    expect(liveRun([[SCATTER, SCATTER, SCATTER], [SCATTER, SCATTER, SCATTER]], 1).size).toBe(0);
+  });
+  it('רצף של שלושה ומעלה קיים בדיוק כשיש קו זוכה', () => {
+    const rng = seeded(5);
+    for (let i = 0; i < 3000; i += 1) {
+      const grid = gridAt(STRIPS.map((s) => Math.floor(rng() * s.length)));
+      expect(liveRun(grid, 2).size > 0).toBe(evaluate(grid, 1).wins.some((w) => w.line !== undefined && w.count >= 3));
+    }
   });
 });

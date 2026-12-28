@@ -26,6 +26,7 @@ export function safeState(raw) {
   return {
     balance: whole(s.balance, 0, Number.MAX_SAFE_INTEGER, START_MONEY),
     sound: s.sound !== false,
+    music: s.music !== false,
     nefer: {
       lineBet: LINE_BETS.includes(n.lineBet) ? n.lineBet : 5,
       free: safeFree(n.free),

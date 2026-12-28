@@ -17,6 +17,11 @@ button:disabled { cursor: default; }
 
 .topbar { position: relative; z-index: 2; display: flex; align-items: center; gap: .4rem 1rem; padding: env(safe-area-inset-top) .8rem 0; min-height: 48px; background: linear-gradient(#3a0a0e, #1a0507); border-bottom: 2px solid #b8761c; box-shadow: 0 3px 14px #000; }
 .topbar a, .topbar button { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.topbar .toggle { width: 44px; justify-content: center; }
+.toggle + .toggle { margin-inline-start: -.8rem; }
+.toggle svg { width: 26px; fill: none; stroke: #ffdf8a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.toggle[aria-pressed="false"] svg { stroke: var(--muted); }
+.toggle .slash { stroke: #ff6a5c; stroke-width: 2.6; }
 .topbar .note { font-size: .85rem; color: var(--muted); }
 .purse { margin-inline-start: auto; display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
 .purse img { width: 24px; }
@@ -94,6 +99,7 @@ button:disabled { cursor: default; }
 .paylines polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 
 .says { position: relative; min-height: 1.9rem; margin: .35rem 0; text-align: center; }
+.says .streak { font-size: 1rem; color: #ff9f5a; }
 .says b { font-size: 1.25rem; color: #ffe07a; }
 
 /* לוח הבקרה */
