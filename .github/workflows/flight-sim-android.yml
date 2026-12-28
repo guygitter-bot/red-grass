@@ -1,0 +1,71 @@
+name: flight-sim-android
+
+# הסימולטור הגדול כאפליקציית אנדרואיד (Capacitor, flight_sim/mobile): עוטף את אותו web/dist.
+# simulator.apk להתקנה ישירה בטלפון, לבדיקה. הקובץ בהרצה ב-Actions, תחת Artifacts. לא עולה לאתר.
+on:
+  push:
+    paths: ["flight_sim/mobile/**", ".github/workflows/flight-sim-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flight-sim-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the web app
+        working-directory: flight_sim/web
+        run: |
+          npm ci
+          npm run build
+      - name: Copy into the Android project
+        working-directory: flight_sim/mobile
+        run: |
+          npm ci
+          npx cap sync android
+      - name: APK for direct install
+        working-directory: flight_sim/mobile/android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/simulator.apk"
+          ls -la "$RUNNER_TEMP/simulator.apk"
+      # האפליקציה נפתחת באמולטור: מוודאים שהיא עולה, לא קורסת, ושכפתור "אחורה" עובד
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Open it in an emulator
+        id: emulator
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash flight_sim/mobile/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-android-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/simulator.apk
+            ${{ github.workspace }}/smoke/
+          retention-days: 30

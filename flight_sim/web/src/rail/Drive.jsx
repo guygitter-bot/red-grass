@@ -4,6 +4,7 @@ import { RailStage, VIEWS } from './railstage.js';
 import { railSound } from './sound.js';
 import { KMH, advise, canDoors, coal, doors, front, honk, sand, task, turn } from './game.js';
 import { LINES } from './lines.js';
+import { onBack, rideBack } from '../lib/back.js';
 import { allGood, isTouch, lost, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { Sheet, Switch } from '../components/Sheets.jsx';
@@ -168,6 +169,12 @@ export default function Drive({ m, sound: loud, setSound, tier, onEnd, onMenu })
 
   const go = phase === 'go';
   const over = ui?.fail || ui?.result;
+  const goBack = useEffectEvent(() => {
+    rideBack({ go, over, paused, pause: () => setPaused(true), leave: onMenu });
+  });
+  useEffect(() => {
+    return onBack(() => goBack());
+  }, []);
   const lever = (v) => {
     const g = stage.current?.g;
     if (!g) return;

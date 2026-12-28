@@ -7,6 +7,7 @@ import { canSkip, cast, compass, tie } from './voyage.js';
 import { portById } from './ports.js';
 import { speedKn } from './yacht.js';
 import { depthAt } from './harbor.js';
+import { onBack, rideBack } from '../lib/back.js';
 import { allGood, isTouch, lost, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { Sheet, Switch } from '../components/Sheets.jsx';
@@ -200,6 +201,13 @@ export default function Sail({ set, sound: loud, setSound, tier, onEnd, onMenu }
 
   const go = phase === 'go';
   const over = ui?.fail || ui?.result;
+  const goBack = useEffectEvent(() => {
+    if (jump) return;
+    rideBack({ go, over, paused, pause: () => setPaused(true), leave: onMenu });
+  });
+  useEffect(() => {
+    return onBack(() => goBack());
+  }, []);
   const lever = (v) => {
     if (stage.current) stage.current.g.c.lever = v;
     setUi((o) => o && { ...o, lever: v });

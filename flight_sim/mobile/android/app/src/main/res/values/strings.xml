@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">הסימולטור הגדול</string>
+    <string name="title_activity_main">הסימולטור הגדול</string>
+    <string name="package_name">app.hasimulator</string>
+    <string name="custom_url_scheme">app.hasimulator</string>
+</resources>

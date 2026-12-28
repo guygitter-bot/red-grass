@@ -1,0 +1,19 @@
+{
+  "appId": "app.hasimulator",
+  "appName": "הסימולטור הגדול",
+  "webDir": "../web/dist",
+  "backgroundColor": "#0b4170",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

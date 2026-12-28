@@ -5,6 +5,7 @@ import Sims from './screens/Sims.jsx';
 import { load, save } from './lib/store.js';
 import { PARENT, pathTo } from './lib/sims.js';
 import { missionsFor } from './lib/missions.js';
+import './lib/back.js';
 import { isTouch, lastRun, pickTier } from './lib/quality.js';
 
 const Flight = lazy(() => import('./screens/Flight.jsx'));

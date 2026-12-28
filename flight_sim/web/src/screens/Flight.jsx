@@ -4,6 +4,7 @@ import { EFFECTS, Stage, VIEWS } from '../three/stage.js';
 import { planeById } from '../lib/planes.js';
 import { STARTS } from '../lib/places.js';
 import { ACTIONS, axes, isAxis } from '../lib/controls.js';
+import { onBack, rideBack } from '../lib/back.js';
 import { STEPS, allGood, isTouch, lost, mark } from '../lib/quality.js';
 import { clamp } from '../lib/geo.js';
 import { makeSound } from '../lib/sound.js';
@@ -40,6 +41,14 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
   const [jump, setJump] = useState(null);
   const [done, setDone] = useState(null);
   const def = missionById(set.mission);
+  const goBack = useEffectEvent(() => {
+    if (jump) return;
+    if (sheet && !paused) setSheet(false);
+    else rideBack({ go: phase === 'fly', over: done, paused, pause: () => setPaused(true), leave: done ? onMenu : onHome });
+  });
+  useEffect(() => {
+    return onBack(() => goBack());
+  }, []);
   const war = isWar(def);
   const job = ['drop', 'fire', 'spray'].includes(def?.kind); // כפתור אחד גדול במקום נשק
   const gun = useRef(false);
