@@ -4,10 +4,15 @@ import { clamp } from './geo.js';
 
 const G = 9.81;
 export const LOADOUT = { missiles: 6, bombs: 6, flares: 8, shells: 480 };
+export const HELI_LOADOUT = { missiles: 12, bombs: 14, flares: 8, shells: 800 }; // bombs = רקטות
 export const LOCK_R = 9000;
-const LOCK_COS = Math.cos((22 * Math.PI) / 180);
+const cosD = (d) => Math.cos((d * Math.PI) / 180);
+// למסוק: טווח קצר יותר, אבל הכוונת והתותח מסתובבים
+const AIM = { jet: { lock: LOCK_R, cone: cosD(22), gun: 1100, snap: 0.055, near: 150 }, heli: { lock: 4200, cone: cosD(42), gun: 1500, snap: 0.5, near: 60 } };
+/** מי יורה עלינו מהקרקע ומהים: טווח, נזק לפגיעה, סיכוי לפגוע כשעומדים במקום */
+const FIRE = { armor: { r: 1100, n: 2, hit: 0.1 }, flak: { r: 2300, n: 3, hit: 0.17 }, boat: { r: 1900, n: 2.5, hit: 0.13 }, ship: { r: 2600, n: 3, hit: 0.15 } };
+const GUARD = { sam: 110, ship: 60 }; // מתחת לגובה הזה הטילים לא רואים אותנו
 export const SAM_R = 9500;
-const GUN_R = 1100;
 
 const len = (v) => Math.hypot(v[0], v[1], v[2]);
 const norm = (v) => {
@@ -43,10 +48,11 @@ export function impact(s, ground) {
   return null;
 }
 
-export function newArena({ units = [], bandits = [], ground, rand = Math.random }) {
+export function newArena({ units = [], bandits = [], ground, rand = Math.random, heli = false }) {
+  const full = heli ? HELI_LOADOUT : LOADOUT;
   return {
-    ground, rand, time: 0, hp: 100, ammo: { ...LOADOUT }, lock: null, warn: null, gunHeat: 0, shake: 0,
-    units: units.map((u, i) => ({ hp: 1, r: 26, ...u, id: `u${i}`, dead: false, next: 4 + i * 3 })),
+    ground, rand, heli: Boolean(heli), aim: AIM[heli ? 'heli' : 'jet'], full, time: 0, hp: 100, ammo: { ...full }, lock: null, warn: null, gunHeat: 0, shake: 0,
+    units: units.map((u, i) => ({ hp: 1, r: 26, ...u, id: `u${i}`, dead: false, next: 4 + i * 3, burst: 0, rest: 2 + i * 0.7, hdg: 0.3 })),
     bandits: bandits.map((b, i) => ({ hp: 100, speed: 215, bank: 0, ...b, id: `b${i}`, d: norm(b.d || [0, 0, 1]), dead: false, down: false, next: 9 + i * 7, gun: 0, mode: 'hunt', modeT: 0 })),
     shots: [], bombs: [], flares: [], tracers: [], events: [], kills: { ground: 0, air: 0 }, hits: 0,
   };
@@ -63,10 +69,13 @@ export function stepArena(a, s, act, dt) {
   a.time += dt;
   const nose = rot(s.q, 0, 0, -1);
   const me = { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz };
+  for (const u of a.units) drive(a, u, dt);
   lockOn(a, me, nose);
   fire(a, me, nose, act, dt);
   a.units.forEach((u) => {
-    if (u.kind === 'sam' && !u.dead) sam(a, u, me, dt);
+    if (u.dead) return;
+    if (GUARD[u.kind]) sam(a, u, me, dt);
+    if (FIRE[u.kind]) guns(a, u, me, dt);
   });
   for (const b of a.bandits) bandit(a, b, me, dt);
   bombs(a, dt);
@@ -85,6 +94,53 @@ export function stepArena(a, s, act, dt) {
   }
 }
 
+/** טנקים וספינות נוסעים במעגל גדול; ספינה שנפגעה שוקעת */
+function drive(a, u, dt) {
+  if (u.dead) {
+    u.sunk = Math.min(1, (u.sunk || 0) + dt / 16);
+    u.vx = 0;
+    u.vz = 0;
+    return;
+  }
+  const l = u.loop;
+  if (!l) return;
+  l.a += l.w * dt;
+  u.x = l.x + Math.cos(l.a) * l.r;
+  u.z = l.z + Math.sin(l.a) * l.r;
+  u.y = a.ground(u.x, u.z);
+  u.vx = -Math.sin(l.a) * l.r * l.w;
+  u.vz = Math.cos(l.a) * l.r * l.w;
+  u.hdg = Math.atan2(u.vx, -u.vz);
+}
+/** האם הגבעות מסתירות אותנו */
+function sees(a, u, me) {
+  for (let t = 0.12; t < 0.95; t += 0.14) if (a.ground(u.x + (me.x - u.x) * t, u.z + (me.z - u.z) * t) > u.y + 4 + (me.y - u.y - 4) * t) return false;
+  return true;
+}
+/** צרורות של תותח מהקרקע. מי שזז מהר קשה לפגוע בו */
+function guns(a, u, me, dt) {
+  const g = FIRE[u.kind];
+  const v = sub(me, u);
+  const d = len(v);
+  if (d < g.r * 1.5) u.aim = Math.atan2(v[0], v[2]);
+  if (u.burst <= 0) {
+    u.rest -= dt;
+    if (u.rest > 0 || d > g.r) return;
+    u.rest = 2.6 + a.rand() * 2.4;
+    if (sees(a, u, me)) u.burst = 9;
+    return;
+  }
+  u.gun = (u.gun || 0) - dt;
+  if (u.gun > 0) return;
+  u.gun = 0.11;
+  u.burst -= 1;
+  const j = () => (a.rand() - 0.5) * 0.03;
+  const to = norm([v[0] + me.vx * (d / 900), v[1] + me.vy * (d / 900), v[2] + me.vz * (d / 900)]);
+  a.tracers.push({ x: u.x + to[0] * 5, y: u.y + 4, z: u.z + to[2] * 5, vx: (to[0] + j()) * 900, vy: (to[1] + j()) * 900, vz: (to[2] + j()) * 900, life: Math.min(1.6, d / 800), foe: true });
+  const speed = Math.hypot(me.vx, me.vz);
+  if (a.rand() < g.hit * (1 - 0.6 * (d / g.r)) * (1 - 0.55 * clamp(speed / 60, 0, 1))) hurt(a, me, g.n);
+}
+
 function lockOn(a, me, nose) {
   let best = null;
   let bs = 0;
@@ -92,11 +148,11 @@ function lockOn(a, me, nose) {
     if (t.dead || t.down) continue;
     const v = sub(t, me);
     const d = len(v);
-    if (d > LOCK_R || d < 150) continue;
+    if (d > a.aim.lock || d < a.aim.near) continue;
     const c = dot(norm(v), nose);
-    if (c < LOCK_COS) continue;
+    if (c < a.aim.cone) continue;
     // קרוב למרכז ולנו = עדיף; מי שכבר נעול מקבל יתרון קטן
-    const sc = c * 6 - d / LOCK_R + (a.lock === t.id ? 0.12 : 0) + (t.kind === 'sam' ? 0.05 : 0);
+    const sc = c * 6 - d / a.aim.lock + (a.lock === t.id ? 0.12 : 0) + (t.kind === 'sam' ? 0.05 : 0);
     if (!best || sc > bs) {
       best = t;
       bs = sc;
@@ -115,10 +171,12 @@ function fire(a, me, nose, act, dt) {
   const v = [me.vx, me.vy, me.vz];
   if (act.missile && a.ammo.missiles > 0 && a.lock) {
     a.ammo.missiles -= 1;
-    a.shots.push({ x: me.x, y: me.y - 1.5, z: me.z, d: norm(nose), v: Math.max(260, len(v)), vmax: 760, w: 0.95, life: 16, to: a.lock, mine: true });
+    a.shots.push({ x: me.x, y: me.y - 1.5, z: me.z, d: norm(nose), v: a.heli ? 90 + len(v) : Math.max(260, len(v)), vmax: a.heli ? 420 : 760, w: a.heli ? 1.7 : 0.95, life: 16, to: a.lock, mine: true });
     say(a, 'launch', me);
   }
-  if (act.bomb && a.ammo.bombs > 0) {
+  if (act.bomb && a.heli) {
+    if (a.ammo.bombs > 0) rockets(a, me, nose);
+  } else if (act.bomb && a.ammo.bombs > 0) {
     a.ammo.bombs -= 1;
     // עזרה קטנה: פצצה שנופלת קרוב למטרה מתיישרת אליה
     const p = impact(me, a.ground);
@@ -140,14 +198,15 @@ function fire(a, me, nose, act, dt) {
     // כוונון עדין אל מטרה שכמעט על הכוונת (גם בהובלה)
     let d = nose;
     let hit = null;
-    for (const t of [...a.bandits, ...a.units]) {
+    const locked = a.heli && byId(a, a.lock);
+    for (const t of locked ? [locked] : [...a.bandits, ...a.units]) {
       if (t.dead || t.down) continue;
       const q = sub(t, me);
       const D = len(q);
-      if (D > GUN_R) continue;
+      if (D > a.aim.gun) continue;
       const lead = D / 1050;
       const w = norm(t.d ? [q[0] + t.d[0] * t.speed * lead, q[1] + t.d[1] * t.speed * lead, q[2] + t.d[2] * t.speed * lead] : q);
-      if (dot(w, nose) > Math.cos(0.055) || dot(norm(q), nose) > Math.cos(0.03)) {
+      if (dot(w, nose) > Math.cos(a.aim.snap) || dot(norm(q), nose) > Math.cos(0.03)) {
         d = w;
         hit = t;
         break;
@@ -156,9 +215,38 @@ function fire(a, me, nose, act, dt) {
     const j = () => (a.rand() - 0.5) * 0.008;
     d = norm([d[0] + j(), d[1] + j(), d[2] + j()]);
     a.tracers.push({ x: me.x + d[0] * 9, y: me.y + d[1] * 9 - 0.4, z: me.z + d[2] * 9, vx: d[0] * 1050, vy: d[1] * 1050, vz: d[2] * 1050, life: 0.95 });
-    if (hit && a.rand() < 0.62) damage(a, hit, hit.d ? 6 : 7, 'gun');
+    if (hit && a.rand() < 0.62) damage(a, hit, hit.d ? 6 : { armor: 4, ship: 1.2, boat: 2.5 }[hit.kind] || 7, 'gun');
   }
 }
+
+/** שתי רקטות: ישר קדימה, עם תיקון קטן אל מטרה שקרובה לכוונת */
+function rockets(a, me, nose) {
+  let d = nose;
+  const t = byId(a, a.lock);
+  if (t) {
+    const q = sub(t, me);
+    const T = len(q) / 380;
+    const w = norm([q[0] + (t.vx || 0) * T, q[1] + 1, q[2] + (t.vz || 0) * T]);
+    if (dot(w, nose) > Math.cos(0.5) && len(q) < 2600) d = w;
+  }
+  for (const s of [-1, 1]) {
+    if (a.ammo.bombs <= 0) break;
+    a.ammo.bombs -= 1;
+    const j = () => (a.rand() - 0.5) * 0.012;
+    const w = norm([d[0] + j(), d[1] + j(), d[2] + j()]);
+    a.shots.push({ x: me.x + nose[2] * -2.4 * s, y: me.y - 0.8, z: me.z + nose[0] * 2.4 * s, d: w, v: 160 + Math.hypot(me.vx, me.vz), vmax: 480, w: 0, life: 14, to: null, mine: true, rocket: true });
+  }
+  say(a, 'launch', me);
+}
+/** רקטה שנפלה ליד: נזק חלקי */
+function blast(a, m) {
+  for (const u of a.units) {
+    const d = Math.hypot(u.x - m.x, u.z - m.z);
+    if (!u.dead && d < u.r + 9) damage(a, u, u.kind === 'ship' ? 14 : u.kind === 'boat' ? 26 : 55, 'rocket');
+  }
+}
+/** הנזק של טיל אחד: ספינה גדולה סופגת כמה */
+const BITE = { ship: 27, boat: 51 };
 
 function damage(a, t, n, by) {
   if (t.dead) return;
@@ -184,7 +272,7 @@ function sam(a, u, me, dt) {
   u.aim = d < SAM_R * 1.4 ? Math.atan2(v[0], v[2]) : u.aim;
   u.next -= dt;
   const high = me.y - a.ground(me.x, me.z);
-  if (u.next > 0 || d > SAM_R || high < 110) return;
+  if (u.next > 0 || d > (u.kind === 'ship' ? 6000 : SAM_R) || high < GUARD[u.kind]) return;
   if (a.shots.filter((m) => !m.mine).length >= 2) {
     u.next = 2;
     return;
@@ -326,7 +414,7 @@ function missiles(a, me, s, dt) {
     if (m.fooled || gone) {
       const f = m.fooled;
       if (f && f.life > 0) m.d = turn(m.d, norm(sub(f, m)), m.w * dt);
-      m.life -= dt * 2;
+      if (!m.rocket) m.life -= dt * 2;
     } else {
       const v = sub(t, m);
       const d = len(v);
@@ -342,7 +430,7 @@ function missiles(a, me, s, dt) {
       const reach = m.mine ? (t.d ? 26 : t.r) : 16;
       if (d < reach + m.v * dt) {
         say(a, 'boom', m, { size: m.mine ? 0.9 : 0.8 });
-        if (m.mine) damage(a, t, 100, 'missile');
+        if (m.mine) damage(a, t, BITE[t.kind] || 100, 'missile');
         else hurt(a, me, 34);
         return false;
       }
@@ -350,6 +438,15 @@ function missiles(a, me, s, dt) {
     m.x += m.d[0] * m.v * dt;
     m.y += m.d[1] * m.v * dt;
     m.z += m.d[2] * m.v * dt;
+    if (m.rocket) {
+      const near = a.units.find((u) => !u.dead && Math.hypot(u.x - m.x, u.z - m.z) < u.r * 0.6 && m.y < u.y + 9);
+      if (near || m.y < a.ground(m.x, m.z)) {
+        say(a, 'boom', m, { size: 0.7, ground: true });
+        blast(a, m);
+        return false;
+      }
+      return true;
+    }
     if (m.y < a.ground(m.x, m.z)) {
       say(a, 'boom', m, { size: 0.8, ground: true });
       return false;

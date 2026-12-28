@@ -25,7 +25,7 @@ const world = {
   ground: (x, z) => (pavedAt(T.air, x, z) >= 0 ? { h: T.height(x, z) + PAVE, runway: true, flat: true, water: false } : { h: T.height(x, z), water: T.shore(x, z) < 0, flat: false, runway: false }),
   hit: () => null,
 };
-const env = (plane, seed = 1) => ({ plane: planeById(plane), ground: (x, z) => world.ground(x, z).h, air: T.air, seed });
+const env = (plane, seed = 1) => ({ plane: planeById(plane), ground: (x, z) => world.ground(x, z).h, shore: (x, z) => T.shore(x, z), air: T.air, seed });
 const ctl0 = () => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0.7, ab: false, brake: false, gear: false, assist: true, solid: true });
 
 /** טייס אוטומטי לבדיקה: פונה לנקודה ומחזיק גובה */
@@ -47,8 +47,15 @@ describe('המשימות', () => {
   it('מטרות: בתוך המפה, על היבשה, ורחוק מכל עיר', () => {
     const b = T.base;
     for (const m of MISSIONS.filter((q) => q.units?.length)) {
-      const g = startMission(m, env('fighter1'));
-      for (const u of g.arena.units) {
+      const g = startMission(m, env(m.planes[0]));
+      // מי שנוסע נבדק לאורך כל הדרך שלו
+      const spots = g.arena.units.flatMap((u) => (u.loop ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ kind: u.kind, x: u.loop.x + Math.cos(i * 0.785) * u.loop.r, z: u.loop.z + Math.sin(i * 0.785) * u.loop.r })) : [u]));
+      for (const u of spots) {
+        if (m.kind === 'naval') {
+          expect(T.shore(u.x, u.z)).toBeLessThan(-900);
+          expect(T.height(u.x, u.z)).toBeCloseTo(0);
+          continue;
+        }
         expect(u.x).toBeLessThan(b.x0 + (b.nx - 1) * b.step - 6000);
         expect(u.z).toBeGreaterThan(b.z0 + 6000);
         expect(T.shore(u.x, u.z)).toBeGreaterThan(300);
@@ -62,10 +69,11 @@ describe('המשימות', () => {
     }
   });
   it('נקודת הפתיחה מעל הקרקע, והדרך אל המטרה פנויה', () => {
-    for (const m of MISSIONS.filter((q) => q.from)) {
+    for (const m of MISSIONS.filter((q) => q.from && !['spray', 'naval'].includes(q.kind))) {
+      const low = planeById(m.planes[0]).heli ? 25 : 90;
       const g = startMission(m, env(m.planes[0]));
       const h = (g.spawn.hdg * Math.PI) / 180;
-      for (let d = 0; d < 4000; d += 100) expect(g.spawn.y - T.height(g.spawn.x + Math.sin(h) * d, g.spawn.z - Math.cos(h) * d), m.id).toBeGreaterThan(90);
+      for (let d = 0; d < 4000; d += 100) expect(g.spawn.y - T.height(g.spawn.x + Math.sin(h) * d, g.spawn.z - Math.cos(h) * d), m.id).toBeGreaterThan(low);
     }
   });
 });
