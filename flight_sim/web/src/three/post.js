@@ -156,7 +156,7 @@ void main(){ vec3 c = texture2D(uTex,vUv).rgb*0.2; float w = 0.2;
 
 const FINAL = /* glsl */ `
 precision highp float; varying vec2 vUv;
-uniform sampler2D uTex, uB1, uB2; uniform mat4 uPrevVP; uniform vec3 uMove; uniform float uShutter, uNear, uExp, uBloom, uTick, uAspect, uSpeed, uFlash; uniform vec3 uSunScr, uTint; uniform float uRain, uRainAt; uniform vec4 uRainDir;
+uniform sampler2D uTex, uB1, uB2; uniform mat4 uPrevVP; uniform vec3 uMove; uniform float uShutter, uNear, uExp, uBloom, uTick, uAspect, uSpeed, uFlash; uniform vec3 uSunScr, uTint; uniform float uRain, uRainAt, uDry; uniform vec4 uRainDir;
 ${HASH}${RAY}
 // גשם: טיפות שזזות כולן באותו כיוון ביחס למצלמה. סביב הציר הזה כל שכבה היא גליל ברדיוס אחר
 float rain(vec3 d){
@@ -196,7 +196,8 @@ void main(){
   vec3 b = texture2D(uB1,vUv).rgb*0.6+texture2D(uB2,vUv).rgb*0.9;
   c += b*uBloom;
   if(uSunScr.z>0.0){ vec2 d = (vUv-uSunScr.xy)*vec2(uAspect,1.0); c += vec3(1.0,0.86,0.62)*uSunScr.z*(0.16*exp(-dot(d,d)*7.0)+0.10*exp(-abs(d.y)*70.0-abs(d.x)*2.5)); }
-  if(uRain>0.01) c += rain(normalize(v))*uRain*(vec3(0.012,0.014,0.017)+b*0.25+c*0.28);
+  // uDry: מה שקרוב מזה הוא פנים התא, ושם לא יורד גשם
+  if(uRain>0.01 && dist>uDry) c += rain(normalize(v))*uRain*(vec3(0.012,0.014,0.017)+b*0.25+c*0.28);
   c *= uExp*uTint*(1.0+uFlash*0.35);
   c = aces(c*1.35);
   // צבע: מעט ניגוד, צללים קרירים ואורות חמים
@@ -224,7 +225,7 @@ export class Post {
       uDepth: v(null), uInvProj: v(new THREE.Matrix4()), uRot: v(new THREE.Matrix3()), uCamY: v(0), uHaze: sky.u.uHaze, uSky: v(sky.rt.texture), uSun: sky.u.uSun, uSunCol: v(new THREE.Vector3()),
       uN3: v(n3), uCloud: v(new THREE.Vector4(1150, 2500, 0.5, 0)), uCamMod: v(new THREE.Vector2()), uTick: v(0), uNear: v(0), uPrevVP: v(new THREE.Matrix4()), uMove: v(new THREE.Vector3()), uNight: sky.u.uNight,
       uHist: v(null), uKeep: v(0.86), uAmb: v(1), uScene: v(null), uClouds: v(null), uIn: v(0), uFog: v(0), uAtm: v(1), uCloudOn: v(1), uShade: v(0.5), uFogCol: v(new THREE.Vector3(1, 1, 1)),
-      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uAoR: v(9), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uGloom: v(0), uFlash: v(0), uRain: v(0), uRainAt: v(0), uRainDir: v(new THREE.Vector4(0, -1, 0, 0)), uCut: v(2.2), uAoTex: v(null), uAoOn: v(0), uDir: v(new THREE.Vector2()),
+      uTex: v(null), uB1: v(null), uB2: v(null), uShutter: v(0), uDry: v(0), uExp: v(1), uBloom: v(0.12), uAspect: v(1), uAoR: v(9), uSpeed: v(0), uSunScr: v(new THREE.Vector3()), uTint: v(new THREE.Vector3(1, 1, 1)), uPx: v(new THREE.Vector2()), uGloom: v(0), uFlash: v(0), uRain: v(0), uRainAt: v(0), uRainDir: v(new THREE.Vector4(0, -1, 0, 0)), uCut: v(2.2), uAoTex: v(null), uAoOn: v(0), uDir: v(new THREE.Vector2()),
     };
     const mat = (fs, defines) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, fragmentShader: fs, ...(defines ? { defines } : {}), depthTest: false, depthWrite: false });
     this.m = {

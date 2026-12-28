@@ -8,6 +8,7 @@ const GREY = { c: [0.17, 0.185, 0.20], r: 0.75 };
 const DARK = { c: [0.035, 0.038, 0.042], r: 0.8 };
 const LIGHT = { c: [0.42, 0.44, 0.45], r: 0.8 };
 export const EYE = [-0.42, 2.72, 1.95];
+export const INSIDE = 3.2; // כל התא קרוב מזה לעין הנהג, וכל מה שבחוץ רחוק יותר
 
 export class Cab {
   constructor(U, dim, name) {
