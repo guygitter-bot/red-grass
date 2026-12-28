@@ -4,6 +4,7 @@ import { isBroke, money } from '../lib/store';
 import { NAMES, art, preload } from '../lib/art';
 import { sounds, wakeSound } from '../lib/sound';
 import Reels from '../components/Reels';
+import { useCount } from '../components/Digits';
 import Paytable from '../components/Paytable';
 import { BigWin, BonusEnd, BonusIntro, tierOf } from '../components/Splash';
 
@@ -13,6 +14,9 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 function rng() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 }
+
+// כמה זמן המספר רץ: זכייה גדולה יותר נספרת יותר זמן
+const countTime = (win, bet) => Math.round(500 + Math.min(1300, (win / bet) * 260));
 
 export default function Nefer({ wallet, shownBalance, update, setHeld, refill }) {
   const { balance, nefer } = wallet;
@@ -25,6 +29,7 @@ export default function Nefer({ wallet, shownBalance, update, setHeld, refill })
   const alive = useRef(true);
   const busy = useRef(false);
   const afterWin = useRef(null);
+  const [streak, setStreak] = useState(0); // כמה סיבובים ברצף זכו
 
   useEffect(() => {
     alive.current = true;
@@ -61,15 +66,18 @@ export default function Nefer({ wallet, shownBalance, update, setHeld, refill })
     setHeld(0);
     setResult(r);
     if (r.wasFree && !r.ended) setView({ free: state.free });
+    const paid = r.total > 0 && r.total >= r.cost;
+    const row = paid ? streak + 1 : 0;
+    setStreak(row);
     if (tierOf(r.total, bet)) {
       // זכייה גדולה: רגע לראות את הלוח, ואז החגיגה עד שלוחצים
-      sounds.win(5);
+      sounds.win(5, 1000, row);
       await wait(1100);
       if (!alive.current) return;
       setPhase('bigwin');
       await new Promise((go) => { afterWin.current = go; });
       setPhase('wait');
-    } else if (r.total > 0 && r.total >= r.cost) sounds.win(r.total / bet);
+    } else if (paid) sounds.win(r.total / bet, countTime(r.total, bet), row);
     if (!alive.current) return;
     if (r.spins && !r.wasFree) {
       sounds.bonus();
@@ -121,6 +129,9 @@ export default function Nefer({ wallet, shownBalance, update, setHeld, refill })
   const broke = phase === 'idle' && !free && isBroke(balance);
   const won = free || result?.ended ? (free?.won ?? result.ended.won) : result?.total || 0;
 
+  const paid = result?.total > 0 && result.total >= result.cost;
+  const meter = useCount(won, paid ? countTime(result.total, bet) : 1);
+
   return (
     <main className={`slot ${free ? 'bonus' : ''}`}>
       <div className="wall" aria-hidden="true" />
@@ -135,11 +146,11 @@ export default function Nefer({ wallet, shownBalance, update, setHeld, refill })
           {Array.from({ length: MAX_MULT }, (_, i) => <span key={i} className={free && free.mult === i + 1 ? 'now' : ''}>×{i + 1}</span>)}
         </div>
         <Reels ref={reels} start={START} result={result} />
-        <p className="says" role="status"><Message phase={phase} result={result} free={free} canPay={canPay} broke={broke} /></p>
+        <p className="says" role="status"><Message phase={phase} result={result} free={free} canPay={canPay} broke={broke} streak={streak} /></p>
         <div className="panel">
           <dl>
             <div><dt>Balance</dt><dd>{money(shownBalance)}</dd></div>
-            <div className={won ? 'hit' : ''}><dt>{free ? 'Bonus win' : 'Win'}</dt><dd>{money(won)}</dd></div>
+            <div className={won ? 'hit' : ''}><dt>{free ? 'Bonus win' : 'Win'}</dt><dd>{money(won ? meter : 0)}</dd></div>
             <div><dt>Total bet</dt><dd>{money(bet)}</dd></div>
           </dl>
           <div className="keys">
@@ -177,7 +188,7 @@ export default function Nefer({ wallet, shownBalance, update, setHeld, refill })
   );
 }
 
-function Message({ phase, result, free, canPay, broke }) {
+function Message({ phase, result, free, canPay, broke, streak }) {
   const left = free && (['Last free spin', '1 free spin left'][free.left] || `${free.left} free spins left`);
   if (phase === 'spin') return left || 'Good luck!';
   if (result?.spins) return result.wasFree ? `${result.spins} more free spins!` : `${result.scatters} scarabs! Bonus unlocked`;
@@ -185,7 +196,7 @@ function Message({ phase, result, free, canPay, broke }) {
     // הפסד חלקי לא מוצג כזכייה
     if (result.total < result.cost) return `${money(result.total)} back of ${money(result.cost)} bet`;
     const top = result.wins.reduce((a, b) => (b.amount > (a?.amount || 0) ? b : a), null);
-    return <><b>Win {money(result.total)}</b>{top && ` · ${top.count} × ${NAMES[top.symbol]}`}{result.mult > 1 && ` · ×${result.mult}`}</>;
+    return <><b>Win {money(result.total)}</b>{top && streak < 2 && ` · ${top.count} × ${NAMES[top.symbol]}`}{result.mult > 1 && ` · ×${result.mult}`}{streak > 1 && <b className="streak"> · {streak} wins in a row!</b>}</>;
   }
   if (left) return left;
   if (broke) return 'Out of coins. Take a new stack, free.';

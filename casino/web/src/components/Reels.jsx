@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { LINES, REELS, ROWS, SCATTER, STRIPS } from '../lib/slot';
+import { LINES, REELS, ROWS, SCATTER, STRIPS, liveRun } from '../lib/slot';
 import { NAMES, art } from '../lib/art';
 import { sounds } from '../lib/sound';
 
@@ -46,9 +46,21 @@ export default function Reels({ ref, start, result }) {
       });
     },
     hurry() {
-      running.current?.animations?.forEach((a) => a.finish());
+      if (!running.current?.animations) return;
+      running.current.hurried = true;
+      running.current.animations.forEach((a) => a.finish());
     },
   }), []);
+
+  function flash(cells) {
+    cells.forEach((key) => {
+      const [r, row] = key.split('-');
+      strips.current[r]?.children[row]?.animate(
+        [{ filter: 'brightness(1)', scale: 1 }, { filter: 'brightness(1.7) drop-shadow(0 0 8px #ffd35c)', scale: 1.05, offset: 0.35 }, { filter: 'brightness(1)', scale: 1 }],
+        { duration: 380, easing: 'ease-out' },
+      );
+    });
+  }
 
   // אחרי שהגלגלים הארוכים צוירו – מחליקים אותם למטה עד הלוח החדש
   useEffect(() => {
@@ -77,7 +89,15 @@ export default function Reels({ ref, start, result }) {
           scatters += 1;
           sounds.scatter(scatters);
         }
-        setHot(job.times[r + 1]?.tense ? r + 1 : -1);
+        const run = r ? liveRun(job.grid, r) : new Set();
+        if (run.size) {
+          // בעצירה מהירה כל הגלגלים נעצרים יחד – פורסים את הצלילים כדי שיישמעו כרצף
+          sounds.run(r + 1, job.hurried ? r * 0.07 : 0);
+          if (!calm()) flash(run);
+        }
+        const next = !!job.times[r + 1]?.tense;
+        if (next || job.times[r].tense) sounds.tense(next && !job.hurried);
+        setHot(next ? r + 1 : -1);
       };
     });
     Promise.allSettled(job.animations.map((a) => a.finished)).then(() => {

@@ -85,6 +85,18 @@ export function linePay(symbols) {
   return best;
 }
 
+// הרצף שעדיין חי אחרי שגלגל `reel` נעצר: אילו תאים הם אותו סמל (או Wild) משמאל בלי הפסקה, על קו אחד לפחות
+export function liveRun(grid, reel) {
+  const cells = new Set();
+  LINES.forEach((line) => {
+    const symbols = line.slice(0, reel + 1).map((row, r) => grid[r][row]);
+    const kinds = new Set(symbols.filter((s) => s !== WILD));
+    if (kinds.size > 1 || kinds.has(SCATTER)) return;
+    line.slice(0, reel + 1).forEach((row, r) => cells.add(`${r}-${row}`));
+  });
+  return cells;
+}
+
 export function evaluate(grid, lineBet, mult = 1) {
   const wins = [];
   LINES.forEach((rows, line) => {
