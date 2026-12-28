@@ -6,7 +6,7 @@ const at = (o = {}, b = {}) => ({ H: null, storm: 0, sea: { h: 0.8 }, ...o, b: {
 
 describe('קולות הים', () => {
   it('לכל קול יש הקלטה, ואין קבצים מיותרים', () => {
-    const files = readdirSync('public/snd').sort();
+    const files = readdirSync('public/snd').filter((f) => f.endsWith('.mp3')).sort();
     expect(files).toEqual([...Object.keys(LOOPS), ...SHOTS].map((n) => `${n}.mp3`).sort());
     expect(files.reduce((s, f) => s + readFileSync(`public/snd/${f}`).length, 0)).toBeLessThan(2e6);
   });

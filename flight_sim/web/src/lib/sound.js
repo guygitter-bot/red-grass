@@ -1,5 +1,8 @@
-// קולות בלי קבצים: מנוע סילון / בוכנה / טורבו־פרופ, רוח, צפצוף הזדקרות והתרסקות – הכול מסונתז בדפדפן
+// קולות הטיסה: הקלטות אמיתיות של מנועים, להבים, יריות ופיצוצים (airsamples.js).
+// הצפצופים מסונתזים, וכך גם כל קול שההקלטה שלו עוד לא נטענה
 import { clamp } from './geo.js';
+import { SHOTS, airMix, airShot, loopsFor } from './airsamples.js';
+import { sampler } from './sampler.js';
 
 export function makeSound(spec) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -12,7 +15,15 @@ export function makeSound(spec) {
   ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach((e) => window.addEventListener(e, wake));
   const out = a.createGain();
   out.gain.value = 0;
-  out.connect(a.destination);
+  // הרבה פיצוצים יחד: מונע צרימה
+  const lim = a.createDynamicsCompressor();
+  lim.threshold.value = -10;
+  lim.ratio.value = 6;
+  out.connect(lim).connect(a.destination);
+  const { real, shots, shot, quit } = sampler(a, out, { loops: loopsFor(spec), shots: SHOTS, mono: ['air/blades'] });
+  /** מסונתז רק במקום הקלטה שחסרה */
+  const no = (n) => (real[n] ? 0 : 1);
+  const main = Object.keys(loopsFor(spec))[0];
   const buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
@@ -100,16 +111,21 @@ export function makeSound(spec) {
     o.stop(t + len + 0.02);
   };
   const to = (p, v, k = 0.08) => p.setTargetAtTime(v, a.currentTime, k);
-  return {
+  const api = {
     /** storm = כמה גשם, warn = מרחק הטיל שמתקרב (או null) */
     update(s, inside, paused, storm = 0, warnAt = null) {
       const on = !muted && !paused;
-      to(out.gain, on ? 0.5 : 0, 0.12);
+      to(out.gain, on ? 0.75 : 0, 0.12);
       if (!on) return;
       const th = s.throttle;
       const k = clamp(s.speed / 260, 0, 1);
-      const dead = s.crashed ? 0 : 1;
-      to(wind.g.gain, (inside ? 0.1 : 0.16) * k ** 1.3 * dead);
+      for (const [n, [vol, rate]] of Object.entries(airMix(spec, s, inside, storm))) {
+        if (!real[n]) continue;
+        to(real[n].g.gain, vol, 0.12);
+        real[n].src.forEach((q) => to(q.playbackRate, rate, 0.2));
+      }
+      const dead = s.crashed ? 0 : no(main);
+      to(wind.g.gain, (inside ? 0.1 : 0.16) * k ** 1.3 * (s.crashed ? 0 : no('wind')));
       to(wind.b.frequency, 400 + 1500 * k);
       if (chop) {
         const load = 0.75 + 0.5 * Math.abs(th - 0.5) + 0.25 * clamp(s.speed / 70, 0, 1);
@@ -136,7 +152,7 @@ export function makeSound(spec) {
         to(t2.g.gain, 0.012 * (0.4 + th) * dead);
       }
       const warn = s.stall && !s.crashed && Math.floor(a.currentTime * 5) % 2 === 0;
-      to(rain.g.gain, storm * (inside ? 0.12 : 0.05), 0.3);
+      to(rain.g.gain, no('rain') * storm * (inside ? 0.12 : 0.05), 0.3);
       const fast = warnAt === null ? 0 : warnAt < 2200 ? 11 : 5;
       to(alarm.g.gain, fast && !s.crashed && Math.floor(a.currentTime * fast) % 2 === 0 ? 0.045 : 0, 0.008);
       to(beep.g.gain, warn ? 0.05 : 0, 0.01);
@@ -144,6 +160,8 @@ export function makeSound(spec) {
     /** קול של אירוע: d = מרחק במטרים. רעם ופיצוץ רחוק מגיעים מאוחר וחלשים */
     play(name, d = 0) {
       if (muted || a.state !== 'running') return;
+      const q = airShot(name, d);
+      if (q && shot(q.name, q.vol, { ...q, side: d > 60 ? Math.random() * 1.2 - 0.6 : 0 })) return;
       const k = 1 / (1 + d / 900);
       const wait = Math.min(9, d / 340);
       if (name === 'gun') burst(0.32, 2400, 500, 0.07);
@@ -167,6 +185,11 @@ export function makeSound(spec) {
     },
     crash() {
       if (muted) return;
+      const q = airShot('crash');
+      if (shot(q.name, q.vol, q)) {
+        shot('air/boom2', 0.9, { rate: 0.7 });
+        return;
+      }
       const s = a.createBufferSource();
       s.buffer = buf;
       const b = a.createBiquadFilter();
@@ -184,8 +207,11 @@ export function makeSound(spec) {
       muted = v;
     },
     stop() {
+      quit();
       ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach((e) => window.removeEventListener(e, wake));
       a.close().catch(() => {});
     },
   };
+  if (import.meta.env.DEV) Object.assign(api, { real, shots, a, lim });
+  return api;
 }

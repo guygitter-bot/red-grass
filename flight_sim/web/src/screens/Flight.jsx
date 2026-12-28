@@ -167,6 +167,7 @@ export default function Flight({ set, change, tier, onHome, onMenu }) {
         setThr(s.ctl.throttle);
         try {
           sound.current = makeSound(spec);
+          if (import.meta.env.DEV) window.__snd = sound.current;
           sound.current.mute(!set.sound);
         } catch {
           sound.current = null;
