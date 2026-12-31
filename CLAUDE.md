@@ -255,6 +255,12 @@
 - **מכה, טכניקה והתקדמות:** אזורי הקשה לפי מקום המגע (`lib/zones.js`; בתלת־ממד `pick` מחזיר `{ id, r }`), עוצמה מלחץ / גודל מגע (`lib/velocity.js`), רטט (`lib/haptics.js`) – `playPiece(id, voice, strength, when, { vel, zone })`, ניפוי עם `?debug`; תרגילי רודימנטס ב-`web/src/data/rudiments.js` (R/L/r/l/x, בדיקה מוודאת סטיקינג) ומסך "אימון" (`screens/TrainScreen.jsx`, מסלול נוטות `components/Highway.jsx`); התקדמות (כוכבים, רצף, דקות) ב-`lib/progress.js` עם `safeProgress` (`mf_progress`); דוח פערים מול אפליקציות אחרות: `drums/GAP-REPORT.md`. אין לשנות קובצי דגימות.
 - סקיל `reverse-engineer-anything-self-learning-loop` (MIT) הותקן לשיטת "רשימת פערים": רק מידע ציבורי על אפליקציות אחרות, בלי פירוק קבצים ובלי העתקת קוד/צלילים/עיצוב.
 
+### Sunstomp – יוצרים טראנס (`trance/`)
+- תיאור: `trance/README.md`; עיצוב: `trance/DESIGN.md`; רעיונות: `trance/IDEAS.md`. שמש עם 16 קרניים (= הצעדים) ו-10 דמויות (= הכלים). **הממשק באנגלית** (המשתמש ביקש), ההערות בעברית.
+- `trance/web` → https://sunstomp.pages.dev (בלי שרת, PWA; קישור התקנה `/?install`). עלייה: `sunstomp.yml` אחרי מיזוג ל-main.
+- בדיקה: `cd trance/web && npm test && npm run build`; צליל: `test/audio-check.mjs`, מסכים: `test/e2e.mjs`. טלפון + מחשב + מצב לילה, `useEffect` עם סוגריים.
+- **קישורים שנשלחו חייבים להמשיך לעבוד:** בכלים / צלילים / מצבי רוח רק מוסיפים בסוף הרשימה (`lib/song.js`). בהשראת אפליקציה קיימת – לא להעתיק ממנה מראה, שמות או קוד.
+
 ### Play Money Palace – קזינו בכסף וירטואלי (`casino/`)
 - תיאור: `casino/README.md`; עיצוב: `casino/DESIGN.md`. **הממשק באנגלית** (המשתמש ביקש), ההערות בקוד בעברית. לובי, ארנק משותף, ומכונת המזל "Nefer's Gold" (מקורית; לא להעתיק מכונות קיימות).
 - `casino/web` → https://keilu-casino.pages.dev (בלי שרת). עלייה: `casino.yml` אחרי מיזוג ל-main.
