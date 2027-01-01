@@ -21,7 +21,7 @@
 
 ## בקשת שינוי (`#/requests`, הכפתור עם המטה בכותרת)
 - כמו "שלח תיקון" בביס: כותבים מה לשנות (ואפשר צילום מסך), השרת (`api/requests.js`) פותח issue עם התווית `meltacha-fix`,
-  והתהליך `.github/workflows/meltacha-fix.yml` + `meltacha/fixbot/` מריץ את Claude (Sonnet + Fable כיועץ), שמשנה רק בתוך `meltacha/`
+  והתהליך `.github/workflows/meltacha-fix.yml` + `meltacha/fixbot/` מריץ את Claude (Sonnet + Opus 5.6 כיועץ), שמשנה רק בתוך `meltacha/`
   (לא ב-`fixbot/`), מריץ בדיקות ופותח PR מהענף `meltacha-fix/<מספר>`. באפליקציה רואים את המצב (התקבלה / עובד / מוכן לאישור /
   שואל / לא הצליח / בוצע), עונים ל-Claude, ומאשרים ("לאשר ולהעלות" ממזג את ה-PR והשינוי עולה) או דוחים.
 - **בלי סיסמה גם כאן** (המשתמש בחר): עד 5 בקשות ביום, רק מכתובת האפליקציה.
