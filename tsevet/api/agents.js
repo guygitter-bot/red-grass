@@ -15,9 +15,9 @@ export const TIERS = Object.keys(MODELS);
 export const MODEL = MODELS.opus;
 export const ROUTER_MODEL = MODELS.haiku;
 
-// היועץ: Fable 5.2 (המודל החזק ביותר) לא עושה את העבודה – הבוט (בדרך כלל Sonnet) עושה אותה ופונה אליו
+// היועץ: Opus 5.6 לא עושה את העבודה – הבוט (בדרך כלל Sonnet) עושה אותה ופונה אליו
 // רק ברגעים החשובים: לפני שמתחילים, כשנתקעים ולפני שמסיימים. הסבר: .claude/skills/fable-advisor
-export const ADVISOR_MODEL = 'claude-fable-5-2';
+export const ADVISOR_MODEL = 'claude-opus-5-6';
 const ADVISOR_BETA = 'advisor-tool-2026-03-01';
 const ADVISOR_TOOL = { type: 'advisor_20260301', name: 'advisor', model: ADVISOR_MODEL, max_uses: 2, caching: { type: 'ephemeral', ttl: '5m' } };
 const ADVISOR_NOTE = `You have an \`advisor\` tool (no parameters) backed by a stronger model that sees this whole conversation.
@@ -780,7 +780,7 @@ export function appInfo(key) {
 
 // מחיר (דולר למיליון טוקנים: קלט, פלט, קריאה מהמטמון; חיפוש בדולר לחיפוש). מקור: מחירון Anthropic, 11/2026
 const PRICES = {
-  [ADVISOR_MODEL]: { in: 8, out: 40, read: 0.2 },
+  [ADVISOR_MODEL]: { in: 4, out: 20, read: 0.2 },
   [MODELS.opus]: { in: 4, out: 20, read: 0.2 },
   [MODELS.sonnet]: { in: 2, out: 10, read: 0.1 },
   [MODELS.haiku]: { in: 0.1, out: 0.5, read: 0.01 },

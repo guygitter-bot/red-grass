@@ -968,7 +968,7 @@ test('updating an installed skill keeps the old version working until approved; 
 });
 
 // ---------- הדוקטור ----------
-test('the doctor bot: careful medical rules, more research, Sonnet with the Fable advisor, and it can learn skills', async () => {
+test('the doctor bot: careful medical rules, more research, Sonnet with the Opus advisor, and it can learn skills', async () => {
   const { env, aiCalls } = setupEnv({ replies: [{ content: text('מידע כללי. זה מידע כללי ולא תחליף לרופא') }] });
   const token = await signIn(env);
   const { data: conv } = await call(env, '/app/conv/new', {}, token);

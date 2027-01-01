@@ -88,9 +88,9 @@ jobs:
       - name: Claude fixes
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Sonnet מבצע, Fable 5.2 יועץ (.claude/skills/fable-advisor)
+          # Sonnet מבצע, Opus 5.6 יועץ (.claude/skills/fable-advisor)
           MODEL: ${{ vars.MELTACHA_FIX_MODEL || 'claude-sonnet-5-5' }}
-          ADVISOR: ${{ vars.MELTACHA_FIX_ADVISOR || 'claude-fable-5-2' }}
+          ADVISOR: ${{ vars.MELTACHA_FIX_ADVISOR || 'claude-opus-5-6' }}
         run: |
           claude -p "$(cat .fix/prompt.txt)" \
             --model "$MODEL" \

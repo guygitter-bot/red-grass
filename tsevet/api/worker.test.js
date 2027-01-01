@@ -213,7 +213,7 @@ test('helpers', () => {
   assert.ok(Math.abs(priceOf({ model: 'claude-opus-5-5', input_tokens: 1e6 }) - 4) < 1e-9);
 });
 
-test('every bot turn has the Fable advisor, and its tokens are priced', async () => {
+test('every bot turn has the Opus advisor, and its tokens are priced', async () => {
   const { env, aiCalls } = fakeEnv({ route: 'creative', replies: [{ content: [{ type: 'text', text: 'שלום' }] }] });
   await claimOwner(env);
   await post(env, 'creative', dm(OWNER, 'תן לי רעיון'));
@@ -221,15 +221,15 @@ test('every bot turn has the Fable advisor, and its tokens are priced', async ()
   const turn = aiCalls.find((c) => c.model !== 'claude-haiku-5-5');
   assert.ok(turn);
   // היועץ ראשון, ושתי ה-betas יחד (fallback + advisor)
-  assert.deepEqual(turn.tools[0], { type: 'advisor_20260301', name: 'advisor', model: 'claude-fable-5-2', max_uses: 2, caching: { type: 'ephemeral', ttl: '5m' } });
+  assert.deepEqual(turn.tools[0], { type: 'advisor_20260301', name: 'advisor', model: 'claude-opus-5-6', max_uses: 2, caching: { type: 'ephemeral', ttl: '5m' } });
   assert.deepEqual(turn.betas, ['server-side-fallback-2026-07-01', 'advisor-tool-2026-03-01']);
   assert.match(turn.system[0].text, /advisor/);
-  // הבוט (Sonnet) + היועץ (Fable) – כל אחד לפי המחיר שלו
+  // הבוט (Sonnet) + היועץ (Opus 5.6) – כל אחד לפי המחיר שלו
   const usd = priceOf({ model: 'claude-sonnet-5-5', input_tokens: 5, iterations: [
     { type: 'message', input_tokens: 1e6, output_tokens: 0 },
-    { type: 'advisor_message', model: 'claude-fable-5-2', input_tokens: 0, output_tokens: 1e6 },
+    { type: 'advisor_message', model: 'claude-opus-5-6', input_tokens: 0, output_tokens: 1e6 },
   ] });
-  assert.ok(Math.abs(usd - 42) < 1e-9);
+  assert.ok(Math.abs(usd - 22) < 1e-9);
 });
 
 test('a 400 that is not about the advisor does not turn the advisor off', async () => {
